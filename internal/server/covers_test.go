@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -187,4 +188,36 @@ func TestSyncCover(t *testing.T) {
 			t.Errorf("%s: %d %s, want %d", tc.name, w.Code, w.Body.String(), tc.want)
 		}
 	}
+}
+
+func TestCoversOnPages(t *testing.T) {
+	f, _ := coverFixture(t)
+	res, err := f.srv.books.AddManual(t.Context(), books.Input{Title: "表紙のある本", Series: "見本", Volume: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := res.Book
+	blank := f.add(t, books.Input{Title: "表紙の無い本", Series: "見本", Volume: "2"})
+	if w := f.do(req{method: http.MethodPost, target: "/api/books/" + b.ID + "/cover", body: testPNG(t, 400, 600), headers: pngHeader}); w.Code != http.StatusOK {
+		t.Fatalf("upload: %d %s", w.Code, w.Body.String())
+	}
+	img := `<img class="cover" src="/covers/` + b.ID + `?v=`
+
+	// 一覧は本のカード。表紙の無い本は無地の表紙。
+	html := f.do(req{target: "/"}).Body.String()
+	mustContain(t, html, `<ul class="book-grid">`, `<a class="book-card" href="/books/`+b.ID+`" data-book="`+b.ID+`">`, img,
+		`<span class="cover cover-blank" aria-hidden="true">表紙の無い本</span>`)
+	assertNoInline(t, html)
+
+	// シリーズの画面もカード。
+	key := regexp.MustCompile(`href="(/series\?key=[^"]+)"`).FindStringSubmatch(f.do(req{target: "/series"}).Body.String())
+	if key == nil {
+		t.Fatal("no series link")
+	}
+	mustContain(t, f.do(req{target: strings.ReplaceAll(key[1], "&amp;", "&")}).Body.String(), `<ul class="book-grid">`, img)
+
+	// 本の画面は大きな表紙。
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(),
+		`<img class="cover book-cover" src="/covers/`+b.ID+`?v=`, `alt="表紙のある本 の表紙"`)
+	mustContain(t, f.do(req{target: "/books/" + blank.ID}).Body.String(), `<div class="cover cover-blank book-cover" aria-hidden="true">表紙の無い本</div>`)
 }

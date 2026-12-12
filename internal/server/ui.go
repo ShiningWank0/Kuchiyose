@@ -137,12 +137,15 @@ type tagOption struct {
 }
 
 type bookRow struct {
-	Href, Title, Series, Volume, EditionName string
-	Marks                                    []string
+	ID, Href, Title, Series, Volume, EditionName string
+	// 表紙の URL。無ければ空(タイトルの文字で作った無地の表紙を出す)。
+	Cover string
+	Marks []string
 }
 
 func rowOf(b *books.Book) bookRow {
-	r := bookRow{Href: bookHref(b.ID, ""), Title: b.Title, Series: b.Series, Volume: b.Volume, EditionName: b.EditionName}
+	r := bookRow{ID: b.ID, Href: bookHref(b.ID, ""), Title: b.Title, Series: b.Series, Volume: b.Volume,
+		EditionName: b.EditionName, Cover: books.CoverURL(b)}
 	if r.Title == "" {
 		r.Title = "(タイトルなし)"
 	}
