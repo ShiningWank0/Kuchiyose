@@ -20,8 +20,10 @@ type Series struct {
 	OwnedMax int
 	// 新刊の一覧(new_releases)で知っている最新の巻。無ければ 0。
 	KnownLatest int
-	// 1 巻から max(OwnedMax, KnownLatest) までの、持っていない巻。
+	// 1 巻から max(OwnedMax, KnownLatest) までの、持っていない巻。小さい順に MaxMissing 個まで。
 	Missing []int
+	// Missing に入れきれなかった、持っていない巻の数。
+	MissingMore int
 }
 
 // SeriesSummary は、シリーズの一覧の 1 行。
@@ -32,7 +34,13 @@ type SeriesSummary struct {
 	OwnedMax    int
 	KnownLatest int
 	Missing     []int
+	MissingMore int
 }
+
+// MaxMissing は、1 つのシリーズで並びとして返す抜けた巻の数の上限。超えた分は数(MissingMore)だけ返す。
+// 巻の番号は normalize.MaxVolumeNumber(9999)までなので、上限が無くても 1 シリーズ 1 万個で止まるが、
+// AllSeries ではシリーズの数だけ積み上がるので、画面に並べて意味のある数(数百)で切る。
+const MaxMissing = 300
 
 // knownLatest は、新刊の一覧から、整えたシリーズ名ごとの最新の巻の番号を返す。
 // 答え(未回答・入れた・入れない)にかかわらず、見つけた巻は知っている巻とする。
@@ -56,15 +64,20 @@ func (s *Store) knownLatest(ctx context.Context) (map[string]int, error) {
 	return latest, rows.Err()
 }
 
-// missingVolumes は、1 巻から upTo までのうち owned に無い巻を返す。
-func missingVolumes(owned map[int]bool, upTo int) []int {
-	var m []int
+// missingVolumes は、1 巻から upTo までのうち owned に無い巻を、小さい順に MaxMissing 個まで返す。
+// more は、入れきれなかった巻の数。数えるのに並びは作らない。
+func missingVolumes(owned map[int]bool, upTo int) (m []int, more int) {
 	for i := 1; i <= upTo; i++ {
-		if !owned[i] {
+		if owned[i] {
+			continue
+		}
+		if len(m) < MaxMissing {
 			m = append(m, i)
+		} else {
+			more++
 		}
 	}
-	return m
+	return m, more
 }
 
 // SeriesByKey は、整えたシリーズ名 key のシリーズを返す(§12)。持っている本が無ければ ErrNotFound。
@@ -93,7 +106,7 @@ WHERE b.series_norm = ? AND b.ownership = 'owned'`, key)
 			sr.OwnedMax = max(sr.OwnedMax, *b.VolumeNumber)
 		}
 	}
-	sr.Missing = missingVolumes(owned, max(sr.OwnedMax, sr.KnownLatest))
+	sr.Missing, sr.MissingMore = missingVolumes(owned, max(sr.OwnedMax, sr.KnownLatest))
 	return sr, nil
 }
 
@@ -144,7 +157,7 @@ ORDER BY series_norm, updated_at, rowid`)
 	for _, k := range order {
 		a := byKey[k]
 		a.sum.KnownLatest = latest[k]
-		a.sum.Missing = missingVolumes(a.owned, max(a.sum.OwnedMax, a.sum.KnownLatest))
+		a.sum.Missing, a.sum.MissingMore = missingVolumes(a.owned, max(a.sum.OwnedMax, a.sum.KnownLatest))
 		out = append(out, a.sum)
 	}
 	slices.SortStableFunc(out, func(x, y SeriesSummary) int {

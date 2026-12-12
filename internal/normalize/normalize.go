@@ -102,9 +102,15 @@ var (
 	volumeSuffixes = []string{"巻", "集", "号", ")", "]"}
 )
 
+// MaxVolumeNumber は、数字の巻として扱う番号の上限。これを超える番号(情報源や手入力の誤りで
+// "100000" のようになったものなど)は、数字でない巻として扱い、抜けた巻の計算(§12)に入れない。
+// 実際の本で 4 桁を超える巻は無いとみなす。抜けの並びが番号に比例して大きくならないようにするため。
+const MaxVolumeNumber = 9999
+
 // VolumeNumber は、巻の表記から数字の巻を取り出す。全角の数字も読む。
 // "3"・"３"・"第3巻"・"Vol.3"・"(3)" は 3。"上"・"下"・"外伝"・"3.5"・"1-2" のように、
 // 番号 1 つで表せないものは数字にしない(ok が false)。漢数字("三")も数字にしない。
+// MaxVolumeNumber を超える番号も数字にしない。
 func VolumeNumber(volume string) (n int, ok bool) {
 	s := strings.TrimSpace(strings.ToLower(norm.NFKC.String(volume)))
 	for _, p := range volumePrefixes {
@@ -119,7 +125,7 @@ func VolumeNumber(volume string) (n int, ok bool) {
 			break
 		}
 	}
-	if s == "" || len(s) > 6 {
+	if s == "" || len(s) > 9 {
 		return 0, false
 	}
 	for i := 0; i < len(s); i++ {
@@ -128,7 +134,7 @@ func VolumeNumber(volume string) (n int, ok bool) {
 		}
 	}
 	v, err := strconv.Atoi(s)
-	if err != nil {
+	if err != nil || v > MaxVolumeNumber {
 		return 0, false
 	}
 	return v, true

@@ -94,6 +94,10 @@ func TestVolumeNumber(t *testing.T) {
 		{"1-2", 0, false},
 		{"", 0, false},
 		{"1234567", 0, false},
+		{"9999", 9999, true}, // MaxVolumeNumber
+		{"10000", 0, false},  // 上限を超える番号は数字でない巻
+		{"100000", 0, false},
+		{"999999999999", 0, false},
 	} {
 		got, ok := VolumeNumber(tc.in)
 		if got != tc.want || ok != tc.ok {

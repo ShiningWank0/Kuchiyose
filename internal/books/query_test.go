@@ -3,6 +3,8 @@ package books
 import (
 	"slices"
 	"testing"
+
+	"kuchiyose/internal/normalize"
 )
 
 func titles(bs []*Book) []string {
@@ -172,6 +174,57 @@ func TestSeries(t *testing.T) {
 
 	if _, err := s.SeriesByKey(ctx, "無いシリーズ"); err != ErrNotFound {
 		t.Errorf("missing series: err = %v", err)
+	}
+}
+
+func TestSeriesLimits(t *testing.T) {
+	s := newStore(t)
+	add := func(series, vol string) {
+		mustAdd(t, s, Input{Title: series + " " + vol, Series: series, Volume: vol})
+	}
+	// 上限(MaxVolumeNumber)を超える巻は数字でない巻として並べ、抜けの計算に入れない。
+	add("誤りの巻", "1")
+	add("誤りの巻", "100000")
+	addRelease(t, s, "series:誤りの巻:big", "誤りの巻", "100000")
+	sr, err := s.SeriesByKey(ctx, "誤りの巻")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sr.Books) != 2 || sr.Books[1].VolumeNumber != nil {
+		t.Errorf("books = %v", titles(sr.Books))
+	}
+	if sr.OwnedMax != 1 || sr.KnownLatest != 0 || len(sr.Missing) != 0 || sr.MissingMore != 0 {
+		t.Errorf("owned max %d, known %d, missing %d + %d", sr.OwnedMax, sr.KnownLatest, len(sr.Missing), sr.MissingMore)
+	}
+
+	// 上限ちょうどの巻でも、並びは MaxMissing 個で止まり、残りは数だけ返す。
+	add("長いシリーズ", "1")
+	add("長いシリーズ", "9999")
+	add("長いシリーズ2", "2")
+	addRelease(t, s, "series:長いシリーズ2:9999", "長いシリーズ2", "9999")
+	sr, _ = s.SeriesByKey(ctx, normalize.SeriesKey("長いシリーズ"))
+	if len(sr.Missing) != MaxMissing || sr.Missing[0] != 2 || sr.Missing[MaxMissing-1] != MaxMissing+1 ||
+		sr.MissingMore != 9997-MaxMissing {
+		t.Errorf("missing %d (first %d), more %d", len(sr.Missing), sr.Missing[0], sr.MissingMore)
+	}
+	all, err := s.AllSeries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, x := range all {
+		if len(x.Missing) > MaxMissing {
+			t.Errorf("%s: %d missing volumes listed", x.Key, len(x.Missing))
+		}
+		if x.Key == normalize.SeriesKey("長いシリーズ2") {
+			found = true
+			if x.KnownLatest != 9999 || len(x.Missing) != MaxMissing || x.Missing[0] != 1 || x.MissingMore != 9998-MaxMissing {
+				t.Errorf("summary = known %d, missing %d, more %d", x.KnownLatest, len(x.Missing), x.MissingMore)
+			}
+		}
+	}
+	if !found {
+		t.Error("series with a known volume 9999 is not listed")
 	}
 }
 
