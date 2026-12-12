@@ -117,6 +117,14 @@ func New(o Options) *Server {
 	mux.HandleFunc("GET /scan/lookup", s.handleScanLookup)
 	mux.HandleFunc("POST /scan/register", s.handleScanRegister)
 	mux.HandleFunc("GET /settings/about", s.handleAbout)
+	mux.HandleFunc("GET /settings", s.handleSettings)
+	mux.HandleFunc("POST /settings/refresh-time", s.handleRefreshTime)
+	mux.HandleFunc("GET /settings/tags", s.handleTags)
+	mux.HandleFunc("POST /settings/tags", s.handleTagRename)
+	mux.HandleFunc("GET /releases", s.handleReleases)
+	mux.HandleFunc("POST /releases/{id}", s.handleReleaseAnswer)
+	mux.HandleFunc("GET /search", s.handleSearch)
+	mux.HandleFunc("POST /search/add", s.handleSearchAdd)
 	mux.HandleFunc("GET "+web.VendorPrefix, ui.ServeVendor)
 
 	// ブラウザーからの別のサイトの POST などを断る(標準の CSRF の守り)。

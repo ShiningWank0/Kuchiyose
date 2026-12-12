@@ -1,6 +1,9 @@
 {{/* 本の編集と、手入力の登録(§8)。タイトルだけ必須。 */}}
 {{define "content"}}
 <h1 class="page-title">{{if .New}}手入力で登録{{else}}編集{{end}}</h1>
+{{- if .New}}
+<p class="caption">バーコードの無い電子書籍は、<a href="/search?ownership=owned&amp;ebook=1">書名で探して入れる</a>こともできます。</p>
+{{- end}}
 
 {{- with .Error}}
 <p class="form-error" role="alert">{{.}}</p>

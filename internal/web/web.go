@@ -238,12 +238,16 @@ type Tab struct {
 // Page は、共通の枠に渡すもの。Data は、それぞれの画面のもの。
 type Page struct {
 	Title string
-	// Nav は、見出しの帯で今いる所("books"・"series"・"new")。
+	// Nav は、見出しの帯で今いる所("books"・"series"・"new"・"releases"・"scan"・"settings")。
 	Nav string
+	// NewReleases は、答えていない新刊の数(§15: 見出しの帯に数字で出す)。0 なら出さない。
+	NewReleases int
 	// Notice は、上に出す短い知らせ(保存した、など)。
 	Notice string
 	// Tabs が空なら、タブを出さない。
 	Tabs []Tab
+	// TabsLabel は、タブの並びの名前(読み上げ用)。空なら「持ち方」。
+	TabsLabel string
 	// Scripts は、その画面でだけ読む static/ の JS(例 "js/scan.js")。共通の js/app.js の後に読む。
 	Scripts []string
 	Data    any

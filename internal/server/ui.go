@@ -26,9 +26,12 @@ var ownershipTabs = []struct {
 		},
 	}},
 	{books.Wanted, emptyState{
-		Title:   "買う予定の本はありません",
-		Text:    "書名で探すか、手で入力して、買う予定に入れられます。",
-		Actions: []link{{Label: "手で入力して入れる", Href: "/books/new?ownership=wanted"}},
+		Title: "買う予定の本はありません",
+		Text:  "書名で探すか、手で入力して、買う予定に入れられます。",
+		Actions: []link{
+			{Label: "書名で探して入れる", Href: "/search", Primary: true},
+			{Label: "手で入力して入れる", Href: "/books/new?ownership=wanted"},
+		},
 	}},
 	{books.Released, emptyState{
 		Title: "手放した本はありません",
@@ -248,7 +251,15 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 }
 
 // render は、画面を返す。描けなければ 500。
-func (s *Server) render(w http.ResponseWriter, _ *http.Request, status int, name string, p web.Page) {
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name string, p web.Page) {
+	// 答えていない新刊の数は、どの画面でも見出しの帯に出す(§15)。数えられなくても画面は出す。
+	if r != nil {
+		n, err := s.books.UnansweredReleases(r.Context())
+		if err != nil {
+			s.log.Warn("count new releases", "err", err)
+		}
+		p.NewReleases = n
+	}
 	if err := s.ui.Render(w, status, name, p); err != nil {
 		s.log.Error("render", "page", name, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
