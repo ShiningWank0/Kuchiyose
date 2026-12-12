@@ -78,7 +78,7 @@ func parseOpenLibraryBook(body []byte, code string) (*Record, error) {
 	r := Record{Source: OpenLibrary, ISBN: code,
 		Title: strings.TrimSpace(b.Title), Subtitle: strings.TrimSpace(b.Subtitle),
 		ReleaseDate: parseEnglishDate(b.PublishDate)}
-	r.Series, r.Volume = seriesAndVolume(r.Title, "")
+	r.Series, r.Volume = seriesAndVolume(r.Title, "", "")
 	for _, a := range b.Authors {
 		if n := strings.TrimSpace(a.Name); n != "" {
 			r.Authors = append(r.Authors, Author{Name: n})
@@ -165,7 +165,7 @@ func parseOpenLibrarySearch(body []byte) ([]Record, error) {
 			continue
 		}
 		r := Record{Source: OpenLibrary, Title: strings.TrimSpace(d.Title), Subtitle: strings.TrimSpace(d.Subtitle)}
-		r.Series, r.Volume = seriesAndVolume(r.Title, "")
+		r.Series, r.Volume = seriesAndVolume(r.Title, "", "")
 		for _, n := range d.AuthorName {
 			if n = strings.TrimSpace(n); n != "" {
 				r.Authors = append(r.Authors, Author{Name: n})

@@ -57,14 +57,21 @@ func (n *ndl) lookupISBN(ctx context.Context, code string) Result {
 	return n.query(ctx, "isbn", code, n.sruQuery("isbn="+cqlQuote(code), 5), code)
 }
 
+// ndlBooksOnly は、書名で探すときに付ける、資料種別を「図書」に絞る条件。
+// mediatype の値は、NDL サーチの外部提供インタフェース仕様書の附録 2「データグループ ID・mediaType 一覧」の
+// 表 3(資料種別)の books(図書)。これで雑誌・記事・新聞などが除かれる。出版情報登録センター(JPRO)の
+// 近刊情報も「図書」に入るので、新刊探し(§15)にも付けてよい。
+// それでも図書でない資料(映像資料など)が少し混ざるので、読むときにも資料の種別で除く(isBook)。
+const ndlBooksOnly = ` AND mediatype="books"`
+
 func (n *ndl) searchTitle(ctx context.Context, title string) Result {
-	return n.query(ctx, "title", title, n.sruQuery("title="+cqlQuote(title), SearchMaxRecords), "")
+	return n.query(ctx, "title", title, n.sruQuery("title="+cqlQuote(title)+ndlBooksOnly, SearchMaxRecords), "")
 }
 
 // searchTitleFrom は、書名で、fromYear 年以降に出た本を探す(新刊探し、§15)。
 // 古い巻が上位を埋めて新しい巻が件数の上限で切れないよう、出た年で絞る。
 func (n *ndl) searchTitleFrom(ctx context.Context, title string, fromYear int) Result {
-	cql := "title=" + cqlQuote(title) + " AND from=" + cqlQuote(strconv.Itoa(fromYear))
+	cql := "title=" + cqlQuote(title) + " AND from=" + cqlQuote(strconv.Itoa(fromYear)) + ndlBooksOnly
 	return n.query(ctx, "title", title, n.sruQuery(cql, SearchMaxRecords), "")
 }
 
@@ -196,6 +203,9 @@ type dcndlBib struct {
 	Dates        []string       `xml:"http://purl.org/dc/terms/ date"`
 	Issued       []typedLiteral `xml:"http://purl.org/dc/terms/ issued"`
 	Languages    []typedLiteral `xml:"http://purl.org/dc/terms/ language"`
+	// 資料の種別(rdf:resource が "http://ndl.go.jp/ndltype/Book" など)。1 つの書誌に複数あることがある
+	// (楽譜の本は Book と MusicScore、映像資料は dcmitype の MovingImage と ndltype の Blu-rayDisc など)。
+	MaterialTypes []resourceRef `xml:"http://ndl.go.jp/dcndl/terms/ materialType"`
 	// dcndl:seriesTitle はレーベル(「〇〇文庫」など)なので読まない(§5.2)。
 }
 
@@ -231,8 +241,28 @@ func parseNDL(body []byte) ([]Record, error) {
 	return out, nil
 }
 
+// ndlBookType は、資料の種別「図書」。
+const ndlBookType = "http://ndl.go.jp/ndltype/Book"
+
+// isBook は、書誌が図書かを返す。資料の種別があって、その中に「図書」が無ければ図書でない
+// (雑誌の記事・映像資料・録音資料など)。種別が 1 つも無い書誌は、分からないので図書として残す。
+func (b dcndlBib) isBook() bool {
+	if len(b.MaterialTypes) == 0 {
+		return true
+	}
+	for _, m := range b.MaterialTypes {
+		if strings.TrimSpace(m.Resource) == ndlBookType {
+			return true
+		}
+	}
+	return false
+}
+
 func (b dcndlBib) record() (Record, bool) {
 	r := Record{Source: NDL}
+	if !b.isBook() {
+		return r, false
+	}
 	for _, id := range b.Identifiers {
 		if id.Type == ndlISBNType {
 			if code, err := isbn.Parse(id.Value); err == nil {
@@ -271,7 +301,7 @@ func (b dcndlBib) record() (Record, bool) {
 	if len(b.Volumes) > 0 {
 		volume = b.Volumes[0].value()
 	}
-	r.Series, r.Volume = seriesAndVolume(r.Title, volume)
+	r.Series, r.Volume = seriesAndVolume(r.Title, r.Subtitle, volume)
 	r.EditionName = first(b.Edition)
 
 	r.Authors = ndlAuthors(b)

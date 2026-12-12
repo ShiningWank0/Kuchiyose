@@ -144,7 +144,7 @@ func (it *openBDItem) record() Record {
 		r.Title = strings.TrimSpace(it.Summary.Title)
 	}
 	// シリーズ名と巻は、NDL と同じく書名の末尾の巻から決める。
-	r.Series, r.Volume = seriesAndVolume(r.Title, "")
+	r.Series, r.Volume = seriesAndVolume(r.Title, "", "")
 	r.Publisher = strings.TrimSpace(it.Summary.Publisher)
 	r.ReleaseDate = parseDate(it.Summary.Pubdate)
 	r.CoverURL = strings.TrimSpace(it.Summary.Cover)
