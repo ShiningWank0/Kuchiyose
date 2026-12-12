@@ -59,14 +59,15 @@
 
   {{- if .B.ISBN}}
   <div class="fetch-row">
-    <p class="caption">{{if .FetchedFrom}}最後に引いた日時: <span class="num">{{.FetchedAt.Local.Format "2006-01-02 15:04"}}</span>({{.FetchedFrom}}){{else}}まだ情報源から引いていません。{{end}}</p>
+    <p class="caption">{{if .FetchedFrom}}最後に引いた日時: <span class="num">{{.FetchedAt.Local.Format "2006-01-02 15:04"}}</span>({{.FetchedFrom}}){{else}}まだ情報源から引いていません。{{end}}
+      {{- if .TriedOutcome}}<br>最後に試した日時: <span class="num">{{.TriedAt.Local.Format "2006-01-02 15:04"}}</span>({{.TriedOutcome}}){{end}}</p>
     <form class="inline-form" method="post" action="/books/{{$id}}/refetch">
       <button class="btn btn-text" type="submit">今すぐ引き直す</button>
     </form>
   </div>
   {{- end}}
   {{- if .GaveUp}}
-  <p class="warning-box caption">登録から 90 日たっても情報が見つからないので、毎日の引き直しを止めました。手で埋めるか、「今すぐ引き直す」を押してください。</p>
+  <p class="warning-box caption">登録から {{.PendingDays}} 日たっても情報が見つからないので、毎日の引き直しを止めました。手で埋めるか、「今すぐ引き直す」を押してください。</p>
   {{- end}}
 
   <h2 class="section-title" id="tags">タグ</h2>

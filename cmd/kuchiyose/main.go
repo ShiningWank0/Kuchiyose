@@ -68,6 +68,18 @@ func run(log *slog.Logger) error {
 		log.Warn(config.EnvPublicOrigin + " is not set; the identity endpoint returns 404 and APK pairing is disabled")
 	}
 
+	// 情報源の問い合わせは 1 つの Client にまとめる。情報源ごとの間隔(§5.2)は Client が守るので、
+	// 画面と毎日の引き直しで別々に作ると、合わせて間隔より速く問い合わせてしまう。
+	// 情報源に名乗るのは、個人を特定しないアプリの名前と版だけ(§5.3)。
+	src := sources.New(sources.Options{UserAgent: "kuchiyose/" + version})
+
+	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。
+	refresher := refresh.New(refresh.Options{
+		Store:  books.New(database),
+		Source: src,
+		Logger: log,
+	})
+
 	srv := server.New(server.Options{
 		DB:           database,
 		Key:          key,
@@ -78,17 +90,10 @@ func run(log *slog.Logger) error {
 			AllowedUser:    cfg.AllowedUser,
 			Logger:         log,
 		},
-		// 情報源に名乗るのは、個人を特定しないアプリの名前と版だけ(§5.3)。
-		Sources: sources.New(sources.Options{UserAgent: "kuchiyose/" + version}),
-		Version: version,
-		Logger:  log,
-	})
-
-	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。
-	refresher := refresh.New(refresh.Options{
-		Store:  books.New(database),
-		Source: sources.New(sources.Options{UserAgent: "kuchiyose"}),
-		Logger: log,
+		Sources:   src,
+		Refresher: refresher,
+		Version:   version,
+		Logger:    log,
 	})
 	var bg sync.WaitGroup
 	bg.Go(func() { refresher.Run(ctx) })

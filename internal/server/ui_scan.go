@@ -8,6 +8,7 @@ import (
 
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/isbn"
+	"kuchiyose/internal/refresh"
 	"kuchiyose/internal/sources"
 	"kuchiyose/internal/web"
 )
@@ -245,8 +246,8 @@ func (s *Server) handleScanRegister(w http.ResponseWriter, r *http.Request) {
 	s.renderPart(w, "scan", "scan-result", scanResult{ISBN: code, Registered: &row, Moved: res.MovedFromWanted})
 }
 
-// handleRefetch は、本の画面の「今すぐ引き直す」(§7)。1 冊を情報源に問い合わせ、手で直した項目を除いて書く。
-// 毎日の引き直しの処理が入ったら、そちらの 1 冊を引く関数に置き換える。
+// handleRefetch は、本の画面の「今すぐ引き直す」(§7)。毎日の引き直しと同じ処理(refresh.RefreshBook)で
+// 1 冊を引き、手で直した項目を除いて書く。情報待ちのまま日数を過ぎて毎日の引き直しを止めた本も引ける。
 func (s *Server) handleRefetch(w http.ResponseWriter, r *http.Request) {
 	b := s.bookOr404(w, r)
 	if b == nil {
@@ -256,36 +257,30 @@ func (s *Server) handleRefetch(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, bookHref(b.ID, "noisbn"), http.StatusSeeOther)
 		return
 	}
-	if s.src == nil {
+	if s.refresh == nil {
 		http.Redirect(w, r, bookHref(b.ID, "fetchfailed"), http.StatusSeeOther)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), lookupTimeout)
 	defer cancel()
-	l, err := s.src.LookupISBN(ctx, b.ISBN)
-	if err != nil {
+	_, outcome, err := s.refresh.RefreshBook(ctx, b.ID)
+	var n string
+	switch {
+	case errors.Is(err, refresh.ErrNoISBN):
+		n = "noisbn"
+	case errors.Is(err, books.ErrNotFound):
+		s.notFound(w, r)
+		return
+	case outcome == sources.Failed || ctx.Err() != nil:
+		s.log.Warn("refetch failed", "book", b.ID, "err", err)
+		n = "fetchfailed"
+	case err != nil:
 		s.serverError(w, "refetch", err)
 		return
-	}
-	failed := false
-	for _, res := range l.Results {
-		if err := s.books.SaveSourceResult(context.WithoutCancel(ctx), res); err != nil {
-			s.log.Error("save source result", "source", res.Source, "err", err)
-		}
-		if res.Outcome == sources.Failed {
-			failed = true
-		}
-	}
-	n := "notfound"
-	switch {
-	case l.Record != nil:
-		if _, err := s.books.ApplyFetched(context.WithoutCancel(ctx), b.ID, l.Record); err != nil {
-			s.serverError(w, "apply fetched", err)
-			return
-		}
+	case outcome == sources.Found:
 		n = "refetched"
-	case failed:
-		n = "fetchfailed"
+	default:
+		n = "notfound"
 	}
 	http.Redirect(w, r, bookHref(b.ID, n), http.StatusSeeOther)
 }

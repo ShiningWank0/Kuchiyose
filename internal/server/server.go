@@ -17,6 +17,7 @@ import (
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/identity"
 	"kuchiyose/internal/ratelimit"
+	"kuchiyose/internal/refresh"
 	"kuchiyose/internal/sources"
 	"kuchiyose/internal/web"
 )
@@ -39,6 +40,9 @@ type Options struct {
 	Now func() time.Time
 	// Sources は、本の情報を引く情報源(§5.2)。nil なら問い合わせない(テスト用)。
 	Sources *sources.Client
+	// Refresher は、本の画面の「今すぐ引き直す」で 1 冊を引く(§7)。Sources と同じ Client を使うこと。
+	// nil なら引き直さない(テスト用)。
+	Refresher *refresh.Refresher
 	// Version は、アプリの版(「このアプリについて」に出す)。
 	Version string
 	// RateLimitMaxEntries は、回数の制限で覚える送り元の数の上限(テスト用)。0 なら既定の値。
@@ -56,7 +60,9 @@ type Server struct {
 	ui      *web.Web
 	books   *books.Store
 	src     *sources.Client
+	refresh *refresh.Refresher
 	version string
+	now     func() time.Time
 	handler http.Handler
 }
 
@@ -83,7 +89,12 @@ func New(o Options) *Server {
 		ui:      ui,
 		books:   books.New(o.DB),
 		src:     o.Sources,
+		refresh: o.Refresher,
 		version: o.Version,
+		now:     o.Now,
+	}
+	if s.now == nil {
+		s.now = time.Now
 	}
 
 	mux := http.NewServeMux()

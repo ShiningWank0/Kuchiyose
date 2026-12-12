@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"kuchiyose/internal/books"
+	"kuchiyose/internal/refresh"
 	"kuchiyose/internal/sources"
 )
 
@@ -90,7 +91,11 @@ func isbn10(d9 string) string {
 func newScanFixture(t *testing.T) (*fixture, *fakeSources) {
 	t.Helper()
 	fs, c := newFakeSources(t)
-	f := newFixture(t, origin, func(o *Options) { o.Sources = c; o.Version = "1.2.3-test" })
+	f := newFixture(t, origin, func(o *Options) {
+		o.Sources = c
+		o.Refresher = refresh.New(refresh.Options{Store: books.New(o.DB), Source: c, Logger: o.Logger})
+		o.Version = "1.2.3-test"
+	})
 	return f, fs
 }
 
@@ -233,10 +238,21 @@ func TestRefetch(t *testing.T) {
 	html := f.do(req{target: "/books/" + id}).Body.String()
 	mustContain(t, html, "まだ情報源から引いていません。", `action="/books/`+id+`/refetch"`)
 
-	// 見つからない。
+	if strings.Contains(html, "毎日の引き直しを止めました") || strings.Contains(html, "最後に試した日時") {
+		t.Error("gave-up notice or last attempt on a fresh book")
+	}
+
+	// 見つからない。試した記録を出す。
 	if loc := location(t, f.post("/books/"+id+"/refetch", nil)); loc != "/books/"+id+"?n=notfound" {
 		t.Errorf("location = %q", loc)
 	}
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "最後に試した日時:", "(見つかりませんでした)")
+
+	// 情報待ちのまま 90 日を過ぎた本は、毎日の引き直しを止めたと出す。
+	saved := f.clock.t
+	f.clock.t = time.Now().AddDate(0, 0, books.PendingRefreshDays+1)
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "登録から 90 日たっても情報が見つからないので、毎日の引き直しを止めました。")
+	f.clock.t = saved
 	// 見つかれば書き、最後に引いた日時と情報源を出す。
 	fs.setTitle(code, "引き直した本")
 	loc := location(t, f.post("/books/"+id+"/refetch", nil))
@@ -244,7 +260,7 @@ func TestRefetch(t *testing.T) {
 		t.Fatalf("location = %q", loc)
 	}
 	html = f.do(req{target: loc}).Body.String()
-	mustContain(t, html, "情報源から引き直しました。", "<h1>引き直した本</h1>", "最後に引いた日時:", "(openBD)")
+	mustContain(t, html, "情報源から引き直しました。", "<h1>引き直した本</h1>", "最後に引いた日時:", "(openBD)", "(見つかりました)")
 
 	// 手で直した項目は書き換えない。
 	b := f.get(t, id)
@@ -264,6 +280,7 @@ func TestRefetch(t *testing.T) {
 	if loc := location(t, f.post("/books/"+id+"/refetch", nil)); loc != "/books/"+id+"?n=fetchfailed" {
 		t.Errorf("location = %q", loc)
 	}
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "(問い合わせに失敗しました)")
 	// ISBN の無い本。
 	nb := f.add(t, books.Input{Title: "ISBN なし"})
 	if loc := location(t, f.post("/books/"+nb.ID+"/refetch", nil)); loc != "/books/"+nb.ID+"?n=noisbn" {

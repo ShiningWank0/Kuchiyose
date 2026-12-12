@@ -9,11 +9,9 @@ import (
 	"time"
 
 	"kuchiyose/internal/books"
+	"kuchiyose/internal/sources"
 	"kuchiyose/internal/web"
 )
-
-// pendingRetryDays は、情報待ちの本を毎日引き直す日数(§7)。
-const pendingRetryDays = 90
 
 // checkView は、持っているかの確認の結果(§10)。Tone は画面の色。
 type checkView struct {
@@ -81,8 +79,19 @@ type bookData struct {
 	// 最後に引いた日時と情報源(§7)。引いたことが無ければ空。
 	FetchedAt   time.Time
 	FetchedFrom string
-	// 情報待ちのまま 90 日を過ぎ、毎日の引き直しを止めたこと(§7)。
-	GaveUp bool
+	// 最後に引き直しを試した日時と結果(毎日の引き直し・今すぐ引き直す)。試したことが無ければ空。
+	TriedAt      time.Time
+	TriedOutcome string
+	// 情報待ちのまま PendingDays 日を過ぎ、毎日の引き直しを止めたこと(§7)。
+	GaveUp      bool
+	PendingDays int
+}
+
+// refreshOutcomeLabels は、引き直しの結果の画面の言葉。
+var refreshOutcomeLabels = map[sources.Outcome]string{
+	sources.Found:    "見つかりました",
+	sources.NotFound: "見つかりませんでした",
+	sources.Failed:   "問い合わせに失敗しました",
 }
 
 // quickBtn は、本の画面のボタン 1 つの操作(handleQuick)。
@@ -126,6 +135,15 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 			froms = append(froms, l)
 		}
 	}
+	var triedAt time.Time
+	var tried string
+	switch lr, err := s.books.LastRefresh(ctx, b.ID); {
+	case err == nil:
+		triedAt, tried = lr.AttemptedAt, refreshOutcomeLabels[lr.Outcome]
+	case !errors.Is(err, books.ErrNotFound):
+		s.serverError(w, "last refresh", err)
+		return
+	}
 	eds, err := s.books.Editions(ctx, b.ID)
 	if err != nil {
 		s.serverError(w, "editions", err)
@@ -134,7 +152,8 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 
 	d := bookData{B: b, Title: b.Title, Ownership: ownershipLabels[b.Ownership], Format: formatLabel(b),
 		Version: b.Version, AnyManual: len(manual) > 0, FetchedAt: fetchedAt, FetchedFrom: joinJa(froms),
-		GaveUp: b.InfoStatus == books.Pending && time.Since(b.CreatedAt) > pendingRetryDays*24*time.Hour}
+		TriedAt: triedAt, TriedOutcome: tried,
+		GaveUp: books.PendingExpired(b, s.now()), PendingDays: books.PendingRefreshDays}
 	if d.Title == "" {
 		d.Title = "(タイトルなし)"
 	}
