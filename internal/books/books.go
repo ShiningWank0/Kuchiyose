@@ -313,9 +313,12 @@ func (s *Store) insertTx(ctx context.Context, tx *sql.Tx, b *Book, tags []string
 	return &AddResult{Book: got}, nil
 }
 
-// insertBook は、整えた本 b(prepare 済み)に新しい ID を付けて入れ、著者とタグを書く。
+// insertBook は、整えた本 b(prepare 済み)を入れ、著者とタグを書く。
+// b.ID が空なら新しい ID を付ける(CSV の取り込みでは、CSV の ID のまま入れる)。
 func insertBook(ctx context.Context, tx *sql.Tx, b *Book, tags []string, now string) error {
-	b.ID = newID()
+	if b.ID == "" {
+		b.ID = newID()
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO books (
     id, isbn, title, title_reading, subtitle, title_norm, title_reading_norm, series, series_norm,
     volume, volume_number, edition_name, publisher, release_date, language,

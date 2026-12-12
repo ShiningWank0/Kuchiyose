@@ -1,0 +1,96 @@
+{{/* CSV の取り込み(§16.5): ファイルを選ぶ画面と、追加・更新の中身を確かめる画面。 */}}
+{{define "content"}}
+<p class="back-link"><a href="/settings">設定</a></p>
+<h1 class="page-title">CSV の取り込み</h1>
+
+{{- with .Error}}
+<p class="import-error" role="alert">{{.}}</p>
+{{- end}}
+
+{{- if eq .Stage "confirm"}}
+{{- $p := .Plan}}
+{{- if .Changed}}
+<p class="import-error" role="alert">確かめている間に本が変わったので、まだ取り込んでいません。今の内容で作り直した下の中身を、もう一度確かめてください。</p>
+{{- end}}
+<p class="caption">{{with .FileName}}「{{.}}」の {{end}}<span class="num">{{$p.Rows}}</span> 行を読みました。まだ何も変えていません。</p>
+<ul class="import-summary">
+  <li>追加 <span class="num">{{len $p.Adds}}</span> 冊</li>
+  <li>更新 <span class="num">{{len $p.Updates}}</span> 冊</li>
+  <li>変わらない <span class="num">{{$p.Unchanged}}</span> 冊</li>
+  {{- if or $p.Conflicts $p.Errors}}
+  <li>取り込まない <span class="num">{{.SkippedTotal}}</span> 行</li>
+  {{- end}}
+</ul>
+
+{{- if or $p.Adds $p.Updates}}
+<form class="import-apply" method="post" action="/settings/import/apply">
+  <input type="hidden" name="token" value="{{.Token}}">
+  <input type="hidden" name="fingerprint" value="{{$p.Fingerprint}}">
+  <button class="btn btn-primary" type="submit">この中身で取り込む</button>
+  <a class="btn btn-text" href="/settings/import">やめる</a>
+</form>
+<p class="caption">取り込みで変えた・入れた書誌の項目(タイトル・著者など)は、手で直した項目として扱い、毎日の引き直しで書き換えません。</p>
+{{- else}}
+<p class="caption">取り込むものはありません。</p>
+<p><a href="/settings/import">別の CSV を選ぶ</a></p>
+{{- end}}
+
+{{- if $p.Adds}}
+<h2 class="section-title">追加する本</h2>
+<table class="about-table import-table">
+  <thead><tr><th scope="col">行</th><th scope="col">タイトル</th><th scope="col">ISBN</th></tr></thead>
+  <tbody>
+  {{- range .Adds}}
+  <tr><td class="num">{{.Line}}</td><td>{{if .Title}}{{.Title}}{{else}}<span class="caption">(情報待ち)</span>{{end}}{{with .Note}}<br><span class="caption">{{.}}</span>{{end}}</td><td class="num">{{.ISBN}}</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+{{- with .AddsMore}}<p class="caption">ほか <span class="num">{{.}}</span> 冊</p>{{end}}
+{{- end}}
+
+{{- if .Updates}}
+<h2 class="section-title">更新する本</h2>
+<ul class="import-updates">
+  {{- range .Updates}}
+  <li class="import-update">
+    <p><span class="caption num">{{.Line}} 行目</span> <a href="{{.Href}}">{{.Title}}</a></p>
+    <table class="about-table import-table">
+      <thead><tr><th scope="col">項目</th><th scope="col">今</th><th scope="col">取り込んだ後</th></tr></thead>
+      <tbody>
+      {{- range .Changes}}
+      <tr><th scope="row">{{.Label}}</th><td class="import-old">{{.Old}}</td><td>{{.New}}</td></tr>
+      {{- end}}
+      </tbody>
+    </table>
+  </li>
+  {{- end}}
+</ul>
+{{- with .UpdatesMore}}<p class="caption">ほか <span class="num">{{.}}</span> 冊</p>{{end}}
+{{- end}}
+
+{{- if .Skipped}}
+<h2 class="section-title">取り込まない行</h2>
+<table class="about-table import-table">
+  <thead><tr><th scope="col">行</th><th scope="col">タイトル</th><th scope="col">わけ</th></tr></thead>
+  <tbody>
+  {{- range .Skipped}}
+  <tr><td class="num">{{.Line}}</td><td>{{.Title}}</td><td>{{.Message}}</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+{{- with .SkippedMore}}<p class="caption">ほか <span class="num">{{.}}</span> 行</p>{{end}}
+{{- end}}
+
+{{- else}}
+{{- if or .Added .Updated}}
+<p class="ok-line" role="status"><span class="ok-mark" aria-hidden="true">✓</span>取り込みました(追加 <span class="num">{{.Added}}</span> 冊・更新 <span class="num">{{.Updated}}</span> 冊)。</p>
+{{- end}}
+<p class="caption">「全部の本を CSV に書き出す」で書き出したものと同じ形の CSV(UTF-8)を読みます。ID か ISBN で既にある本と突き合わせ、追加・更新する中身を先に出します。確かめるまで何も変えません。</p>
+<p class="caption">CSV に無い列は変えません。<span class="num">{{.MaxMB}}</span>MB・<span class="num">{{.MaxRows}}</span> 行まで。</p>
+<form class="import-upload" method="post" action="/settings/import" enctype="multipart/form-data">
+  <label for="import-file">CSV のファイル</label>
+  <input class="input" type="file" id="import-file" name="file" accept=".csv,text/csv" required>
+  <button class="btn btn-primary" type="submit">中身を確かめる</button>
+</form>
+{{- end}}
+{{end}}

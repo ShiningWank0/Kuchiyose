@@ -1491,3 +1491,54 @@ img.cover {
 .book-card .shelf-mark {
   white-space: normal;
 }
+
+/* ---------- CSV の取り込み(§16.5) ---------- */
+
+.import-error {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-warning);
+}
+
+.import-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-apply,
+.import-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.import-upload .input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.import-updates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-update {
+  margin: var(--space-4) 0;
+}
+
+.import-table td,
+.import-table th {
+  overflow-wrap: anywhere;
+}
+
+.import-old {
+  color: var(--color-text-muted);
+}
