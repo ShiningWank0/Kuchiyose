@@ -1478,3 +1478,16 @@ dialog.sheet[open] {
   flex-wrap: wrap;
   gap: var(--space-4);
 }
+
+/* ---------- 表紙の画像 ---------- */
+
+/* 表紙の画像は縦横 2:3 の枠に収める(.cover)。カードでは印を小さく出す。 */
+img.cover {
+  display: block;
+  height: auto;
+  padding: 0; /* .book-cover の余白は、無地の表紙の文字のためのもの */
+}
+
+.book-card .shelf-mark {
+  white-space: normal;
+}

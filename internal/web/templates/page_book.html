@@ -3,7 +3,11 @@
 {{- $id := .B.ID}}
 <article class="book-detail">
   <header class="book-head">
+    {{- if .Cover}}
+    <img class="cover book-cover" src="{{.Cover}}" alt="{{.Title}} の表紙" width="400" height="600">
+    {{- else}}
     <div class="cover cover-blank book-cover" aria-hidden="true">{{.Title}}</div>
+    {{- end}}
     <div class="book-head-main">
       <h1>{{.Title}}</h1>
       {{- with .B.Subtitle}}<p class="caption">{{.}}</p>{{end}}

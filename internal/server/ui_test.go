@@ -141,7 +141,7 @@ func TestListSearchAndFilters(t *testing.T) {
 		"/?ownership=wanted":             {"ほしぞら"},
 	} {
 		html := f.do(req{target: target}).Body.String()
-		if got := strings.Count(html, `class="book-row-title"`); got != len(want) {
+		if got := strings.Count(html, `class="book-card-title"`); got != len(want) {
 			t.Errorf("%s: %d rows", target, got)
 		}
 		mustContain(t, html, want...)

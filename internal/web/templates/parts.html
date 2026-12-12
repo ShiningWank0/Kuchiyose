@@ -17,7 +17,7 @@
 
 {{define "book-row"}}
 <a class="book-row" href="{{.Href}}">
-  <span class="cover cover-blank" aria-hidden="true">{{.Title}}</span>
+  {{template "cover" .}}
   <span class="book-row-main">
     <span class="book-row-title">{{.Title}}</span>
     {{- if or .Series .Volume .EditionName}}
@@ -27,6 +27,24 @@
   <span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>
 </a>
 {{end}}
+
+{{/* 本のカード(一覧・シリーズの画面)。表紙を大きく出し、下にタイトルと巻。 */}}
+{{define "book-card"}}
+<a class="book-card" href="{{.Href}}" data-book="{{.ID}}">
+  {{template "cover" .}}
+  <span class="book-card-title">{{.Title}}</span>
+  {{- if or .Series .Volume .EditionName}}
+  <span class="book-card-volume">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}({{.}}){{end}}</span>
+  {{- end}}
+  {{- if .Marks}}<span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>{{end}}
+</a>
+{{end}}
+
+{{/* 表紙。無ければタイトルの文字で作った無地の表紙。文字はリンクの中にあるので、画像は読み上げない。 */}}
+{{define "cover"}}
+{{- if .Cover}}<img class="cover" src="{{.Cover}}" alt="" loading="lazy" decoding="async" width="200" height="300">
+{{- else}}<span class="cover cover-blank" aria-hidden="true">{{.Title}}</span>{{end}}
+{{- end}}
 
 {{define "pager"}}
 {{- if or .PrevHref .NextHref}}

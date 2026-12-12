@@ -59,9 +59,9 @@
 {{template "empty" .}}
 {{- else}}
 <p class="list-count caption"><span class="num">{{.Total}}</span> 冊中 <span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span></p>
-<ul class="book-list">
+<ul class="book-grid">
   {{- range .Books}}
-  <li>{{template "book-row" .}}</li>
+  <li>{{template "book-card" .}}</li>
   {{- end}}
 </ul>
 {{template "pager" .}}

@@ -14,9 +14,9 @@
 {{- end}}
 
 <h2 class="section-title">持っている巻</h2>
-<ul class="book-list">
+<ul class="book-grid">
   {{- range .Books}}
-  <li>{{template "book-row" .}}</li>
+  <li>{{template "book-card" .}}</li>
   {{- end}}
 </ul>
 {{end}}

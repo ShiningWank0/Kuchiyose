@@ -76,6 +76,8 @@ type bookData struct {
 	Quick                []quickBtn
 	DistinctBtn, SameBtn quickBtn
 	AllTags              []string
+	// 表紙の URL。無ければ空。
+	Cover string
 	// 最後に引いた日時と情報源(§7)。引いたことが無ければ空。
 	FetchedAt   time.Time
 	FetchedFrom string
@@ -150,7 +152,7 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d := bookData{B: b, Title: b.Title, Ownership: ownershipLabels[b.Ownership], Format: formatLabel(b),
+	d := bookData{B: b, Title: b.Title, Cover: books.CoverURL(b), Ownership: ownershipLabels[b.Ownership], Format: formatLabel(b),
 		Version: b.Version, AnyManual: len(manual) > 0, FetchedAt: fetchedAt, FetchedFrom: joinJa(froms),
 		TriedAt: triedAt, TriedOutcome: tried,
 		GaveUp: books.PendingExpired(b, s.now()), PendingDays: books.PendingRefreshDays}
