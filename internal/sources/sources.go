@@ -316,6 +316,16 @@ func (c *Client) SearchTitle(ctx context.Context, title string) Result {
 	return c.openlibrary.searchTitle(ctx, title)
 }
 
+// SearchNewVolumes は、新刊探し(§15)のために、NDL で書名 title の、fromYear 年以降に出た本を探す。
+// 書名の言語にかかわらず NDL に問い合わせる(§15: 新刊は NDL で探す。JPRO の近刊情報が入っているため)。
+func (c *Client) SearchNewVolumes(ctx context.Context, title string, fromYear int) Result {
+	n, ok := c.ndl.(*ndl)
+	if !ok {
+		return Result{Source: NDL, QueryKind: "title", Query: title, Outcome: Failed, Err: errors.New("sources: no NDL source")}
+	}
+	return n.searchTitleFrom(ctx, strings.TrimSpace(title), fromYear)
+}
+
 // ContainsJapanese は、s にひらがな・カタカナ・漢字があるかを返す。
 func ContainsJapanese(s string) bool {
 	for _, r := range s {

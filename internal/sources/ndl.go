@@ -61,6 +61,13 @@ func (n *ndl) searchTitle(ctx context.Context, title string) Result {
 	return n.query(ctx, "title", title, n.sruQuery("title="+cqlQuote(title), SearchMaxRecords), "")
 }
 
+// searchTitleFrom は、書名で、fromYear 年以降に出た本を探す(新刊探し、§15)。
+// 古い巻が上位を埋めて新しい巻が件数の上限で切れないよう、出た年で絞る。
+func (n *ndl) searchTitleFrom(ctx context.Context, title string, fromYear int) Result {
+	cql := "title=" + cqlQuote(title) + " AND from=" + cqlQuote(strconv.Itoa(fromYear))
+	return n.query(ctx, "title", title, n.sruQuery(cql, SearchMaxRecords), "")
+}
+
 func (n *ndl) query(ctx context.Context, kind, q, u, wantISBN string) Result {
 	r := Result{Source: NDL, QueryKind: kind, Query: q}
 	body, ct, err := n.f.get(ctx, u, "application/xml")
