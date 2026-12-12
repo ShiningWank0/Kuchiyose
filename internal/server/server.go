@@ -63,6 +63,7 @@ type Server struct {
 	books   *books.Store
 	src     *sources.Client
 	refresh *refresh.Refresher
+	imports *importStore
 	version string
 	now     func() time.Time
 	handler http.Handler
@@ -92,6 +93,7 @@ func New(o Options) *Server {
 		books:   books.New(o.DB).WithCoverDir(o.DataDir),
 		src:     o.Sources,
 		refresh: o.Refresher,
+		imports: newImportStore(),
 		version: o.Version,
 		now:     o.Now,
 	}
@@ -130,6 +132,11 @@ func New(o Options) *Server {
 	mux.HandleFunc("POST /settings/refresh-time", s.handleRefreshTime)
 	mux.HandleFunc("GET /settings/tags", s.handleTags)
 	mux.HandleFunc("POST /settings/tags", s.handleTagRename)
+	// CSV の書き出し・取り込み(ui_csv.go)。
+	mux.HandleFunc("GET /settings/export.csv", s.handleExportCSV)
+	mux.HandleFunc("GET /settings/import", s.handleImportForm)
+	mux.HandleFunc("POST /settings/import", s.handleImportUpload)
+	mux.HandleFunc("POST /settings/import/apply", s.handleImportApply)
 	mux.HandleFunc("GET /releases", s.handleReleases)
 	mux.HandleFunc("POST /releases/{id}", s.handleReleaseAnswer)
 	mux.HandleFunc("GET /search", s.handleSearch)
