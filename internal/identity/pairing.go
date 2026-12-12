@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -27,10 +26,6 @@ const (
 var (
 	// ErrNoActiveCode は、有効な登録コードが無い(作っていない・期限切れ・使用済み)ときのエラー。
 	ErrNoActiveCode = errors.New("no active pairing code")
-	// ErrCodeMismatch は、送られた登録コードが有効なものと違うときのエラー。
-	ErrCodeMismatch = errors.New("pairing code does not match")
-	// ErrInvalidCode は、登録コードの形が決まりに合わないときのエラー。
-	ErrInvalidCode = errors.New("invalid pairing code format")
 )
 
 // NewCode は、新しい登録コードを作る。
@@ -56,27 +51,6 @@ func FormatCode(code string) string {
 		sb.WriteString(code[i:min(i+4, len(code))])
 	}
 	return sb.String()
-}
-
-// NormalizeCode は、打ち込まれた登録コードから区切り("-" と空白)を除き、大文字にそろえて確かめる。
-func NormalizeCode(input string) (string, error) {
-	var sb strings.Builder
-	for _, r := range input {
-		switch {
-		case r == '-' || r == ' ':
-			continue
-		case r >= 'a' && r <= 'z':
-			r -= 'a' - 'A'
-		}
-		if r > 0x7f || strings.IndexRune(CodeAlphabet, r) < 0 {
-			return "", ErrInvalidCode
-		}
-		sb.WriteRune(r)
-	}
-	if sb.Len() != CodeLength {
-		return "", ErrInvalidCode
-	}
-	return sb.String(), nil
 }
 
 // PairingStore は、登録コードをデータベースに置く。
@@ -145,13 +119,10 @@ func activeCode(ctx context.Context, q queryer, now time.Time) (string, bool, er
 	return code, true, nil
 }
 
-// Complete は、送られた登録コードが有効なものと合えば使用済みにする(1 回だけ使える)。
-// 比べるときは時間が一定の比較を使う。
-func (s *PairingStore) Complete(ctx context.Context, input string) error {
-	given, err := NormalizeCode(input)
-	if err != nil {
-		return err
-	}
+// Complete は、有効な登録コード(期限内で未使用)を使用済みにする(§19.5 の 5)。
+// 登録コードはサーバーへ送らない決まりなので、どのコードかは受け取らず、今有効なものを使用済みにする。
+// 有効なものが無ければ ErrNoActiveCode。1 回だけ使える。
+func (s *PairingStore) Complete(ctx context.Context) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -159,15 +130,12 @@ func (s *PairingStore) Complete(ctx context.Context, input string) error {
 	defer tx.Rollback()
 
 	now := s.now()
-	code, ok, err := activeCode(ctx, tx, now)
+	_, ok, err := activeCode(ctx, tx, now)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return ErrNoActiveCode
-	}
-	if subtle.ConstantTimeCompare([]byte(given), []byte(code)) != 1 {
-		return ErrCodeMismatch
 	}
 	res, err := tx.ExecContext(ctx,
 		`UPDATE pairing_codes SET used_at = ? WHERE id = 1 AND used_at IS NULL`, now.Format(TimeLayout))

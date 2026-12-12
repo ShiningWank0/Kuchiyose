@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -194,31 +195,24 @@ func (s *Server) handlePairCreate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handlePairComplete は、ログインした APK が登録を終えたときに呼ぶ(§19.5 の 5)。
+// 登録コードはサーバーへ送らない決まりなので、本文は受け付けない(空でなければ 400)。
 func (s *Server) handlePairComplete(w http.ResponseWriter, r *http.Request) {
 	if s.origin == "" {
 		writeError(w, http.StatusConflict, "public origin is not configured; pairing is disabled")
 		return
 	}
-	var body struct {
-		Code string `json:"code"`
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body must be {\"code\": \"...\"}")
+	if n, _ := io.ReadFull(http.MaxBytesReader(w, r.Body, 1), make([]byte, 1)); n != 0 {
+		writeError(w, http.StatusBadRequest, "request body must be empty")
 		return
 	}
-	err := s.pairing.Complete(r.Context(), body.Code)
+	err := s.pairing.Complete(r.Context())
 	switch {
 	case err == nil:
 		s.log.Info("pairing completed")
 		w.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, identity.ErrInvalidCode):
-		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, identity.ErrNoActiveCode):
 		writeError(w, http.StatusConflict, err.Error())
-	case errors.Is(err, identity.ErrCodeMismatch):
-		writeError(w, http.StatusBadRequest, err.Error())
 	default:
 		s.log.Error("complete pairing", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")

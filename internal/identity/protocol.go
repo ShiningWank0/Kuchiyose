@@ -23,7 +23,8 @@
 //   - nonce: クエリの nonce を base64url(パディングなし)から戻したバイト列(16〜64 バイト)。
 //     文字列のままではなく、戻したバイト列をかける。
 //   - public_key: Ed25519 の公開鍵の生の 32 バイト。
-//   - 登録コード: [NormalizeCode] で正規化した 20 文字の ASCII のバイト列(区切りなし、大文字)。
+//   - 登録コード: 20 文字の ASCII のバイト列(区切りの "-" を除き、英字は大文字にしたもの。[CodeAlphabet] の文字だけ)。
+//     APK は、打ち込まれた値から区切りと空白を除いて大文字にそろえてから使う。
 //
 // 応答の JSON のバイナリの値(public_key・signature・pair_proof)は、
 // どれも base64url(RFC 4648 §5、パディングなし)で書く。
@@ -94,7 +95,7 @@ func Sign(priv ed25519.PrivateKey, origin string, nonce []byte) []byte {
 	return ed25519.Sign(priv, IdentityMessage(origin, nonce))
 }
 
-// PairProof は、登録コードを鍵にした登録の証明を作る。code は正規化したもの。
+// PairProof は、登録コードを鍵にした登録の証明を作る。code は区切りのない大文字の 20 文字。
 func PairProof(code, origin string, nonce []byte, pub ed25519.PublicKey) []byte {
 	mac := hmac.New(sha256.New, []byte(code))
 	mac.Write(PairMessage(origin, nonce, pub))

@@ -49,21 +49,9 @@ func TestNewCode(t *testing.T) {
 	}
 }
 
-func TestFormatAndNormalizeCode(t *testing.T) {
-	const code = "0123456789ABCDEFGHJK"
-	if got := identity.FormatCode(code); got != "0123-4567-89AB-CDEF-GHJK" {
+func TestFormatCode(t *testing.T) {
+	if got := identity.FormatCode("0123456789ABCDEFGHJK"); got != "0123-4567-89AB-CDEF-GHJK" {
 		t.Errorf("FormatCode = %q", got)
-	}
-	for _, in := range []string{code, "0123-4567-89ab-cdef-ghjk", " 0123 4567 89AB CDEF GHJK "} {
-		got, err := identity.NormalizeCode(in)
-		if err != nil || got != code {
-			t.Errorf("NormalizeCode(%q) = %q, %v", in, got, err)
-		}
-	}
-	for _, in := range []string{"", "0123456789ABCDEFGHJ", "0123456789ABCDEFGHJKM", "0123456789ABCDEFGHJI", "0123456789ABCDEFGHJ０"} {
-		if _, err := identity.NormalizeCode(in); !errors.Is(err, identity.ErrInvalidCode) {
-			t.Errorf("NormalizeCode(%q) = %v, want ErrInvalidCode", in, err)
-		}
 	}
 }
 
@@ -83,18 +71,10 @@ func TestPairingSingleUse(t *testing.T) {
 		t.Fatalf("Active = %q, %v, %v", got, ok, err)
 	}
 
-	wrong := "0" + code[1:]
-	if code[0] == '0' {
-		wrong = "1" + code[1:]
-	}
-	if err := s.Complete(ctx, wrong); !errors.Is(err, identity.ErrCodeMismatch) {
-		t.Fatalf("wrong code = %v, want ErrCodeMismatch", err)
-	}
-	// 違うコードを送っても、正しいコードはまだ使える。
-	if err := s.Complete(ctx, identity.FormatCode(code)); err != nil {
+	if err := s.Complete(ctx); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
-	if err := s.Complete(ctx, code); !errors.Is(err, identity.ErrNoActiveCode) {
+	if err := s.Complete(ctx); !errors.Is(err, identity.ErrNoActiveCode) {
 		t.Fatalf("second Complete = %v, want ErrNoActiveCode", err)
 	}
 	if _, ok, _ := s.Active(ctx); ok {
@@ -105,7 +85,7 @@ func TestPairingSingleUse(t *testing.T) {
 func TestPairingExpires(t *testing.T) {
 	ctx := context.Background()
 	s, c := newStore(t)
-	code, exp, err := s.Create(ctx)
+	_, exp, err := s.Create(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +101,7 @@ func TestPairingExpires(t *testing.T) {
 	if _, ok, _ := s.Active(ctx); ok {
 		t.Fatal("still active at expiry")
 	}
-	if err := s.Complete(ctx, code); !errors.Is(err, identity.ErrNoActiveCode) {
+	if err := s.Complete(ctx); !errors.Is(err, identity.ErrNoActiveCode) {
 		t.Fatalf("Complete after expiry = %v, want ErrNoActiveCode", err)
 	}
 }
@@ -140,11 +120,15 @@ func TestPairingOnlyOneActive(t *testing.T) {
 	if first == second {
 		t.Fatal("same code twice")
 	}
-	if err := s.Complete(ctx, first); !errors.Is(err, identity.ErrCodeMismatch) {
-		t.Fatalf("old code = %v, want ErrCodeMismatch", err)
+	// 使用済みにするのは今有効な新しいコードで、前のコードはもう証明に使われない。
+	if got, ok, err := s.Active(ctx); err != nil || !ok || got != second {
+		t.Fatalf("Active = %q, %v, %v; want the second code", got, ok, err)
 	}
-	if err := s.Complete(ctx, second); err != nil {
-		t.Fatalf("new code: %v", err)
+	if err := s.Complete(ctx); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if err := s.Complete(ctx); !errors.Is(err, identity.ErrNoActiveCode) {
+		t.Fatalf("second Complete = %v, want ErrNoActiveCode", err)
 	}
 	var n int
 	if err := s.DB.QueryRow(`SELECT count(*) FROM pairing_codes`).Scan(&n); err != nil || n != 1 {

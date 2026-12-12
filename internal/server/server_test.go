@@ -163,7 +163,7 @@ func TestIdentityDisabledWithoutOrigin(t *testing.T) {
 	if w := f.do(req{method: http.MethodPost, target: "/api/pair/codes"}); w.Code != http.StatusConflict {
 		t.Fatalf("pair codes: %d, want 409", w.Code)
 	}
-	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", body: `{"code":"0123456789ABCDEFGHJK"}`}); w.Code != http.StatusConflict {
+	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete"}); w.Code != http.StatusConflict {
 		t.Fatalf("pair complete: %d, want 409", w.Code)
 	}
 }
@@ -242,12 +242,11 @@ func TestPairingFlow(t *testing.T) {
 		t.Fatal("pair proof does not verify")
 	}
 
-	// 登録を終える。2 回目は使えない。
-	body := `{"code":"` + strings.ToLower(created.Display) + `"}`
-	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", body: body}); w.Code != http.StatusNoContent {
+	// 登録を終える(本文なし。コードはサーバーへ送らない)。2 回目は使えない。
+	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete"}); w.Code != http.StatusNoContent {
 		t.Fatalf("complete: %d %s", w.Code, w.Body.String())
 	}
-	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", body: body}); w.Code != http.StatusConflict {
+	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete"}); w.Code != http.StatusConflict {
 		t.Fatalf("second complete: %d", w.Code)
 	}
 	resp = decodeIdentity(t, f.do(req{target: auth.PublicPath + "?nonce=" + n, noUser: true}))
@@ -262,10 +261,15 @@ func TestPairingExpiresAndRejects(t *testing.T) {
 	var created pairCodeResponse
 	json.Unmarshal(w.Body.Bytes(), &created)
 
-	for _, body := range []string{``, `{}`, `{"code":1}`, `{"code":"x"}`, `{"code":"` + created.Code + `","x":1}`} {
+	// 本文があれば 400 にし、コードは使用済みにしない。
+	for _, body := range []string{`{}`, `{"code":"` + created.Code + `"}`, created.Code, " "} {
 		if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", body: body}); w.Code != http.StatusBadRequest {
 			t.Errorf("body %q: %d, want 400", body, w.Code)
 		}
+	}
+	_, n0 := newNonce(t)
+	if resp := decodeIdentity(t, f.do(req{target: auth.PublicPath + "?nonce=" + n0, noUser: true})); resp.PairProof == "" {
+		t.Fatal("code was consumed by a rejected request")
 	}
 
 	f.clock.t = f.clock.t.Add(10 * time.Minute)
@@ -273,7 +277,7 @@ func TestPairingExpiresAndRejects(t *testing.T) {
 	if resp := decodeIdentity(t, f.do(req{target: auth.PublicPath + "?nonce=" + n, noUser: true})); resp.PairProof != "" {
 		t.Fatal("pair proof after expiry")
 	}
-	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", body: `{"code":"` + created.Code + `"}`}); w.Code != http.StatusConflict {
+	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete"}); w.Code != http.StatusConflict {
 		t.Fatalf("complete after expiry: %d", w.Code)
 	}
 }
@@ -283,7 +287,7 @@ func TestPairingNeedsAuth(t *testing.T) {
 	if w := f.do(req{method: http.MethodPost, target: "/api/pair/codes", noUser: true}); w.Code != http.StatusForbidden {
 		t.Fatalf("create without user: %d", w.Code)
 	}
-	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", noUser: true, body: `{}`}); w.Code != http.StatusForbidden {
+	if w := f.do(req{method: http.MethodPost, target: "/api/pair/complete", noUser: true}); w.Code != http.StatusForbidden {
 		t.Fatalf("complete without user: %d", w.Code)
 	}
 	if w := f.do(req{method: http.MethodGet, target: "/api/pair/codes"}); w.Code != http.StatusMethodNotAllowed {
