@@ -336,10 +336,11 @@ func TestApplyBadOperations(t *testing.T) {
 			t.Fatalf("%d: %+v: err = %v", i, op, err)
 		}
 	}
-	if _, err := s.ApplyOperation(ctx, Operation{OpID: id, Kind: OpCover}); !errors.Is(err, ErrUnsupportedOperation) {
+	// 表紙は JSON の操作では受け取らない(ApplyCover で受け取る)。
+	if _, err := s.ApplyOperation(ctx, Operation{OpID: id, Kind: OpCover}); !errors.Is(err, ErrBadOperation) {
 		t.Fatalf("cover: %v", err)
 	}
-	// 形の誤りとまだ受け付けない操作は記録しない。
+	// 形の誤りは記録しない。
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM applied_operations`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("applied_operations = %d, %v", n, err)

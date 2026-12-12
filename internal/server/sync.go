@@ -98,9 +98,6 @@ func (s *Server) handleSyncOperation(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 	case errors.Is(err, books.ErrBadOperation):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, books.ErrUnsupportedOperation):
-		// 記録しないので、APK は貯めたまま、受け付けるようになったら送り直せる。
-		writeError(w, http.StatusUnprocessableEntity, err.Error())
 	default:
 		s.log.Error("sync operation", "kind", op.Kind, "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")

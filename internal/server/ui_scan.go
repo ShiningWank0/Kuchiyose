@@ -234,6 +234,10 @@ func (s *Server) handleScanRegister(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// 表紙が無ければ、情報源の表紙を後ろで取る(§5.2・§8 の 2)。待たずに返す。
+	if b.CoverPath == "" && s.refresh != nil && s.src != nil {
+		s.refresh.QueueCover(b.ID, s.src.CoverURLs(code, rec))
+	}
 	if !fragment {
 		n := "added"
 		if res.MovedFromWanted {

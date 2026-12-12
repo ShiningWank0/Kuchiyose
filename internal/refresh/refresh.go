@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"kuchiyose/internal/books"
+	"kuchiyose/internal/covers"
 	"kuchiyose/internal/normalize"
 	"kuchiyose/internal/sources"
 )
@@ -51,10 +52,22 @@ type Source interface {
 	SearchNewVolumes(ctx context.Context, title string, fromYear int) sources.Result
 }
 
+// CoverFetcher は、表紙の URL から、書き直した JPEG を取ってくる。*covers.Fetcher が満たす。
+type CoverFetcher interface {
+	Fetch(ctx context.Context, url string) ([]byte, error)
+}
+
+// coverQueueSize は、登録のときに頼まれた、表紙を取る本を待たせておく数の上限。
+// あふれた本は取らずに捨てる(表紙の無い本は毎日の引き直しの対象なので、後で取る)。
+const coverQueueSize = 64
+
 // Options は、Refresher の設定。
 type Options struct {
 	Store  *books.Store
 	Source Source
+	// Covers は、表紙を取ってくるもの。nil なら表紙を取らない(表紙の無い本も引き直しの対象にしない)。
+	// 表紙を書くので、Store には WithCoverDir でフォルダーを決めておくこと。
+	Covers CoverFetcher
 	Logger *slog.Logger
 	// Now は、時刻を返す関数(テスト用)。nil なら time.Now。
 	Now func() time.Time
@@ -64,21 +77,29 @@ type Options struct {
 
 // Refresher は、毎日の引き直しと新刊探し。
 type Refresher struct {
-	store *books.Store
-	src   Source
-	log   *slog.Logger
-	now   func() time.Time
-	loc   *time.Location
+	store  *books.Store
+	src    Source
+	covers CoverFetcher
+	log    *slog.Logger
+	now    func() time.Time
+	loc    *time.Location
 	// newTimer は、待つためのタイマーを作る(テスト用に差し替える)。
 	newTimer func(time.Duration) (<-chan time.Time, func() bool)
 
 	running sync.Mutex    // 実行は同時に 1 つだけ
 	wake    chan struct{} // 設定が変わったら、次の時刻を計算し直す
+	coverQ  chan coverJob // 登録のときに頼まれた、表紙を取る本(QueueCover)
+}
+
+type coverJob struct {
+	id   string
+	urls []string
 }
 
 // New は、Refresher を作る。
 func New(o Options) *Refresher {
-	r := &Refresher{store: o.Store, src: o.Source, log: o.Logger, now: o.Now, loc: o.Location, wake: make(chan struct{}, 1)}
+	r := &Refresher{store: o.Store, src: o.Source, covers: o.Covers, log: o.Logger, now: o.Now, loc: o.Location,
+		wake: make(chan struct{}, 1), coverQ: make(chan coverJob, coverQueueSize)}
 	if r.log == nil {
 		r.log = slog.Default()
 	}
@@ -129,7 +150,15 @@ func (r *Refresher) RunOnce(ctx context.Context) (*Report, error) {
 	rep := &Report{Started: r.now()}
 	defer func() { rep.Finished = r.now() }()
 
-	targets, err := r.store.RefreshTargets(ctx, rep.Started, books.TargetOptions{Limit: MaxBooksPerRun})
+	// どの本も指していない表紙のファイル(消し損ねたもの)を消す。
+	if n, err := r.store.SweepCovers(ctx); err != nil {
+		r.log.Warn("refresh: sweep covers", "err", err)
+	} else if n > 0 {
+		r.log.Info("refresh: removed unused cover files", "files", n)
+	}
+
+	targets, err := r.store.RefreshTargets(ctx, rep.Started,
+		books.TargetOptions{Limit: MaxBooksPerRun, IncludeNoCover: r.covers != nil})
 	if err != nil {
 		return rep, r.stopped(ctx, rep, err)
 	}
@@ -137,7 +166,7 @@ func (r *Refresher) RunOnce(ctx context.Context) (*Report, error) {
 		if ctx.Err() != nil {
 			return rep, r.stopped(ctx, rep, ctx.Err())
 		}
-		outcome, err := r.refresh(ctx, t.ID, t.ISBN)
+		outcome, err := r.refresh(ctx, t.ID, t.ISBN, false)
 		if ctx.Err() != nil {
 			return rep, r.stopped(ctx, rep, ctx.Err())
 		}
@@ -181,7 +210,7 @@ func (r *Refresher) RefreshBook(ctx context.Context, id string) (*books.Book, so
 	if b.ISBN == "" {
 		return b, "", ErrNoISBN
 	}
-	outcome, ferr := r.refresh(ctx, id, b.ISBN)
+	outcome, ferr := r.refresh(ctx, id, b.ISBN, true)
 	if ctx.Err() != nil {
 		return b, "", ctx.Err()
 	}
@@ -196,8 +225,9 @@ func (r *Refresher) RefreshBook(ctx context.Context, id string) (*books.Book, so
 }
 
 // refresh は、1 冊を情報源に問い合わせ、結果を保存して本に書き、試した記録を残す。
+// 表紙が無ければ表紙も取る。queueCover なら取るのを QueueCover に頼んで待たない(画面の操作から呼ぶとき)。
 // ctx が終わったときは記録しない(次の実行で、また長く試していない本として引く)。
-func (r *Refresher) refresh(ctx context.Context, id, code string) (sources.Outcome, error) {
+func (r *Refresher) refresh(ctx context.Context, id, code string, queueCover bool) (sources.Outcome, error) {
 	l, err := r.src.LookupISBN(ctx, code)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
@@ -215,6 +245,12 @@ func (r *Refresher) refresh(ctx context.Context, id, code string) (sources.Outco
 				outcome, cause = sources.Failed, err
 			}
 		}
+		// 書誌が見つからなくても、表紙の候補(Open Library の ISBN の表紙)はある。
+		if queueCover {
+			r.QueueCover(id, l.CoverURLs)
+		} else {
+			r.fetchCover(ctx, id, l.CoverURLs)
+		}
 	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
@@ -227,6 +263,67 @@ func (r *Refresher) refresh(ctx context.Context, id, code string) (sources.Outco
 		return sources.Failed, errors.Join(cause, err)
 	}
 	return outcome, cause
+}
+
+// fetchCover は、表紙の無い本 id に、候補の URL を順に試して、最初に取れた表紙を付ける(§5.2・§7)。
+// 表紙が既にある本(自分で撮った表紙も、前に取った表紙も)には何もしない。失敗は記録に残すだけで、引き直しの結果にしない。
+func (r *Refresher) fetchCover(ctx context.Context, id string, urls []string) {
+	if r.covers == nil || len(urls) == 0 {
+		return
+	}
+	b, err := r.store.Get(ctx, id)
+	if err != nil || b.CoverPath != "" {
+		return
+	}
+	for _, u := range urls {
+		if ctx.Err() != nil {
+			return
+		}
+		data, err := r.covers.Fetch(ctx, u)
+		if err != nil {
+			if !errors.Is(err, covers.ErrNotFound) && ctx.Err() == nil {
+				r.log.Warn("refresh: fetch cover", "book", id, "source", covers.SourceOf(u), "err", err)
+			}
+			continue
+		}
+		_, err = r.store.SetCover(ctx, id, data, covers.SourceOf(u))
+		switch {
+		case err == nil:
+			r.log.Info("refresh: cover added", "book", id, "source", covers.SourceOf(u))
+			return
+		case errors.Is(err, books.ErrHasCover), errors.Is(err, books.ErrNotFound):
+			return // その間に表紙が付いたか、本が消された
+		default:
+			r.log.Warn("refresh: save cover", "book", id, "err", err)
+			return
+		}
+	}
+}
+
+// QueueCover は、登録したばかりの本 id の表紙を、候補の URL urls から取るよう頼む(§8 の 2)。待たずに返す。
+// 取るのは Run の中の 1 つのゴルーチンで、順に 1 冊ずつ。待たせる数が coverQueueSize を超えたら捨てる
+// (表紙の無い本は毎日の引き直しで取るので、失われない)。
+func (r *Refresher) QueueCover(id string, urls []string) {
+	if r.covers == nil || len(urls) == 0 {
+		return
+	}
+	select {
+	case r.coverQ <- coverJob{id: id, urls: urls}:
+	default:
+		r.log.Warn("refresh: cover queue is full; the daily refresh will fetch it", "book", id)
+	}
+}
+
+// coverWorker は、ctx が終わるまで、頼まれた表紙を取る。
+func (r *Refresher) coverWorker(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case j := <-r.coverQ:
+			r.fetchCover(ctx, j.id, j.urls)
+		}
+	}
 }
 
 // summarize は、情報源ごとの結果から、本としての結果を決める。どこかで見つかれば Found、
@@ -355,7 +452,11 @@ func NextRun(now time.Time, hour, minute int, loc *time.Location) time.Time {
 }
 
 // Run は、ctx が終わるまで、毎日設定の時刻に RunOnce を行う。起動したときに過ぎた時刻の分は行わない。
+// 登録のときに頼まれた表紙(QueueCover)も、ここで始めるゴルーチンで取る。返るのは、それが終わってから。
 func (r *Refresher) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	wg.Go(func() { r.coverWorker(ctx) })
+	defer wg.Wait()
 	for {
 		hhmm, err := r.Time(ctx)
 		if err != nil {

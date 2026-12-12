@@ -1,0 +1,190 @@
+package server
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kuchiyose/internal/books"
+)
+
+func coverFixture(t *testing.T) (*fixture, string) {
+	t.Helper()
+	dir := t.TempDir()
+	return newFixture(t, origin, func(o *Options) { o.DataDir = dir }), filepath.Join(dir, books.CoverDirName)
+}
+
+func testPNG(t *testing.T, w, h int) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.Set(x, y, color.RGBA{uint8(x), uint8(y), 100, 0xff})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func addBook(t *testing.T, f *fixture) *books.Book {
+	t.Helper()
+	res, err := f.srv.books.AddManual(t.Context(), books.Input{Title: "本"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Book
+}
+
+var pngHeader = map[string]string{"Content-Type": "image/png"}
+
+func TestCoverUploadAndServe(t *testing.T) {
+	f, dir := coverFixture(t)
+	b := addBook(t, f)
+	if w := f.do(req{target: "/covers/" + b.ID}); w.Code != http.StatusNotFound {
+		t.Fatalf("no cover: %d", w.Code)
+	}
+
+	w := f.do(req{method: http.MethodPost, target: "/api/books/" + b.ID + "/cover", body: testPNG(t, 1200, 1600), headers: pngHeader})
+	if w.Code != http.StatusOK {
+		t.Fatalf("upload: %d %s", w.Code, w.Body.String())
+	}
+	res := decodeAs[coverResponse](t, w.Body.String())
+	if !strings.HasPrefix(res.CoverURL, "/covers/"+b.ID+"?v=") {
+		t.Fatalf("cover_url = %q", res.CoverURL)
+	}
+
+	w = f.do(req{target: res.CoverURL})
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/jpeg" ||
+		!strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("serve: %d %v", w.Code, w.Header())
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+	if err != nil || format != "jpeg" || cfg.Width != 600 || cfg.Height != 800 {
+		t.Fatalf("served %s %dx%d %v", format, cfg.Width, cfg.Height, err)
+	}
+	if got := w.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("security headers missing: %q", got)
+	}
+	// 古い v や v の無い URL は、毎回確かめさせる。ETag が合えば 304。
+	w = f.do(req{target: "/covers/" + b.ID + "?v=0000000000000000"})
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("stale v: %d %q", w.Code, w.Header().Get("Cache-Control"))
+	}
+	etag := w.Header().Get("ETag")
+	if w := f.do(req{target: "/covers/" + b.ID, headers: map[string]string{"If-None-Match": etag}}); w.Code != http.StatusNotModified {
+		t.Fatalf("If-None-Match: %d", w.Code)
+	}
+	if w := f.do(req{target: res.CoverURL, noUser: true}); w.Code != http.StatusForbidden {
+		t.Fatalf("serve without user: %d", w.Code)
+	}
+
+	// 撮り直すと URL が変わり、前のファイルは消える。
+	w = f.do(req{method: http.MethodPost, target: "/api/books/" + b.ID + "/cover", body: testPNG(t, 300, 400), headers: pngHeader})
+	res2 := decodeAs[coverResponse](t, w.Body.String())
+	if w.Code != http.StatusOK || res2.CoverURL == res.CoverURL {
+		t.Fatalf("replace: %d %q", w.Code, res2.CoverURL)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 1 {
+		t.Fatalf("files = %d", len(es))
+	}
+}
+
+func TestCoverUploadRejects(t *testing.T) {
+	f, _ := coverFixture(t)
+	b := addBook(t, f)
+	target := "/api/books/" + b.ID + "/cover"
+	big := strings.Repeat("x", MaxCoverUploadBytes+1)
+	for _, tc := range []struct {
+		name, target, body string
+		headers            map[string]string
+		want               int
+	}{
+		{"form", target, testPNG(t, 100, 100), map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, http.StatusUnsupportedMediaType},
+		{"not image", target, "hello", pngHeader, http.StatusBadRequest},
+		{"too small", target, testPNG(t, 10, 10), pngHeader, http.StatusBadRequest},
+		{"too large", target, big, pngHeader, http.StatusRequestEntityTooLarge},
+		{"no book", "/api/books/00000000-0000-4000-8000-000000000000/cover", testPNG(t, 100, 100), pngHeader, http.StatusNotFound},
+		{"cross-site", target, testPNG(t, 100, 100), map[string]string{"Content-Type": "image/png",
+			"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example.net"}, http.StatusForbidden},
+	} {
+		if w := f.do(req{method: http.MethodPost, target: tc.target, body: tc.body, headers: tc.headers}); w.Code != tc.want {
+			t.Errorf("%s: %d %s, want %d", tc.name, w.Code, w.Body.String(), tc.want)
+		}
+	}
+	// 同じオリジンの画面からの送信は通る。
+	w := f.do(req{method: http.MethodPost, target: target, body: testPNG(t, 100, 100), headers: map[string]string{
+		"Content-Type": "image/png", "Sec-Fetch-Site": "same-origin", "Origin": origin}})
+	if w.Code != http.StatusOK {
+		t.Fatalf("same-origin: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func syncCoverTarget(op, book string) string {
+	return "/api/sync/covers?" + url.Values{"op_id": {op}, "book_id": {book}}.Encode()
+}
+
+func TestSyncCover(t *testing.T) {
+	f, _ := coverFixture(t)
+	b := addBook(t, f)
+	op := "00000000-0000-4000-8000-000000000101"
+
+	// APK の形(Origin も Sec-Fetch-Site も無い)で送る。
+	w := f.do(req{method: http.MethodPost, target: syncCoverTarget(op, b.ID), body: testPNG(t, 200, 300), headers: pngHeader})
+	res := decodeAs[books.OpResult](t, w.Body.String())
+	if w.Code != http.StatusOK || res.Status != books.OpApplied || res.Book == nil || res.Replayed {
+		t.Fatalf("cover op: %d %s", w.Code, w.Body.String())
+	}
+	got, _ := f.srv.books.Get(t.Context(), b.ID)
+	if got.CoverSource != books.OwnCover {
+		t.Fatalf("cover source %q", got.CoverSource)
+	}
+	// 同じ op_id は、画像を読まずに記録した結果を返す(壊れた本文でも)。
+	w = f.do(req{method: http.MethodPost, target: syncCoverTarget(op, b.ID), body: "broken", headers: pngHeader})
+	if again := decodeAs[books.OpResult](t, w.Body.String()); w.Code != http.StatusOK || !again.Replayed || again.Status != books.OpApplied {
+		t.Fatalf("replay: %d %s", w.Code, w.Body.String())
+	}
+	// 画像として使えないものは rejected を記録する(200)。
+	w = f.do(req{method: http.MethodPost, target: syncCoverTarget("00000000-0000-4000-8000-000000000102", b.ID), body: "broken", headers: pngHeader})
+	if rej := decodeAs[books.OpResult](t, w.Body.String()); w.Code != http.StatusOK || rej.Status != books.OpRejected {
+		t.Fatalf("rejected: %d %s", w.Code, w.Body.String())
+	}
+	// 消えた本は deleted。
+	w = f.do(req{method: http.MethodPost, target: syncCoverTarget("00000000-0000-4000-8000-000000000103", "00000000-0000-4000-8000-0000000000ff"),
+		body: testPNG(t, 100, 100), headers: pngHeader})
+	if del := decodeAs[books.OpResult](t, w.Body.String()); w.Code != http.StatusOK || del.Status != books.OpDeleted {
+		t.Fatalf("deleted: %d %s", w.Code, w.Body.String())
+	}
+
+	for _, tc := range []struct {
+		name, target, body string
+		headers            map[string]string
+		want               int
+	}{
+		{"no query", "/api/sync/covers", testPNG(t, 100, 100), pngHeader, http.StatusBadRequest},
+		{"extra query", syncCoverTarget(op, b.ID) + "&x=1", testPNG(t, 100, 100), pngHeader, http.StatusBadRequest},
+		{"bad op_id", syncCoverTarget("x", b.ID), testPNG(t, 100, 100), pngHeader, http.StatusBadRequest},
+		{"op_id of other kind", syncCoverTarget("00000000-0000-4000-8000-000000000001", b.ID), testPNG(t, 100, 100), pngHeader, http.StatusBadRequest},
+		{"json", syncCoverTarget("00000000-0000-4000-8000-000000000104", b.ID), "{}", jsonHeader, http.StatusUnsupportedMediaType},
+		{"too large", syncCoverTarget("00000000-0000-4000-8000-000000000105", b.ID), strings.Repeat("x", MaxCoverUploadBytes+1), pngHeader, http.StatusRequestEntityTooLarge},
+		{"cross-site", syncCoverTarget("00000000-0000-4000-8000-000000000106", b.ID), testPNG(t, 100, 100),
+			map[string]string{"Content-Type": "image/png", "Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+	} {
+		if tc.name == "op_id of other kind" {
+			// 先に、同じ op_id で JSON の操作を反映しておく。
+			postOp(f, `{"op_id":"00000000-0000-4000-8000-000000000001","kind":"set_read","book_id":"`+b.ID+`","base_version":99,"is_read":true}`, nil)
+		}
+		if w := f.do(req{method: http.MethodPost, target: tc.target, body: tc.body, headers: tc.headers}); w.Code != tc.want {
+			t.Errorf("%s: %d %s, want %d", tc.name, w.Code, w.Body.String(), tc.want)
+		}
+	}
+}

@@ -105,6 +105,8 @@ type Book struct {
 type Store struct {
 	db  *sql.DB
 	now func() time.Time
+	// coverDir は、表紙のファイルを置くフォルダー(covers.go)。空なら表紙を扱わない。
+	coverDir string
 }
 
 // New は、db(internal/db.Open で開いたもの)の上の Store を返す。
@@ -815,13 +817,30 @@ func fieldChanged(a, b *Book, f string) bool {
 
 // Delete は、本 id を消す(§17.1 の削除)。著者・タグの付け方・項目の記録も一緒に消える。
 // 手放した本は消さずに Update で持ち方を変える(§16.2)。無ければ ErrNotFound。
+// 表紙のファイルも消す。
 func (s *Store) Delete(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
+	defer tx.Rollback()
+	cover, err := deleteTx(ctx, tx, id)
+	if err != nil {
+		return err
 	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.removeCoverFile(cover)
 	return nil
+}
+
+// deleteTx は、tx の中で本 id を消し、表紙のファイルの cover_path を返す(確定した後に消すため)。
+func deleteTx(ctx context.Context, tx *sql.Tx, id string) (string, error) {
+	var cover sql.NullString
+	err := tx.QueryRowContext(ctx, `DELETE FROM books WHERE id = ? RETURNING cover_path`, id).Scan(&cover)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return cover.String, err
 }

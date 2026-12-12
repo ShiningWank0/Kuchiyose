@@ -15,6 +15,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -293,11 +294,7 @@ func (c *Client) LookupISBN(ctx context.Context, code string) (*ISBNLookup, erro
 		}
 	}
 	l.Record = Merge(recs...)
-	// 日本の本は Open Library に書誌を問い合わせないが、表紙は最後の候補にする(§5.2: openBD → Open Library)。
-	// ?default=false で、表紙が無ければ 404 が返る。取ってきて確かめるのは表紙の処理。
-	if isbn.IsJapanese(code) {
-		l.CoverURLs = append(l.CoverURLs, c.coverURLBase+"/b/isbn/"+code+"-L.jpg?default=false")
-	}
+	l.CoverURLs = c.withFallbackCover(code, l.CoverURLs)
 	if l.Record != nil {
 		l.Record.CoverURL = ""
 		if len(l.CoverURLs) > 0 {
@@ -305,6 +302,32 @@ func (c *Client) LookupISBN(ctx context.Context, code string) (*ISBNLookup, erro
 		}
 	}
 	return l, nil
+}
+
+// withFallbackCover は、日本の本の表紙の候補の最後に、Open Library の ISBN の表紙を足す。
+// 日本の本は Open Library に書誌を問い合わせないが、表紙は最後の候補にする(§5.2: openBD → Open Library)。
+// ?default=false で、表紙が無ければ 404 が返る。取ってきて確かめるのは表紙の処理(internal/covers)。
+func (c *Client) withFallbackCover(code string, urls []string) []string {
+	if isbn.IsJapanese(code) {
+		urls = append(urls, c.coverURLBase+"/b/isbn/"+code+"-L.jpg?default=false")
+	}
+	return urls
+}
+
+// CoverURLs は、ISBN code と、引いた結果をまとめた本 rec(保存した結果から作ったものでもよい。nil でもよい)から、
+// 表紙の候補の URL を使う順に返す。LookupISBN の CoverURLs と同じ決め方。
+func (c *Client) CoverURLs(code string, rec *Record) []string {
+	code, err := isbn.Parse(code)
+	if err != nil {
+		return nil
+	}
+	var urls []string
+	if rec != nil && rec.CoverURL != "" {
+		urls = append(urls, rec.CoverURL)
+	}
+	urls = c.withFallbackCover(code, urls)
+	// rec.CoverURL が、足した候補と同じことがある(LookupISBN の Record.CoverURL は候補の先頭)。
+	return slices.Compact(urls)
 }
 
 // SearchTitle は、書名で本を探す(§5.2・§14・§16.1)。日本語を含めば NDL、それ以外は Open Library。

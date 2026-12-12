@@ -45,6 +45,8 @@ type Options struct {
 	Refresher *refresh.Refresher
 	// Version は、アプリの版(「このアプリについて」に出す)。
 	Version string
+	// DataDir は、データのフォルダー。表紙はその covers/ に置く。空なら表紙を扱わない(テスト用)。
+	DataDir string
 	// RateLimitMaxEntries は、回数の制限で覚える送り元の数の上限(テスト用)。0 なら既定の値。
 	RateLimitMaxEntries int
 }
@@ -87,7 +89,7 @@ func New(o Options) *Server {
 		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
 		log:     log,
 		ui:      ui,
-		books:   books.New(o.DB),
+		books:   books.New(o.DB).WithCoverDir(o.DataDir),
 		src:     o.Sources,
 		refresh: o.Refresher,
 		version: o.Version,
@@ -104,6 +106,10 @@ func New(o Options) *Server {
 	// APK との送受信(sync.go)。
 	mux.HandleFunc("GET /api/sync/changes", s.handleSyncChanges)
 	mux.HandleFunc("POST /api/sync/operations", s.handleSyncOperation)
+	// 表紙を配る・受け取る(covers.go)。
+	mux.HandleFunc("GET /covers/{id}", s.handleCover)
+	mux.HandleFunc("POST /api/books/{id}/cover", s.handleCoverUpload)
+	mux.HandleFunc("POST /api/sync/covers", s.handleSyncCover)
 	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
 	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
 	mux.HandleFunc("GET /{$}", s.handleHome)
