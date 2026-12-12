@@ -22,7 +22,7 @@ flowchart LR
   A[Android アプリ<br>Kotlin] -->|HTTPS| P
   P --> K[kuchiyose サーバー<br>Go・コンテナ]
   K --- D[(SQLite と表紙の画像<br>ボリューム)]
-  K -->|本の情報の問い合わせ| S[外の情報源<br>NDL・openBD・Open Library・Google Books]
+  K -->|本の情報の問い合わせ| S[外の情報源<br>NDL・openBD・Open Library]
 ```
 
 - サーバー: Go の 1 つのバイナリ。Web の画面もここから返す。
