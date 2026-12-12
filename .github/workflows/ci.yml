@@ -1,0 +1,85 @@
+# Go のテストとビルド、コンテナのビルド(置かない)。
+# Action はコミットの 40 桁の SHA で指し、版をコメントに書く。版を上げるときは、
+# 公開から 7 日以上たった版を選び、SHA を `gh api` と `git ls-remote` の 2 つの経路で確かめる。
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # go.mod の toolchain と違う版の Go を取りにいかない。
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Check the Go version matches go.mod
+        run: |
+          want="$(sed -n 's/^toolchain go//p' go.mod)"
+          got="$(go env GOVERSION)"
+          test "go${want}" = "${got}" || { echo "go.mod wants go${want}, runner has ${got}"; exit 1; }
+      - name: Verify modules
+        run: go mod verify
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Build
+        run: CGO_ENABLED=0 go build -trimpath -o kuchiyose ./cmd/kuchiyose
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image (not pushed)
+        run: docker build --tag kuchiyose:ci .
+      - name: Run it with a read-only root filesystem
+        run: |
+          data="${RUNNER_TEMP}/data"
+          mkdir -p "${data}"
+          sudo chown 65532:65532 "${data}"
+          docker run --detach --name kuchiyose \
+            --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --publish 127.0.0.1:8080:8080 \
+            --volume "${data}:/data" \
+            --env KUCHIYOSE_TRUSTED_PROXIES=192.0.2.1/32 \
+            --env KUCHIYOSE_ALLOWED_USER=owner \
+            --env KUCHIYOSE_PUBLIC_ORIGIN=https://kuchiyose.example.com \
+            kuchiyose:ci
+          nonce=QEFCQ0RFRkdISUpLTE1OTw
+          for _ in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/.well-known/kuchiyose/identity?nonce=${nonce}" || true)"
+            [ "${code}" = 200 ] && break
+            sleep 1
+          done
+          docker logs kuchiyose
+          test "${code}" = 200
+          # 信じる送り元の外からは、ユーザー名のヘッダーがあっても 403。
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Remote-User: owner' http://127.0.0.1:8080/api/session)" = 403
+          sudo test -f "${data}/identity_ed25519.pem"
+          sudo test -f "${data}/kuchiyose.db"
+      - name: Stop the container
+        if: always()
+        run: docker rm --force kuchiyose || true

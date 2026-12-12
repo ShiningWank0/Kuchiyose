@@ -1,0 +1,230 @@
+// Package server は、HTTP の道筋(ルート)と応答をまとめる。
+package server
+
+import (
+	"crypto/ed25519"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"kuchiyose/internal/auth"
+	"kuchiyose/internal/identity"
+	"kuchiyose/internal/ratelimit"
+)
+
+// 認証なしで通すパスの回数の制限(§19.7): 送り元ごとに 1 分 10 回。
+const (
+	identityLimit  = 10
+	identityWindow = time.Minute
+)
+
+// Options は、New に渡すもの。
+type Options struct {
+	DB  *sql.DB
+	Key ed25519.PrivateKey
+	// PublicOrigin は、正規化した公開のオリジン。空なら確かめと登録を止める。
+	PublicOrigin string
+	Auth         auth.Config
+	Logger       *slog.Logger
+	// Now は、時刻を返す関数(テスト用)。nil なら time.Now。
+	Now func() time.Time
+	// RateLimitMaxEntries は、回数の制限で覚える送り元の数の上限(テスト用)。0 なら既定の値。
+	RateLimitMaxEntries int
+}
+
+// Server は、kuchiyose の HTTP の処理。
+type Server struct {
+	key     ed25519.PrivateKey
+	pub     ed25519.PublicKey
+	origin  string
+	pairing *identity.PairingStore
+	limiter *ratelimit.Limiter
+	log     *slog.Logger
+	handler http.Handler
+}
+
+// New は Server を作る。
+func New(o Options) *Server {
+	log := o.Logger
+	if log == nil {
+		log = slog.Default()
+	}
+	if o.Auth.Logger == nil {
+		o.Auth.Logger = log
+	}
+	s := &Server{
+		key:     o.Key,
+		pub:     o.Key.Public().(ed25519.PublicKey),
+		origin:  o.PublicOrigin,
+		pairing: &identity.PairingStore{DB: o.DB, Now: o.Now},
+		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
+		log:     log,
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/session", s.handleSession)
+	mux.HandleFunc("POST /api/pair/codes", s.handlePairCreate)
+	mux.HandleFunc("POST /api/pair/complete", s.handlePairComplete)
+
+	// ブラウザーからの別のサイトの POST などを断る(標準の CSRF の守り)。
+	// APK の HttpURLConnection は Sec-Fetch-Site も Origin も付けないので通る。
+	cop := http.NewCrossOriginProtection()
+	if s.origin != "" {
+		if err := cop.AddTrustedOrigin(s.origin); err != nil {
+			panic(err) // 正規化した値なので起きない
+		}
+	}
+
+	guard := auth.New(o.Auth)
+	public := s.rateLimited(guard, http.HandlerFunc(s.handleIdentity))
+	s.handler = securityHeaders(guard.Wrap(public, cop.Handler(mux)))
+	return s
+}
+
+// ServeHTTP は http.Handler を満たす。
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.handler.ServeHTTP(w, r)
+}
+
+// Fingerprint は、サーバーの鍵の指紋を返す。
+func (s *Server) Fingerprint() string { return identity.Fingerprint(s.pub) }
+
+func (s *Server) rateLimited(g *auth.Guard, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ok, retry := s.limiter.Allow(g.ClientKey(r))
+		if !ok {
+			secs := int((retry + time.Second - 1) / time.Second)
+			w.Header().Set("Retry-After", strconv.Itoa(max(secs, 1)))
+			writeError(w, http.StatusTooManyRequests, "too many requests")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// identityResponse は、GET /.well-known/kuchiyose/identity の応答(§19.5)。
+// バイナリの値は base64url(パディングなし)。
+type identityResponse struct {
+	App       string `json:"app"`
+	Protocol  int    `json:"protocol"`
+	Origin    string `json:"origin"`
+	PublicKey string `json:"public_key"`
+	Signature string `json:"signature"`
+	// PairProof は、有効な登録コードがあるときだけ付ける。
+	PairProof string `json:"pair_proof,omitempty"`
+}
+
+func (s *Server) handleIdentity(w http.ResponseWriter, r *http.Request) {
+	if s.origin == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	// クエリは nonce ちょうど 1 つだけを受け付ける。
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q) != 1 || len(q["nonce"]) != 1 {
+		writeError(w, http.StatusBadRequest, "query must be exactly one nonce")
+		return
+	}
+	nonce, err := identity.ParseNonce(q["nonce"][0])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	resp := identityResponse{
+		App:       identity.AppName,
+		Protocol:  identity.ProtocolVersion,
+		Origin:    s.origin,
+		PublicKey: identity.Encoding.EncodeToString(s.pub),
+		Signature: identity.Encoding.EncodeToString(identity.Sign(s.key, s.origin, nonce)),
+	}
+	code, ok, err := s.pairing.Active(r.Context())
+	if err != nil {
+		s.log.Error("read pairing code", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if ok {
+		resp.PairProof = identity.Encoding.EncodeToString(identity.PairProof(code, s.origin, nonce, s.pub))
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFromContext(r.Context())
+	writeJSON(w, http.StatusOK, map[string]string{"user": user})
+}
+
+type pairCodeResponse struct {
+	// Code は、区切りのない登録コード(QR コードに入れる形)。
+	Code string `json:"code"`
+	// Display は、4 文字ずつ区切った表示用の形。
+	Display   string    `json:"display"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Origin    string    `json:"origin"`
+}
+
+func (s *Server) handlePairCreate(w http.ResponseWriter, r *http.Request) {
+	if s.origin == "" {
+		writeError(w, http.StatusConflict, "public origin is not configured; pairing is disabled")
+		return
+	}
+	code, exp, err := s.pairing.Create(r.Context())
+	if err != nil {
+		s.log.Error("create pairing code", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	s.log.Info("pairing code created", "expires_at", exp)
+	writeJSON(w, http.StatusCreated, pairCodeResponse{
+		Code:      code,
+		Display:   identity.FormatCode(code),
+		ExpiresAt: exp,
+		Origin:    s.origin,
+	})
+}
+
+// handlePairComplete は、ログインした APK が登録を終えたときに呼ぶ(§19.5 の 5)。
+// 登録コードはサーバーへ送らない決まりなので、本文は受け付けない(空でなければ 400)。
+func (s *Server) handlePairComplete(w http.ResponseWriter, r *http.Request) {
+	if s.origin == "" {
+		writeError(w, http.StatusConflict, "public origin is not configured; pairing is disabled")
+		return
+	}
+	if n, _ := io.ReadFull(http.MaxBytesReader(w, r.Body, 1), make([]byte, 1)); n != 0 {
+		writeError(w, http.StatusBadRequest, "request body must be empty")
+		return
+	}
+	err := s.pairing.Complete(r.Context())
+	switch {
+	case err == nil:
+		s.log.Info("pairing completed")
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, identity.ErrNoActiveCode):
+		writeError(w, http.StatusConflict, err.Error())
+	default:
+		s.log.Error("complete pairing", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
