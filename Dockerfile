@@ -19,7 +19,11 @@ COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY internal ./internal
-RUN go build -ldflags='-s -w -buildid=' -o /out/kuchiyose ./cmd/kuchiyose \
+# Web の外の部品(internal/web/thirdparty/manifest.json)を取ってきて、SHA-256 を確かめる。合わなければここで止まる。
+RUN go run ./cmd/fetchassets
+# アプリの版(「このアプリについて」と、情報源に名乗る User-Agent に入る)。
+ARG VERSION=dev
+RUN go build -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/kuchiyose ./cmd/kuchiyose \
  && mkdir -p /out/data
 
 # gcr.io/distroless/static-debian13:nonroot

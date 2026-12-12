@@ -130,25 +130,28 @@ func TestAcceptsGzip(t *testing.T) {
 	}
 }
 
-// §23: 最初に読み込む JavaScript は gzip 後 30KB 以下。
+// §23: 最初に読み込む JavaScript は gzip 後 30KB 以下。画面ごとの JS(スキャンの画面の js/scan.js)も入れて数える。
+// バーコード読み取りの部品(zxing-wasm)は、カメラを使うときに後から読むので入れない。
 func TestInitialJavaScriptBudget(t *testing.T) {
 	wb := newWeb(t)
-	w := httptest.NewRecorder()
-	if err := wb.Render(w, http.StatusOK, "error", Page{}); err != nil {
-		t.Fatal(err)
-	}
-	total := 0
-	for _, m := range regexp.MustCompile(`<script[^>]*src="/static/([^"?]+)`).FindAllStringSubmatch(w.Body.String(), -1) {
-		n, ok := wb.GzipSize(m[1])
-		if !ok {
-			t.Fatalf("unknown script %s", m[1])
+	for _, scripts := range [][]string{nil, {"js/scan.js"}} {
+		w := httptest.NewRecorder()
+		if err := wb.Render(w, http.StatusOK, "error", Page{Scripts: scripts}); err != nil {
+			t.Fatal(err)
 		}
-		total += n
+		total := 0
+		for _, m := range regexp.MustCompile(`<script[^>]*src="/static/([^"?]+)`).FindAllStringSubmatch(w.Body.String(), -1) {
+			n, ok := wb.GzipSize(m[1])
+			if !ok {
+				t.Fatalf("unknown script %s", m[1])
+			}
+			total += n
+		}
+		if total == 0 || total > 30*1024 {
+			t.Fatalf("initial JS with %v = %d bytes gzipped", scripts, total)
+		}
+		t.Logf("initial JS with %v: %d bytes gzipped", scripts, total)
 	}
-	if total == 0 || total > 30*1024 {
-		t.Fatalf("initial JS = %d bytes gzipped", total)
-	}
-	t.Logf("initial JS: %d bytes gzipped", total)
 	for _, name := range wb.Assets() {
 		n, _ := wb.GzipSize(name)
 		t.Logf("%s: %d bytes gzipped", name, n)

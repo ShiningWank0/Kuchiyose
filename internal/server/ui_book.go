@@ -4,11 +4,16 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"time"
 
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/web"
 )
+
+// pendingRetryDays は、情報待ちの本を毎日引き直す日数(§7)。
+const pendingRetryDays = 90
 
 // checkView は、持っているかの確認の結果(§10)。Tone は画面の色。
 type checkView struct {
@@ -73,6 +78,11 @@ type bookData struct {
 	Quick                []quickBtn
 	DistinctBtn, SameBtn quickBtn
 	AllTags              []string
+	// 最後に引いた日時と情報源(§7)。引いたことが無ければ空。
+	FetchedAt   time.Time
+	FetchedFrom string
+	// 情報待ちのまま 90 日を過ぎ、毎日の引き直しを止めたこと(§7)。
+	GaveUp bool
 }
 
 // quickBtn は、本の画面のボタン 1 つの操作(handleQuick)。
@@ -98,6 +108,24 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 	for _, f := range manual {
 		isManual[f] = true
 	}
+	recs, err := s.books.FieldRecords(ctx, b.ID)
+	if err != nil {
+		s.serverError(w, "field records", err)
+		return
+	}
+	var froms []string
+	var fetchedAt time.Time
+	for _, fr := range recs {
+		if fr.Source == "" {
+			continue
+		}
+		if fr.FetchedAt.After(fetchedAt) {
+			fetchedAt = fr.FetchedAt
+		}
+		if l := sourceLabel(fr.Source); !slices.Contains(froms, l) {
+			froms = append(froms, l)
+		}
+	}
 	eds, err := s.books.Editions(ctx, b.ID)
 	if err != nil {
 		s.serverError(w, "editions", err)
@@ -105,7 +133,8 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	d := bookData{B: b, Title: b.Title, Ownership: ownershipLabels[b.Ownership], Format: formatLabel(b),
-		Version: b.Version, AnyManual: len(manual) > 0}
+		Version: b.Version, AnyManual: len(manual) > 0, FetchedAt: fetchedAt, FetchedFrom: joinJa(froms),
+		GaveUp: b.InfoStatus == books.Pending && time.Since(b.CreatedAt) > pendingRetryDays*24*time.Hour}
 	if d.Title == "" {
 		d.Title = "(タイトルなし)"
 	}

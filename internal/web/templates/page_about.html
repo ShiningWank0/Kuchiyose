@@ -1,0 +1,31 @@
+{{/* 設定の中の「このアプリについて」(§5.3)。 */}}
+{{define "content"}}
+<h1 class="page-title">このアプリについて</h1>
+<p>kuchiyose <span class="num">{{.Version}}</span></p>
+
+<h2 class="section-title">本の情報</h2>
+<ul class="about-list">
+  <li>国立国会図書館サーチ(NDL サーチ)の API を使っています。</li>
+  <li>openBD の API を使っています。</li>
+  <li>Open Library の API を使っています。</li>
+</ul>
+
+<h2 class="section-title">使っている外の部品</h2>
+<table class="about-table">
+  <thead><tr><th scope="col">名前</th><th scope="col">版</th><th scope="col">使い道</th><th scope="col">ライセンス</th></tr></thead>
+  <tbody>
+    {{- range .Vendor}}
+    <tr>
+      <td>{{if .Homepage}}<a href="{{.Homepage}}" rel="noreferrer">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+      <td class="num">{{.Version}}</td>
+      <td>{{.Purpose}}{{if not .Available}}(この版には入っていません){{end}}</td>
+      <td>{{if .Available}}<a href="{{.URL "LICENSE"}}">{{.License}}</a>{{else}}{{.License}}{{end}}</td>
+    </tr>
+    {{- end}}
+    {{- range .Modules}}
+    <tr><td>{{.Path}}</td><td class="num">{{.Version}}</td><td>サーバー</td><td></td></tr>
+    {{- end}}
+    <tr><td>Go</td><td class="num">{{.GoVersion}}</td><td>サーバー</td><td></td></tr>
+  </tbody>
+</table>
+{{end}}

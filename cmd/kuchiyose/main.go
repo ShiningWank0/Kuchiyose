@@ -26,6 +26,9 @@ import (
 	"kuchiyose/internal/sources"
 )
 
+// version は、アプリの版。コンテナのビルドで -ldflags "-X main.version=..." で入れる。
+var version = "dev"
+
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	slog.SetDefault(log)
@@ -75,7 +78,10 @@ func run(log *slog.Logger) error {
 			AllowedUser:    cfg.AllowedUser,
 			Logger:         log,
 		},
-		Logger: log,
+		// 情報源に名乗るのは、個人を特定しないアプリの名前と版だけ(§5.3)。
+		Sources: sources.New(sources.Options{UserAgent: "kuchiyose/" + version}),
+		Version: version,
+		Logger:  log,
 	})
 
 	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。

@@ -37,7 +37,7 @@ type fixture struct {
 	clock *clock
 }
 
-func newFixture(t *testing.T, publicOrigin string) *fixture {
+func newFixture(t *testing.T, publicOrigin string, opts ...func(*Options)) *fixture {
 	t.Helper()
 	database, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -50,7 +50,7 @@ func newFixture(t *testing.T, publicOrigin string) *fixture {
 	}
 	c := &clock{t: time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.DiscardHandler)
-	srv := New(Options{
+	o := Options{
 		DB:           database,
 		Key:          priv,
 		PublicOrigin: publicOrigin,
@@ -61,7 +61,11 @@ func newFixture(t *testing.T, publicOrigin string) *fixture {
 		},
 		Logger: log,
 		Now:    c.now,
-	})
+	}
+	for _, f := range opts {
+		f(&o)
+	}
+	srv := New(o)
 	return &fixture{srv: srv, pub: pub, clock: c}
 }
 
