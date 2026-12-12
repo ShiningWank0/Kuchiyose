@@ -50,6 +50,7 @@ type asset struct {
 type Web struct {
 	assets map[string]*asset // 鍵は static/ からの相対パス(例 "css/app.css")
 	pages  map[string]*template.Template
+	vendor *vendorSet
 }
 
 // New は、埋め込んだファイルを読み、縮め、テンプレートを組む。
@@ -80,6 +81,10 @@ func New() (*Web, error) {
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+
+	if wb.vendor, err = loadVendor(); err != nil {
 		return nil, err
 	}
 
@@ -157,14 +162,19 @@ func (wb *Web) ServeStatic(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	cc := "no-cache"
+	if r.URL.Query().Get("v") == a.hash {
+		cc = ImmutableCacheControl
+	}
+	serveAsset(w, r, a, cc)
+}
+
+// serveAsset は、縮めておいたもの(gzip を受け付けるとき)かそのままを、ETag を付けて返す。
+func serveAsset(w http.ResponseWriter, r *http.Request, a *asset, cacheControl string) {
 	h := w.Header()
 	h.Set("Content-Type", a.ctype)
 	h.Add("Vary", "Accept-Encoding")
-	if r.URL.Query().Get("v") == a.hash {
-		h.Set("Cache-Control", ImmutableCacheControl)
-	} else {
-		h.Set("Cache-Control", "no-cache")
-	}
+	h.Set("Cache-Control", cacheControl)
 	body, etag := a.body, `"`+a.hash+`"`
 	if acceptsGzip(r.Header.Get("Accept-Encoding")) {
 		body, etag = a.gz, `"`+a.hash+`-gz"`
@@ -234,7 +244,27 @@ type Page struct {
 	Notice string
 	// Tabs が空なら、タブを出さない。
 	Tabs []Tab
-	Data any
+	// Scripts は、その画面でだけ読む static/ の JS(例 "js/scan.js")。共通の js/app.js の後に読む。
+	Scripts []string
+	Data    any
+}
+
+// RenderPart は、画面 page のテンプレートの中の部品 part だけを返す(共通の枠なし)。
+// JS が画面の一部を差し替えるのに使う。
+func (wb *Web) RenderPart(w http.ResponseWriter, status int, page, part string, data any) error {
+	t, ok := wb.pages[page]
+	if !ok {
+		return fmt.Errorf("web: no such page: %s", page)
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, part, data); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.WriteHeader(status)
+	_, err := w.Write(buf.Bytes())
+	return err
 }
 
 // Render は、画面を HTML で返す。描き終えてから書くので、途中で誤りが起きても半端な HTML は返さない。

@@ -1,0 +1,102 @@
+package web
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"kuchiyose/internal/web/thirdparty"
+)
+
+func hexSum(b string) string {
+	s := sha256.Sum256([]byte(b))
+	return hex.EncodeToString(s[:])
+}
+
+func demoManifest(jsSum string) *thirdparty.Manifest {
+	return &thirdparty.Manifest{Packages: []thirdparty.Package{{
+		Name: "demo", Version: "1.2.3", License: "MIT", Files: []thirdparty.File{
+			{Path: "dist/a.js", SHA256: jsSum},
+			{Path: "dist/a.wasm", SHA256: hexSum("\x00asm")},
+		},
+	}}}
+}
+
+func TestVendorServesVerifiedFiles(t *testing.T) {
+	fsys := fstest.MapFS{
+		"demo/dist/a.js":   {Data: []byte("export {}")},
+		"demo/dist/a.wasm": {Data: []byte("\x00asm")},
+	}
+	vs, err := loadVendorFrom(demoManifest(hexSum("export {}")), fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wb := &Web{vendor: vs}
+	vp, ok := wb.Vendor("demo")
+	if !ok || !vp.Available || vp.URL("dist/a.wasm") != "/vendor/demo/1.2.3/dist/a.wasm" {
+		t.Fatalf("vendor = %+v", vp)
+	}
+	r := httptest.NewRequest(http.MethodGet, vp.URL("dist/a.wasm"), nil)
+	r.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	wb.ServeVendor(w, r)
+	h := w.Header()
+	if w.Code != http.StatusOK || h.Get("Content-Type") != "application/wasm" || h.Get("Content-Encoding") != "gzip" ||
+		h.Get("Cache-Control") != ImmutableCacheControl {
+		t.Fatalf("status = %d, headers = %v", w.Code, h)
+	}
+	for _, target := range []string{"/vendor/demo/1.2.4/dist/a.js", "/vendor/demo/1.2.3/dist/b.js", "/vendor/"} {
+		w := httptest.NewRecorder()
+		wb.ServeVendor(w, httptest.NewRequest(http.MethodGet, target, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s: status = %d", target, w.Code)
+		}
+	}
+}
+
+func TestVendorRejectsChangedFile(t *testing.T) {
+	fsys := fstest.MapFS{
+		"demo/dist/a.js":   {Data: []byte("alert(1)")},
+		"demo/dist/a.wasm": {Data: []byte("\x00asm")},
+	}
+	if _, err := loadVendorFrom(demoManifest(hexSum("export {}")), fsys); err == nil || !strings.Contains(err.Error(), "sha256") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestVendorMissingFileMeansUnavailable(t *testing.T) {
+	fsys := fstest.MapFS{"demo/dist/a.js": {Data: []byte("export {}")}}
+	vs, err := loadVendorFrom(demoManifest(hexSum("export {}")), fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vs.pkgs[0].Available || len(vs.files) != 0 {
+		t.Fatalf("partial package is served: %+v", vs)
+	}
+}
+
+// リポジトリの一覧が読め、go test(ファイルを取ってきていない)では使えないものになること。
+func TestRepoVendorList(t *testing.T) {
+	wb := newWeb(t)
+	vp, ok := wb.Vendor("zxing-wasm")
+	if !ok {
+		t.Fatal("zxing-wasm is not listed")
+	}
+	t.Logf("zxing-wasm %s available=%v", vp.Version, vp.Available)
+}
+
+func TestRenderPart(t *testing.T) {
+	wb := newWeb(t)
+	w := httptest.NewRecorder()
+	if err := wb.RenderPart(w, http.StatusOK, "error", "empty", map[string]string{"Title": "題", "Text": "文"}); err != nil {
+		t.Fatal(err)
+	}
+	body := w.Body.String()
+	if strings.Contains(body, "<html") || !strings.Contains(body, "題") {
+		t.Fatalf("body = %s", body)
+	}
+}

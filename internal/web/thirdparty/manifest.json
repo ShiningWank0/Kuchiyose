@@ -1,0 +1,39 @@
+{
+  "_comment": "Web の外の部品(§21.3)。ビルドのときに go run ./cmd/fetchassets で url から取ってきて sha256 を確かめ、このフォルダーに置く(合わなければ止める)。取ってきたファイルはリポジトリに入れない。版を上げるときは AGENTS.md の 4 のとおり。",
+  "packages": [
+    {
+      "name": "zxing-wasm",
+      "version": "3.1.8",
+      "published": "2026-11-24",
+      "license": "MIT",
+      "homepage": "https://github.com/Sec-ant/zxing-wasm",
+      "purpose": "バーコード読み取り(読み取りだけの版)",
+      "files": [
+        {
+          "path": "dist/es/reader/index.js",
+          "url": "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/es/reader/index.js",
+          "sha256": "3f295856339fca364d8077b6b86ac0b08db2301b786b227129890ca85aac0c46",
+          "size": 43192
+        },
+        {
+          "path": "dist/es/share.js",
+          "url": "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/es/share.js",
+          "sha256": "67e75d4751c55d52a4ff1f2a16719cbadd0e19dc6c076089e238702c6fa6bb62",
+          "size": 11435
+        },
+        {
+          "path": "dist/reader/zxing_reader.wasm",
+          "url": "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/reader/zxing_reader.wasm",
+          "sha256": "8451d7fe72f3d8e9ced56c7b6805e8bab88a0c218bfcd25c47c0a999e8188f3d",
+          "size": 946307
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/LICENSE",
+          "sha256": "fb506e4ade12d7a9efa67c9d76a9a28c8e15d347ca49a69e48e29b40b34ad2ab",
+          "size": 1068
+        }
+      ]
+    }
+  ]
+}

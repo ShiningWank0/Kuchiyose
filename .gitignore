@@ -1,2 +1,8 @@
 /kuchiyose
 /data/
+
+# 外の部品はビルドのときに取ってくる(cmd/fetchassets)。一覧だけを入れる。
+/internal/web/thirdparty/*
+!/internal/web/thirdparty/manifest.json
+!/internal/web/thirdparty/thirdparty.go
+!/internal/web/thirdparty/thirdparty_test.go

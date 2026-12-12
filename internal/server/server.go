@@ -17,6 +17,8 @@ import (
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/identity"
 	"kuchiyose/internal/ratelimit"
+	"kuchiyose/internal/refresh"
+	"kuchiyose/internal/sources"
 	"kuchiyose/internal/web"
 )
 
@@ -36,6 +38,13 @@ type Options struct {
 	Logger       *slog.Logger
 	// Now は、時刻を返す関数(テスト用)。nil なら time.Now。
 	Now func() time.Time
+	// Sources は、本の情報を引く情報源(§5.2)。nil なら問い合わせない(テスト用)。
+	Sources *sources.Client
+	// Refresher は、本の画面の「今すぐ引き直す」で 1 冊を引く(§7)。Sources と同じ Client を使うこと。
+	// nil なら引き直さない(テスト用)。
+	Refresher *refresh.Refresher
+	// Version は、アプリの版(「このアプリについて」に出す)。
+	Version string
 	// RateLimitMaxEntries は、回数の制限で覚える送り元の数の上限(テスト用)。0 なら既定の値。
 	RateLimitMaxEntries int
 }
@@ -50,6 +59,10 @@ type Server struct {
 	log     *slog.Logger
 	ui      *web.Web
 	books   *books.Store
+	src     *sources.Client
+	refresh *refresh.Refresher
+	version string
+	now     func() time.Time
 	handler http.Handler
 }
 
@@ -75,6 +88,13 @@ func New(o Options) *Server {
 		log:     log,
 		ui:      ui,
 		books:   books.New(o.DB),
+		src:     o.Sources,
+		refresh: o.Refresher,
+		version: o.Version,
+		now:     o.Now,
+	}
+	if s.now == nil {
+		s.now = time.Now
 	}
 
 	mux := http.NewServeMux()
@@ -92,6 +112,12 @@ func New(o Options) *Server {
 	mux.HandleFunc("POST /books/{id}/quick", s.handleQuick)
 	mux.HandleFunc("POST /books/{id}/tags", s.handleTag)
 	mux.HandleFunc("GET /series", s.handleSeries)
+	mux.HandleFunc("POST /books/{id}/refetch", s.handleRefetch)
+	mux.HandleFunc("GET /scan", s.handleScan)
+	mux.HandleFunc("GET /scan/lookup", s.handleScanLookup)
+	mux.HandleFunc("POST /scan/register", s.handleScanRegister)
+	mux.HandleFunc("GET /settings/about", s.handleAbout)
+	mux.HandleFunc("GET "+web.VendorPrefix, ui.ServeVendor)
 
 	// ブラウザーからの別のサイトの POST などを断る(標準の CSRF の守り)。
 	// APK の HttpURLConnection は Sec-Fetch-Site も Origin も付けないので通る。

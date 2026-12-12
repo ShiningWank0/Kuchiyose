@@ -9,6 +9,9 @@
 <link rel="stylesheet" href="{{asset "css/tokens.css"}}">
 <link rel="stylesheet" href="{{asset "css/app.css"}}">
 <script type="module" src="{{asset "js/app.js"}}"></script>
+{{- range .Scripts}}
+<script type="module" src="{{asset .}}"></script>
+{{- end}}
 </head>
 <body>
 <header class="app-header">
@@ -19,7 +22,7 @@
       <a href="/series"{{if eq .Nav "series"}} aria-current="page"{{end}}>シリーズ</a>
       <a href="/books/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>手入力</a>
     </nav>
-    <a class="btn btn-primary header-scan" href="/scan">{{template "icon-scan"}}スキャン</a>
+    <a class="btn btn-primary header-scan" href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}>{{template "icon-scan"}}スキャン</a>
   </div>
 </header>
 <main class="app-main" id="main">
@@ -35,7 +38,10 @@
 {{- end}}
 {{template "content" .Data}}
 </main>
+<footer class="app-footer"><a href="/settings/about">このアプリについて</a></footer>
+{{- if ne .Nav "scan"}}
 <a class="btn btn-primary scan-fab" href="/scan">{{template "icon-scan"}}スキャン</a>
+{{- end}}
 <div class="toast-region" id="toast-region" aria-live="polite"></div>
 </body>
 </html>
