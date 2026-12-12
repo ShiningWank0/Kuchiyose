@@ -84,7 +84,7 @@ func New() (*Web, error) {
 	}
 
 	funcs := template.FuncMap{"asset": wb.AssetURL}
-	layout, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/icons.html")
+	layout, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/icons.html", "templates/parts.html")
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +228,10 @@ type Tab struct {
 // Page は、共通の枠に渡すもの。Data は、それぞれの画面のもの。
 type Page struct {
 	Title string
+	// Nav は、見出しの帯で今いる所("books"・"series"・"new")。
+	Nav string
+	// Notice は、上に出す短い知らせ(保存した、など)。
+	Notice string
 	// Tabs が空なら、タブを出さない。
 	Tabs []Tab
 	Data any

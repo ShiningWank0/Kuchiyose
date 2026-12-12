@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kuchiyose/internal/auth"
+	"kuchiyose/internal/books"
 	"kuchiyose/internal/identity"
 	"kuchiyose/internal/ratelimit"
 	"kuchiyose/internal/web"
@@ -48,6 +49,7 @@ type Server struct {
 	limiter *ratelimit.Limiter
 	log     *slog.Logger
 	ui      *web.Web
+	books   *books.Store
 	handler http.Handler
 }
 
@@ -72,6 +74,7 @@ func New(o Options) *Server {
 		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
 		log:     log,
 		ui:      ui,
+		books:   books.New(o.DB),
 	}
 
 	mux := http.NewServeMux()
@@ -81,6 +84,14 @@ func New(o Options) *Server {
 	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
 	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
 	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /books/new", s.handleNewForm)
+	mux.HandleFunc("POST /books", s.handleCreate)
+	mux.HandleFunc("GET /books/{id}", s.handleBook)
+	mux.HandleFunc("POST /books/{id}", s.handleUpdate)
+	mux.HandleFunc("GET /books/{id}/edit", s.handleEditForm)
+	mux.HandleFunc("POST /books/{id}/quick", s.handleQuick)
+	mux.HandleFunc("POST /books/{id}/tags", s.handleTag)
+	mux.HandleFunc("GET /series", s.handleSeries)
 
 	// ブラウザーからの別のサイトの POST などを断る(標準の CSRF の守り)。
 	// APK の HttpURLConnection は Sec-Fetch-Site も Origin も付けないので通る。

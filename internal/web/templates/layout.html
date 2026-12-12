@@ -14,10 +14,18 @@
 <header class="app-header">
   <div class="app-header-inner">
     <a class="app-title" href="/">{{template "icon-book"}}<span>kuchiyose</span></a>
+    <nav class="app-nav" aria-label="画面">
+      <a href="/"{{if eq .Nav "books"}} aria-current="page"{{end}}>一覧</a>
+      <a href="/series"{{if eq .Nav "series"}} aria-current="page"{{end}}>シリーズ</a>
+      <a href="/books/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>手入力</a>
+    </nav>
     <a class="btn btn-primary header-scan" href="/scan">{{template "icon-scan"}}スキャン</a>
   </div>
 </header>
 <main class="app-main" id="main">
+{{- with .Notice}}
+  <p class="notice" role="status">{{.}}</p>
+{{- end}}
 {{- with .Tabs}}
   <nav class="tabs" aria-label="持ち方">
   {{- range .}}

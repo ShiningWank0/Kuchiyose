@@ -1,0 +1,120 @@
+{{/* 本の編集と、手入力の登録(§8)。タイトルだけ必須。 */}}
+{{define "content"}}
+<h1 class="page-title">{{if .New}}手入力で登録{{else}}編集{{end}}</h1>
+
+{{- with .Error}}
+<p class="form-error" role="alert">{{.}}</p>
+{{- end}}
+
+{{- if .Conflict}}
+<section class="warning-box" role="alert" aria-labelledby="conflict-title">
+  <h2 id="conflict-title">ほかの端末で先に変わっていました</h2>
+  <p class="caption">まだ保存していません。今の値は次のとおりです。下の入れた値で上書きするなら、もう一度「保存」を押してください。</p>
+  <dl class="fields">
+    {{- range .Conflict}}
+    <div class="field-item"><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>
+    {{- end}}
+  </dl>
+</section>
+{{- end}}
+
+{{- with .Check}}
+<h2 class="section-title">登録する前に</h2>
+{{template "check" .}}
+<p class="caption">それでも登録するなら、下の「それでも登録する」を押してください。</p>
+{{- end}}
+
+<form class="book-form" method="post" action="{{.Action}}">
+  {{- if not .New}}<input type="hidden" name="version" value="{{.Version}}">{{end}}
+  {{- if .Confirm}}<input type="hidden" name="confirm" value="1">{{end}}
+  {{- $v := .V}}
+
+  <fieldset class="form-section">
+    <legend>本</legend>
+    <div class="field field-wide">
+      <label for="title">タイトル <span class="required">必須</span></label>
+      <input class="input" id="title" name="title" value="{{$v.Title}}" required maxlength="500">
+    </div>
+    <div class="field">
+      <label for="title_reading">タイトルの読み</label>
+      <input class="input" id="title_reading" name="title_reading" value="{{$v.TitleReading}}" maxlength="500">
+    </div>
+    <div class="field">
+      <label for="subtitle">サブタイトル</label>
+      <input class="input" id="subtitle" name="subtitle" value="{{$v.Subtitle}}" maxlength="500">
+    </div>
+    <div class="field">
+      <label for="series">シリーズ</label>
+      <input class="input" id="series" name="series" value="{{$v.Series}}" maxlength="500">
+    </div>
+    <div class="field">
+      <label for="volume">巻</label>
+      <input class="input" id="volume" name="volume" value="{{$v.Volume}}" maxlength="50" placeholder="3・上・外伝">
+    </div>
+    <div class="field">
+      <label for="edition_name">版の名前</label>
+      <input class="input" id="edition_name" name="edition_name" value="{{$v.EditionName}}" maxlength="100" placeholder="特装版">
+    </div>
+    <div class="field field-wide">
+      <label for="authors">著者(1 行に 1 人。役割は「名前(画)」のように)</label>
+      <textarea class="input" id="authors" name="authors" rows="2">{{$v.Authors}}</textarea>
+    </div>
+    <div class="field">
+      <label for="publisher">出版社</label>
+      <input class="input" id="publisher" name="publisher" value="{{$v.Publisher}}" maxlength="200">
+    </div>
+    <div class="field">
+      <label for="release_date">発売日</label>
+      <input class="input num" id="release_date" name="release_date" value="{{$v.ReleaseDate}}" placeholder="2026-12-01" inputmode="numeric" pattern="[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?">
+    </div>
+    <div class="field">
+      <label for="isbn">ISBN</label>
+      <input class="input num" id="isbn" name="isbn" value="{{$v.ISBN}}" inputmode="numeric" autocomplete="off" maxlength="20">
+    </div>
+    <div class="field">
+      <label for="language">言語</label>
+      <input class="input" id="language" name="language" value="{{$v.Language}}" maxlength="35" placeholder="ja">
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>持ち方</legend>
+    <div class="field">
+      <label for="ownership">持ち方</label>
+      <select class="select" id="ownership" name="ownership">
+        {{- range .Owners}}
+        <option value="{{.Value}}"{{if eq .Value $v.Ownership}} selected{{end}}>{{.Label}}</option>
+        {{- end}}
+      </select>
+    </div>
+    <div class="field">
+      <label for="copies">冊数</label>
+      <input class="input num" id="copies" name="copies" value="{{$v.Copies}}" type="number" min="1" max="99">
+    </div>
+    <div class="check-row field-wide">
+      <label class="check-label"><input type="checkbox" name="format_paper" value="1"{{if $v.FormatPaper}} checked{{end}}>紙</label>
+      <label class="check-label"><input type="checkbox" name="format_ebook" value="1"{{if $v.FormatEbook}} checked{{end}}>電子版で持っている</label>
+      <label class="check-label"><input type="checkbox" name="is_read" value="1"{{if $v.IsRead}} checked{{end}}>読んだ</label>
+    </div>
+    <div class="field field-wide">
+      <label for="location">置き場所</label>
+      <input class="input" id="location" name="location" value="{{$v.Location}}" maxlength="200" placeholder="寝室の本棚 2 段目">
+    </div>
+    {{- if .New}}
+    <div class="field field-wide">
+      <label for="tags">タグ(読点かカンマで区切る)</label>
+      <input class="input" id="tags" name="tags" value="{{$v.Tags}}" maxlength="500">
+    </div>
+    {{- end}}
+    <div class="field field-wide">
+      <label for="memo">メモ</label>
+      <textarea class="input" id="memo" name="memo" rows="3">{{$v.Memo}}</textarea>
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    <a class="btn btn-text" href="{{.Cancel}}">やめる</a>
+    <button class="btn btn-primary" type="submit">{{if .Confirm}}それでも登録する{{else if .New}}登録する{{else}}保存{{end}}</button>
+  </div>
+</form>
+{{end}}
