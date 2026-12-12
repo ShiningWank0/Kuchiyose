@@ -1,0 +1,21 @@
+{{/* シリーズの一覧(§12)。 */}}
+{{define "content"}}
+{{- with .Empty}}
+{{template "empty" .}}
+{{- else}}
+<h1 class="page-title">シリーズ</h1>
+<ul class="series-list">
+  {{- range .Rows}}
+  <li>
+    <a class="series-row" href="{{.Href}}">
+      <span class="series-name">{{.Name}}</span>
+      <span class="series-meta caption"><span class="num">{{.Owned}}</span> 冊{{if .OwnedMax}} ・ <span class="num">{{.OwnedMax}}</span> 巻まで{{end}}{{if gt .KnownLatest .OwnedMax}} ・ 最新 <span class="num">{{.KnownLatest}}</span> 巻{{end}}</span>
+      {{- if .Missing}}
+      <span class="series-missing">抜け: <span class="num">{{.Missing}}</span>{{if .MissingMore}} ほか <span class="num">{{.MissingMore}}</span> 巻{{end}}</span>
+      {{- end}}
+    </a>
+  </li>
+  {{- end}}
+</ul>
+{{- end}}
+{{end}}

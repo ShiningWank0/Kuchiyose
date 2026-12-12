@@ -220,6 +220,7 @@ svg {
   letter-spacing: var(--text-h3-tracking);
   font-feature-settings: "palt", "kern";
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out,
     box-shadow var(--motion-fast) ease-out;
@@ -421,7 +422,7 @@ input[type="radio"] {
 /* 表紙がないときの、タイトルの文字で作った無地の表紙。 */
 .cover-blank {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: var(--space-2);
   background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
@@ -478,6 +479,13 @@ input[type="radio"] {
 .book-row .cover {
   box-shadow: none;
   border-radius: 4px;
+}
+
+.book-row .cover-blank {
+  padding: var(--space-1);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 
 .book-row-title {
@@ -691,6 +699,449 @@ dialog.sheet[open] {
 
 .empty .btn {
   margin-top: var(--space-3);
+}
+
+/* ---------- 見出しの帯の画面の切り替え ---------- */
+
+.app-nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-nav a[aria-current="page"] {
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+@media (max-width: 420px) {
+  .app-title span {
+    display: none;
+  }
+}
+
+/* ---------- 画面の共通 ---------- */
+
+.page-title {
+  margin-bottom: var(--space-4);
+}
+
+.section-title {
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.back-link {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-caption-size);
+}
+
+/* 上に出す短い知らせ(保存した、など) */
+.notice {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+}
+
+.form-error {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  border: 1px solid var(--color-danger);
+  color: var(--color-text);
+}
+
+.warning-box {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-5) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
+}
+
+.warning-box h2 {
+  font-size: var(--text-h3-size);
+}
+
+.ok-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
+  color: var(--color-on-success);
+  font-size: var(--text-small-size);
+  font-weight: 700;
+}
+
+.ok-line {
+  display: flex;
+  align-items: center;
+  margin: var(--space-4) 0;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.empty .empty-actions .btn {
+  margin-top: 0;
+}
+
+.inline-form {
+  display: inline;
+}
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* ---------- 一覧の検索と絞り込み ---------- */
+
+.filters {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.search-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.search-row .input {
+  flex: 1;
+}
+
+.filter-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  color: var(--color-primary);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.tag-filter {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.tag-filter legend,
+.form-section legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-caption-size);
+  color: var(--color-text-muted);
+}
+
+.chip .num {
+  font-size: var(--text-small-size);
+  opacity: 0.8;
+}
+
+.filter-actions {
+  margin-top: var(--space-4);
+}
+
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+}
+
+.list-count {
+  margin-bottom: var(--space-2);
+}
+
+.book-row-main {
+  display: grid;
+  min-width: 0;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-5);
+}
+
+/* ---------- 本の画面 ---------- */
+
+.book-head {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .book-head {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+.book-cover {
+  font-size: var(--text-body-size);
+  padding: var(--space-3);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pill {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--text-small-size);
+  line-height: 24px;
+}
+
+.pill-strong {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.fields {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.field-item {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.field-item dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-body-line);
+}
+
+.field-item dd {
+  margin: 0;
+}
+
+.memo {
+  white-space: pre-wrap;
+}
+
+.manual-mark {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+  font-size: var(--text-small-size);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.tag-list {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.chip-static {
+  cursor: default;
+  padding-right: 0;
+}
+
+.chip-static form {
+  display: inline;
+}
+
+.chip-remove {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+}
+
+.chip-remove::after {
+  content: "";
+  position: absolute;
+  inset: -6px -6px;
+}
+
+.tag-add {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 480px;
+}
+
+.meta {
+  margin-top: var(--space-6);
+}
+
+/* ---------- 持っているかの確認の結果(§10 の色) ---------- */
+
+.check-result {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+}
+
+.check-result .check-label {
+  min-height: 0;
+  font-size: var(--text-h2-size);
+  font-weight: 700;
+  font-feature-settings: "palt", "kern";
+}
+
+.check-result .book-row {
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.check-result .book-row-series,
+.check-result .shelf-mark {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.tone-warning {
+  background: var(--color-warning);
+  color: var(--color-on-warning);
+  border-color: var(--color-warning);
+}
+
+.tone-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+
+.tone-ok {
+  background: var(--color-surface);
+}
+
+/* ---------- フォーム ---------- */
+
+.book-form {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 800px;
+}
+
+.form-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.required {
+  margin-left: var(--space-1);
+  color: var(--color-danger);
+  font-size: var(--text-small-size);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---------- シリーズ ---------- */
+
+.series-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-row {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--size-touch);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.series-name {
+  font-weight: 600;
+}
+
+.series-missing {
+  color: var(--color-danger);
+  font-size: var(--text-caption-size);
+}
+
+.series-missing-big {
+  font-size: var(--text-h2-size);
+  font-weight: 700;
 }
 
 /* ---------- 動き(DESIGN.md の 9) ---------- */

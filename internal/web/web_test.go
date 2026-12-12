@@ -134,7 +134,7 @@ func TestAcceptsGzip(t *testing.T) {
 func TestInitialJavaScriptBudget(t *testing.T) {
 	wb := newWeb(t)
 	w := httptest.NewRecorder()
-	if err := wb.Render(w, http.StatusOK, "home", Page{}); err != nil {
+	if err := wb.Render(w, http.StatusOK, "error", Page{}); err != nil {
 		t.Fatal(err)
 	}
 	total := 0
@@ -158,7 +158,7 @@ func TestInitialJavaScriptBudget(t *testing.T) {
 func TestRenderLayout(t *testing.T) {
 	wb := newWeb(t)
 	w := httptest.NewRecorder()
-	err := wb.Render(w, http.StatusOK, "home", Page{
+	err := wb.Render(w, http.StatusOK, "error", Page{
 		Title: "<題>",
 		Tabs:  []Tab{{Label: "持っている", Href: "/", Current: true}, {Label: "買う予定", Href: "/?ownership=wanted"}},
 	})
@@ -207,7 +207,7 @@ func assertNoInline(t *testing.T, html string) {
 func TestTemplatesHaveNoInlineCode(t *testing.T) {
 	wb := newWeb(t)
 	w := httptest.NewRecorder()
-	if err := wb.Render(w, http.StatusOK, "home", Page{}); err != nil {
+	if err := wb.Render(w, http.StatusOK, "error", Page{}); err != nil {
 		t.Fatal(err)
 	}
 	assertNoInline(t, w.Body.String())

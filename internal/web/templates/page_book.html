@@ -1,0 +1,94 @@
+{{/* 本の画面: 項目・手で直した印・版違いの警告(§13)・持っているかの確認(買う予定の本、§10)・§16 の操作。 */}}
+{{define "content"}}
+{{- $id := .B.ID}}
+<article class="book-detail">
+  <header class="book-head">
+    <div class="cover cover-blank book-cover" aria-hidden="true">{{.Title}}</div>
+    <div class="book-head-main">
+      <h1>{{.Title}}</h1>
+      {{- with .B.Subtitle}}<p class="caption">{{.}}</p>{{end}}
+      <ul class="badges">
+        <li class="pill pill-strong">{{.Ownership}}</li>
+        <li class="pill">{{.Format}}</li>
+        {{- if eq .B.Ownership "owned"}}<li class="pill">{{if .B.IsRead}}読んだ{{else}}まだ読んでいない{{end}}</li>{{end}}
+        {{- if gt .B.Copies 1}}<li class="pill"><span class="num">{{.B.Copies}}</span> 冊</li>{{end}}
+        {{- if eq .B.InfoStatus "pending"}}<li class="pill">情報待ち</li>{{end}}
+      </ul>
+      <div class="actions-row">
+        <a class="btn btn-secondary" href="/books/{{$id}}/edit">編集</a>
+        {{- range .Quick}}
+        {{template "quick" .}}
+        {{- end}}
+      </div>
+    </div>
+  </header>
+
+  {{- with .Check}}
+  <h2 class="section-title">持っているか</h2>
+  {{template "check" .}}
+  {{- end}}
+
+  {{- if .Editions}}
+  <section class="warning-box" aria-labelledby="ed-title">
+    <h2 id="ed-title">別の版があります</h2>
+    <p class="caption">同じシリーズ・同じ巻か、同じ読みと著者で、ISBN が違う本です。違う本なら「別の本として扱う」を押してください。</p>
+    <ul class="book-list">{{range .Editions}}<li>{{template "book-row" .}}</li>{{end}}</ul>
+    {{template "quick" .DistinctBtn}}
+  </section>
+  {{- else if .B.DistinctEdition}}
+  <p class="caption">この本は「別の本として扱う」にしています。版違いの警告を出しません。
+    {{template "quick" .SameBtn}}</p>
+  {{- end}}
+
+  <h2 class="section-title">項目</h2>
+  <dl class="fields">
+    {{- range .Fields}}
+    <div class="field-item">
+      <dt>{{.Label}}{{if .Manual}} <span class="manual-mark" title="手で直した項目。毎日の引き直しで書き換えません">手で直した</span>{{end}}</dt>
+      <dd{{if .Mono}} class="num"{{end}}>{{if .Href}}<a href="{{.Href}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd>
+    </div>
+    {{- end}}
+    {{- with .B.Location}}
+    <div class="field-item"><dt>置き場所</dt><dd>{{.}}</dd></div>
+    {{- end}}
+    {{- with .B.Memo}}
+    <div class="field-item"><dt>メモ</dt><dd class="memo">{{.}}</dd></div>
+    {{- end}}
+  </dl>
+  {{- if .AnyManual}}<p class="caption">「手で直した」の項目は、毎日の引き直しで書き換えません。</p>{{end}}
+
+  <h2 class="section-title" id="tags">タグ</h2>
+  {{- if .B.Tags}}
+  <ul class="chips tag-list">
+    {{- range .B.Tags}}
+    <li class="chip chip-static">{{.}}
+      <form method="post" action="/books/{{$id}}/tags">
+        <input type="hidden" name="action" value="remove"><input type="hidden" name="name" value="{{.}}">
+        <button class="chip-remove" type="submit" aria-label="{{.}} を外す">×</button>
+      </form>
+    </li>
+    {{- end}}
+  </ul>
+  {{- else}}
+  <p class="caption">タグはありません。</p>
+  {{- end}}
+  <form class="tag-add" method="post" action="/books/{{$id}}/tags">
+    <input type="hidden" name="action" value="add">
+    <label class="visually-hidden" for="tag-name">付けるタグ</label>
+    <input class="input" id="tag-name" name="name" required maxlength="100" placeholder="タグを付ける" list="tag-names">
+    <button class="btn btn-secondary" type="submit">付ける</button>
+    {{- with .AllTags}}
+    <datalist id="tag-names">{{range .}}<option value="{{.}}">{{end}}</datalist>
+    {{- end}}
+  </form>
+
+  <p class="caption meta">登録 <span class="num">{{.B.CreatedAt.Local.Format "2006-01-02 15:04"}}</span> ・ 更新 <span class="num">{{.B.UpdatedAt.Local.Format "2006-01-02 15:04"}}</span></p>
+</article>
+{{end}}
+
+{{define "quick"}}
+<form class="inline-form" method="post" action="/books/{{.ID}}/quick">
+  <input type="hidden" name="version" value="{{.Version}}">
+  <button class="btn {{if eq .Action "release"}}btn-text{{else}}btn-secondary{{end}}" type="submit" name="action" value="{{.Action}}">{{.Label}}</button>
+</form>
+{{end}}

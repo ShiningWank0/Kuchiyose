@@ -1,13 +1,87 @@
 package server
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
+	"kuchiyose/internal/books"
 	"kuchiyose/internal/web"
 )
+
+// isbn13 は、12 桁に検査の数字を付けた ISBN-13 を返す。
+func isbn13(d12 string) string {
+	sum := 0
+	for i, c := range d12 {
+		n := int(c - '0')
+		if i%2 == 1 {
+			n *= 3
+		}
+		sum += n
+	}
+	return d12 + strconv.Itoa((10-sum%10)%10)
+}
+
+func (f *fixture) add(t *testing.T, in books.Input) *books.Book {
+	t.Helper()
+	res, err := f.srv.books.AddManual(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Book
+}
+
+func (f *fixture) get(t *testing.T, id string) *books.Book {
+	t.Helper()
+	b, err := f.srv.books.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func (f *fixture) post(target string, form url.Values) *httptest.ResponseRecorder {
+	return f.do(req{method: http.MethodPost, target: target, body: form.Encode(),
+		headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin"}})
+}
+
+func mustContain(t *testing.T, html string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(html, w) {
+			t.Errorf("lacks %q", w)
+		}
+	}
+}
+
+func location(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303\n%s", w.Code, w.Body.String())
+	}
+	return w.Header().Get("Location")
+}
+
+// assertNoInline は、CSP(script-src 'self'・style-src 'self')で止められるものが HTML に無いことを確かめる。
+func assertNoInline(t *testing.T, html string) {
+	t.Helper()
+	for _, m := range regexp.MustCompile(`(?s)<script\b([^>]*)>(.*?)</script>`).FindAllStringSubmatch(html, -1) {
+		if !strings.Contains(m[1], " src=") || strings.TrimSpace(m[2]) != "" {
+			t.Errorf("inline script: %q", m[0])
+		}
+	}
+	for _, re := range []string{`<style`, `\sstyle=`, `\son[a-z]+=`, `javascript:`} {
+		if m := regexp.MustCompile(re).FindString(html); m != "" {
+			t.Errorf("inline content %q", m)
+		}
+	}
+}
 
 func TestHomeEmptyState(t *testing.T) {
 	f := newFixture(t, origin)
@@ -15,20 +89,13 @@ func TestHomeEmptyState(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d", w.Code)
 	}
-	html := w.Body.String()
-	for _, want := range []string{
+	mustContain(t, w.Body.String(),
 		`<html lang="ja">`,
 		`<a class="tab" href="/" aria-current="page">持っている</a>`,
 		`<a class="tab" href="/?ownership=wanted">買う予定</a>`,
 		`<a class="tab" href="/?ownership=released">手放した</a>`,
-		`<section class="empty"`,
-		"まだ本がありません",
-		`href="/scan"`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("lacks %q", want)
-		}
-	}
+		`<section class="empty"`, "まだ本がありません", `href="/scan"`, `href="/books/new"`,
+	)
 	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
 		t.Errorf("HTML cache = %q", cc)
 	}
@@ -42,18 +109,324 @@ func TestHomeTabs(t *testing.T) {
 	w := f.do(req{target: "/?ownership=released"})
 	html := w.Body.String()
 	if w.Code != http.StatusOK || !strings.Contains(html, `<a class="tab" href="/?ownership=released" aria-current="page">`) ||
-		!strings.Contains(html, "手放した本はありません") || strings.Contains(html, `href="/" aria-current`) {
+		!strings.Contains(html, "手放した本はありません") || strings.Contains(html, `class="tab" href="/" aria-current`) {
 		t.Fatalf("status = %d\n%s", w.Code, html)
 	}
 	// 知らない持ち方はトップへ戻す。
-	if w := f.do(req{target: "/?ownership=nope"}); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
-		t.Errorf("unknown: status = %d, location = %q", w.Code, w.Header().Get("Location"))
+	if w := f.do(req{target: "/?ownership=nope"}); location(t, w) != "/" {
+		t.Errorf("unknown: location = %q", w.Header().Get("Location"))
+	}
+	// タブは、検索の言葉と絞り込みを残す。
+	html = f.do(req{target: "/?q=abc&read=0"}).Body.String()
+	mustContain(t, html, `<a class="tab" href="/?ownership=wanted&amp;q=abc&amp;read=0">`)
+}
+
+func TestListSearchAndFilters(t *testing.T) {
+	f := newFixture(t, origin)
+	a := f.add(t, books.Input{Title: "あおぞら", Location: "寝室の本棚", IsRead: true, Tags: []string{"漫画"}})
+	f.add(t, books.Input{Title: "Blue Sky", FormatEbook: true, Tags: []string{"漫画", "英語"}})
+	f.add(t, books.Input{Title: "ほしぞら", Ownership: books.Wanted})
+
+	html := f.do(req{target: "/"}).Body.String()
+	mustContain(t, html, "あおぞら", "Blue Sky", `<span class="num">2</span> 冊中`)
+	if strings.Contains(html, "ほしぞら") {
+		t.Error("wanted book in the owned tab")
+	}
+	for target, want := range map[string][]string{
+		"/?q=" + url.QueryEscape("寝室"):   {"あおぞら"},
+		"/?format=ebook":                 {"Blue Sky"},
+		"/?read=1":                       {"あおぞら"},
+		"/?read=0":                       {"Blue Sky"},
+		"/?tag=" + url.QueryEscape("英語"): {"Blue Sky"},
+		"/?ownership=wanted":             {"ほしぞら"},
+	} {
+		html := f.do(req{target: target}).Body.String()
+		if got := strings.Count(html, `class="book-row-title"`); got != len(want) {
+			t.Errorf("%s: %d rows", target, got)
+		}
+		mustContain(t, html, want...)
+	}
+	// 絞り込んで 0 冊なら、条件を外すボタン。
+	html = f.do(req{target: "/?q=zzz"}).Body.String()
+	mustContain(t, html, "条件に合う本はありません", `href="/">条件を外す`)
+	// 選んだタグは印が付く。
+	mustContain(t, f.do(req{target: "/?tag=" + url.QueryEscape("漫画")}).Body.String(),
+		`<input type="checkbox" name="tag" value="漫画" checked>`)
+	// 本の行は本の画面へ。
+	mustContain(t, html+f.do(req{target: "/"}).Body.String(), `href="/books/`+a.ID+`"`)
+}
+
+func TestListSortAndPaging(t *testing.T) {
+	f := newFixture(t, origin)
+	for i := range books.DefaultLimit + 5 {
+		f.add(t, books.Input{Title: fmt.Sprintf("本 %03d", i)})
+	}
+	html := f.do(req{target: "/"}).Body.String()
+	mustContain(t, html, `<span class="num">55</span> 冊中 <span class="num">1</span>〜<span class="num">50</span>`,
+		`href="/?page=2" rel="next"`, "本 000")
+	if strings.Contains(html, `rel="prev"`) {
+		t.Error("prev on the first page")
+	}
+	html = f.do(req{target: "/?page=2"}).Body.String()
+	mustContain(t, html, `<span class="num">51</span>〜<span class="num">55</span>`, `href="/" rel="prev"`, "本 054")
+	// 逆の順。
+	html = f.do(req{target: "/?desc=1"}).Body.String()
+	if i, j := strings.Index(html, "本 054"), strings.Index(html, "本 010"); i < 0 || j < 0 || i > j {
+		t.Error("desc order")
+	}
+	// 終わりを越えたページは最後のページへ。
+	if loc := location(t, f.do(req{target: "/?page=9"})); loc != "/?page=2" {
+		t.Errorf("location = %q", loc)
+	}
+}
+
+func TestBookPage(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{ISBN: isbn13("978400000001"), Title: "北の町", Series: "町の話", Volume: "2",
+		Authors: []books.Author{{Name: "山田花子", Role: "著"}}, Location: "居間", Memo: "1 行目\n2 行目", Tags: []string{"旅"}})
+	w := f.do(req{target: "/books/" + b.ID})
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	html := w.Body.String()
+	mustContain(t, html, "<h1>北の町</h1>", "山田花子(著)", "居間", "旅", `href="/series?key=`,
+		`<span class="manual-mark"`, "持っている", "読んだにする", `value="release"`)
+	assertNoInline(t, html)
+	if strings.Contains(html, "別の版があります") {
+		t.Error("editions warning without editions")
+	}
+
+	// 同じシリーズ・同じ巻で ISBN の違う本 → 版違いの警告。
+	other := f.add(t, books.Input{ISBN: isbn13("978400000002"), Title: "北の町 特装版", Series: "町の話", Volume: "2", EditionName: "特装版"})
+	html = f.do(req{target: "/books/" + b.ID}).Body.String()
+	mustContain(t, html, "別の版があります", `href="/books/`+other.ID+`"`, `value="distinct"`)
+
+	// 「別の本として扱う」で警告が消える。
+	loc := location(t, f.post("/books/"+b.ID+"/quick", url.Values{"action": {"distinct"}, "version": {strconv.Itoa(f.get(t, b.ID).Version)}}))
+	if loc != "/books/"+b.ID+"?n=saved" {
+		t.Errorf("location = %q", loc)
+	}
+	html = f.do(req{target: loc}).Body.String()
+	mustContain(t, html, "保存しました。", "別の本として扱う」にしています", `value="same"`)
+	if strings.Contains(html, "別の版があります") {
+		t.Error("warning after distinct")
+	}
+
+	if w := f.do(req{target: "/books/00000000-0000-0000-0000-000000000000"}); w.Code != http.StatusNotFound ||
+		!strings.Contains(w.Body.String(), "見つかりません") {
+		t.Errorf("missing book: status = %d", w.Code)
+	}
+}
+
+func TestWantedBookShowsCheck(t *testing.T) {
+	f := newFixture(t, origin)
+	f.add(t, books.Input{ISBN: isbn13("978400000011"), Title: "海の本", Series: "海", Volume: "1"})
+	w := f.add(t, books.Input{ISBN: isbn13("978400000012"), Title: "海の本 新装版", Series: "海", Volume: "1", Ownership: books.Wanted})
+	html := f.do(req{target: "/books/" + w.ID}).Body.String()
+	mustContain(t, html, "持っているか", `check-result tone-primary`, "別の版を持っています", "持っているにする")
+}
+
+func TestEditAndConflict(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "古い題", Location: "棚"})
+	html := f.do(req{target: "/books/" + b.ID + "/edit"}).Body.String()
+	mustContain(t, html, `value="古い題"`, `name="version" value="`+strconv.Itoa(b.Version)+`"`, `action="/books/`+b.ID+`"`)
+	assertNoInline(t, html)
+
+	form := func(title, version string) url.Values {
+		return url.Values{"title": {title}, "ownership": {"owned"}, "format_paper": {"1"}, "copies": {"1"},
+			"location": {"棚"}, "authors": {"山田(画)\n鈴木"}, "version": {version}}
+	}
+	loc := location(t, f.post("/books/"+b.ID, form("新しい題", strconv.Itoa(b.Version))))
+	if loc != "/books/"+b.ID+"?n=saved" {
+		t.Errorf("location = %q", loc)
+	}
+	got := f.get(t, b.ID)
+	if got.Title != "新しい題" || len(got.Authors) != 2 || got.Authors[0] != (books.Author{Name: "山田", Role: "画"}) {
+		t.Fatalf("book = %+v", got)
+	}
+
+	// 古い版で送ると、変えずに 409 で知らせる。入れた値は残し、今の値を並べ、版は今のものにする。
+	w := f.post("/books/"+b.ID, form("ほかの題", strconv.Itoa(b.Version)))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("status = %d", w.Code)
+	}
+	html = w.Body.String()
+	mustContain(t, html, "ほかの端末で先に変わっていました", `value="ほかの題"`, "<dd>新しい題</dd>",
+		`name="version" value="`+strconv.Itoa(got.Version)+`"`)
+	if f.get(t, b.ID).Title != "新しい題" {
+		t.Error("conflicting update was applied")
+	}
+
+	// 入力の誤り。
+	bad := form("新しい題", strconv.Itoa(got.Version))
+	bad.Set("release_date", "12/2026")
+	w = f.post("/books/"+b.ID, bad)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "発売日は") {
+		t.Errorf("bad date: status = %d", w.Code)
+	}
+	bad = form("新しい題", strconv.Itoa(got.Version))
+	bad.Del("format_paper")
+	if w := f.post("/books/"+b.ID, bad); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "紙か電子") {
+		t.Errorf("no format: status = %d", w.Code)
+	}
+	if w := f.post("/books/"+b.ID, form("新しい題", "x")); w.Code != http.StatusBadRequest {
+		t.Errorf("bad version: status = %d", w.Code)
+	}
+}
+
+func TestQuickActions(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "本"})
+	v := func() string { return strconv.Itoa(f.get(t, b.ID).Version) }
+	location(t, f.post("/books/"+b.ID+"/quick", url.Values{"action": {"read"}, "version": {v()}}))
+	if !f.get(t, b.ID).IsRead {
+		t.Error("not read")
+	}
+	location(t, f.post("/books/"+b.ID+"/quick", url.Values{"action": {"release"}, "version": {v()}}))
+	if f.get(t, b.ID).Ownership != books.Released {
+		t.Error("not released")
+	}
+	// 古い版なら変えずに知らせる。
+	loc := location(t, f.post("/books/"+b.ID+"/quick", url.Values{"action": {"own"}, "version": {"1"}}))
+	if loc != "/books/"+b.ID+"?n=conflict" || f.get(t, b.ID).Ownership != books.Released {
+		t.Errorf("location = %q", loc)
+	}
+	mustContain(t, f.do(req{target: loc}).Body.String(), "ほかの端末で先に変わっていた")
+	if w := f.post("/books/"+b.ID+"/quick", url.Values{"action": {"delete"}, "version": {v()}}); w.Code != http.StatusBadRequest {
+		t.Errorf("unknown action: status = %d", w.Code)
+	}
+}
+
+func TestTags(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "本"})
+	location(t, f.post("/books/"+b.ID+"/tags", url.Values{"action": {"add"}, "name": {"旅"}}))
+	if got := f.get(t, b.ID).Tags; len(got) != 1 || got[0] != "旅" {
+		t.Fatalf("tags = %v", got)
+	}
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `aria-label="旅 を外す"`, `<option value="旅">`)
+	if loc := location(t, f.post("/books/"+b.ID+"/tags", url.Values{"action": {"add"}, "name": {"a;b"}})); !strings.Contains(loc, "n=badtag") {
+		t.Errorf("location = %q", loc)
+	}
+	location(t, f.post("/books/"+b.ID+"/tags", url.Values{"action": {"remove"}, "name": {"旅"}}))
+	if got := f.get(t, b.ID).Tags; len(got) != 0 {
+		t.Fatalf("tags = %v", got)
+	}
+}
+
+func TestManualAdd(t *testing.T) {
+	f := newFixture(t, origin)
+	html := f.do(req{target: "/books/new"}).Body.String()
+	mustContain(t, html, `action="/books"`, `name="title"`, "required", `<option value="owned" selected>`)
+	assertNoInline(t, html)
+	mustContain(t, f.do(req{target: "/books/new?ownership=wanted"}).Body.String(), `<option value="wanted" selected>`)
+
+	// タイトルだけで登録できる。
+	loc := location(t, f.post("/books", url.Values{"title": {"題だけ"}, "ownership": {"owned"}, "format_paper": {"1"}}))
+	if !strings.HasSuffix(loc, "?n=added") {
+		t.Fatalf("location = %q", loc)
+	}
+	mustContain(t, f.do(req{target: loc}).Body.String(), "登録しました。", "<h1>題だけ</h1>")
+
+	// タイトルが無ければ 400。
+	if w := f.post("/books", url.Values{"title": {" "}, "ownership": {"owned"}}); w.Code != http.StatusBadRequest ||
+		!strings.Contains(w.Body.String(), "タイトルを入れてください") {
+		t.Errorf("no title: status = %d", w.Code)
+	}
+	// 手放した本としては登録しない。
+	if w := f.post("/books", url.Values{"title": {"x"}, "ownership": {"released"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("released: status = %d", w.Code)
+	}
+	// ISBN の誤り。
+	if w := f.post("/books", url.Values{"title": {"x"}, "ownership": {"owned"}, "isbn": {"9784000000001"}}); w.Code != http.StatusBadRequest ||
+		!strings.Contains(w.Body.String(), "ISBN が正しくありません") {
+		t.Errorf("bad isbn: status = %d", w.Code)
+	}
+}
+
+func TestManualAddChecksFirst(t *testing.T) {
+	f := newFixture(t, origin)
+	code := isbn13("978400000021")
+	f.add(t, books.Input{ISBN: code, Title: "持っている本"})
+
+	form := url.Values{"title": {"持っている本"}, "isbn": {code}, "ownership": {"owned"}, "format_paper": {"1"}}
+	w := f.post("/books", form)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	html := w.Body.String()
+	mustContain(t, html, "check-result tone-warning", "持っています(紙)", `name="confirm" value="1"`, "それでも登録する")
+	assertNoInline(t, html)
+	page, _ := f.srv.books.List(context.Background(), books.Query{})
+	if page.Total != 1 {
+		t.Fatalf("registered before confirming: %d", page.Total)
+	}
+	form.Set("confirm", "1")
+	location(t, f.post("/books", form))
+	if page, _ := f.srv.books.List(context.Background(), books.Query{}); page.Total != 2 {
+		t.Fatalf("total = %d", page.Total)
+	}
+}
+
+func TestManualAddMovesWanted(t *testing.T) {
+	f := newFixture(t, origin)
+	code := isbn13("978400000031")
+	wanted := f.add(t, books.Input{ISBN: code, Title: "欲しい本", Ownership: books.Wanted})
+	loc := location(t, f.post("/books", url.Values{"title": {"欲しい本"}, "isbn": {code}, "ownership": {"owned"}, "format_paper": {"1"}}))
+	if loc != "/books/"+wanted.ID+"?n=moved" {
+		t.Fatalf("location = %q", loc)
+	}
+	mustContain(t, f.do(req{target: loc}).Body.String(), "買う予定の本を、持っている本に移しました。")
+	if f.get(t, wanted.ID).Ownership != books.Owned {
+		t.Error("not moved")
+	}
+}
+
+func TestSeriesPages(t *testing.T) {
+	f := newFixture(t, origin)
+	html := f.do(req{target: "/series"}).Body.String()
+	mustContain(t, html, "シリーズはまだありません")
+
+	f.add(t, books.Input{Title: "星 1", Series: "星の話", Volume: "1"})
+	f.add(t, books.Input{Title: "星 4", Series: "星の話", Volume: "4"})
+	f.add(t, books.Input{Title: "星 外伝", Series: "星の話", Volume: "外伝"})
+	f.add(t, books.Input{Title: "長い 400", Series: "長い話", Volume: "400"})
+
+	html = f.do(req{target: "/series"}).Body.String()
+	mustContain(t, html, "星の話", `<span class="num">3</span> 冊`, `抜け: <span class="num">2・3</span>`,
+		"長い話", `ほか <span class="num">99</span> 巻`)
+	assertNoInline(t, html)
+
+	key := regexp.MustCompile(`href="(/series\?key=[^"]+)">\s*<span class="series-name">星の話`).FindStringSubmatch(html)
+	if key == nil {
+		t.Fatal("no series link")
+	}
+	html = f.do(req{target: strings.ReplaceAll(key[1], "&amp;", "&")}).Body.String()
+	mustContain(t, html, "<h1 class=\"page-title\">星の話</h1>", "抜けている巻", `<span class="num">2・3</span>`, "星 外伝", "星 4")
+	if w := f.do(req{target: "/series?key=nope"}); w.Code != http.StatusNotFound {
+		t.Errorf("unknown series: status = %d", w.Code)
+	}
+}
+
+func TestFormsRejectCrossSite(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "本"})
+	for _, target := range []string{"/books", "/books/" + b.ID, "/books/" + b.ID + "/quick", "/books/" + b.ID + "/tags"} {
+		w := f.do(req{method: http.MethodPost, target: target, body: "title=x",
+			headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "cross-site"}})
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s: status = %d", target, w.Code)
+		}
+	}
+	if w := f.do(req{method: http.MethodPost, target: "/books", body: "title=x", noUser: true}); w.Code != http.StatusForbidden {
+		t.Errorf("no user: status = %d", w.Code)
 	}
 }
 
 func TestPagesNeedAuth(t *testing.T) {
 	f := newFixture(t, origin)
-	for _, target := range []string{"/", "/static/css/app.css"} {
+	for _, target := range []string{"/", "/static/css/app.css", "/books/new", "/series"} {
 		if w := f.do(req{target: target, noUser: true}); w.Code != http.StatusForbidden {
 			t.Errorf("%s without user: status = %d", target, w.Code)
 		}
@@ -86,11 +459,45 @@ func TestStaticThroughServer(t *testing.T) {
 			t.Errorf("%s: no security headers", u)
 		}
 	}
-	// 静的ファイルでも、HEAD は通り、POST は通さない。
 	if w := f.do(req{method: http.MethodHead, target: urls[0][1]}); w.Code != http.StatusOK || w.Body.Len() != 0 {
 		t.Errorf("HEAD: status = %d, body = %d", w.Code, w.Body.Len())
 	}
 	if w := f.do(req{method: http.MethodPost, target: urls[0][1]}); w.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST: status = %d", w.Code)
+	}
+}
+
+func TestParseAuthors(t *testing.T) {
+	got := parseAuthors("山田花子(著)\n\n Smith (訳) \n鈴木")
+	want := []books.Author{{Name: "山田花子", Role: "著"}, {Name: "Smith", Role: "訳"}, {Name: "鈴木"}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %v", got)
+	}
+	if s := formatAuthors(want, "、"); s != "山田花子(著)、Smith(訳)、鈴木" {
+		t.Errorf("format = %q", s)
+	}
+}
+
+func TestSplitTags(t *testing.T) {
+	if got := fmt.Sprint(splitTags("旅、 漫画,英語，,")); got != "[旅 漫画 英語]" {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestFormatMissing(t *testing.T) {
+	for in, want := range map[string]string{
+		"":          "",
+		"2":         "2",
+		"2 3":       "2・3",
+		"2 3 4 7 9": "2〜4・7・9",
+	} {
+		var ns []int
+		for f := range strings.FieldsSeq(in) {
+			n, _ := strconv.Atoi(f)
+			ns = append(ns, n)
+		}
+		if got := formatMissing(ns); got != want {
+			t.Errorf("%q = %q, want %q", in, got, want)
+		}
 	}
 }

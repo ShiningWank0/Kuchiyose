@@ -1,0 +1,49 @@
+{{/* 画面どうしで使う部品。 */}}
+
+{{define "empty"}}
+<section class="empty" aria-labelledby="empty-title">
+  <div class="empty-icon">{{template "icon-shelf"}}</div>
+  <h1 id="empty-title">{{.Title}}</h1>
+  <p>{{.Text}}</p>
+  {{- if .Actions}}
+  <div class="empty-actions">
+    {{- range .Actions}}
+    <a class="btn {{if .Primary}}btn-primary{{else}}btn-secondary{{end}}" href="{{.Href}}">{{if eq .Icon "scan"}}{{template "icon-scan"}}{{end}}{{.Label}}</a>
+    {{- end}}
+  </div>
+  {{- end}}
+</section>
+{{end}}
+
+{{define "book-row"}}
+<a class="book-row" href="{{.Href}}">
+  <span class="cover cover-blank" aria-hidden="true">{{.Title}}</span>
+  <span class="book-row-main">
+    <span class="book-row-title">{{.Title}}</span>
+    {{- if or .Series .Volume .EditionName}}
+    <span class="book-row-series">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}({{.}}){{end}}</span>
+    {{- end}}
+  </span>
+  <span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>
+</a>
+{{end}}
+
+{{define "pager"}}
+{{- if or .PrevHref .NextHref}}
+<nav class="pager" aria-label="ページ">
+  {{- if .PrevHref}}<a class="btn btn-secondary" href="{{.PrevHref}}" rel="prev">前へ</a>{{else}}<span></span>{{end}}
+  {{- if .NextHref}}<a class="btn btn-secondary" href="{{.NextHref}}" rel="next">次へ</a>{{end}}
+</nav>
+{{- end}}
+{{end}}
+
+{{define "check"}}
+<section class="check-result tone-{{.Tone}}" aria-live="polite">
+  <p class="check-label">{{if eq .Tone "ok"}}<span class="ok-mark" aria-hidden="true">✓</span>{{end}}{{.Label}}</p>
+  {{- with .Books}}
+  <ul class="book-list">
+    {{- range .}}<li>{{template "book-row" .}}</li>{{end}}
+  </ul>
+  {{- end}}
+</section>
+{{end}}

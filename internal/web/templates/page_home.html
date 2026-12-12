@@ -1,13 +1,66 @@
-{{/* トップ: 持ち方のタブごとの一覧。本の一覧は本の機能の PR で足す。今は空の状態だけを出す。 */}}
+{{/* 一覧(§11): 持ち方のタブ(共通の枠)・検索・絞り込み・並べ替え・ページ分け。 */}}
 {{define "content"}}
-{{- if not .Books}}
-  <section class="empty" aria-labelledby="empty-title">
-    <div class="empty-icon">{{template "icon-shelf"}}</div>
-    <h1 id="empty-title">{{.Empty.Title}}</h1>
-    <p>{{.Empty.Text}}</p>
-    {{- with .Empty.Action}}
-    <a class="btn btn-primary" href="{{.Href}}">{{template "icon-scan"}}{{.Label}}</a>
+<form class="filters" method="get" action="/" role="search">
+  {{- if ne .Ownership "owned"}}<input type="hidden" name="ownership" value="{{.Ownership}}">{{end}}
+  <div class="search-row">
+    <label class="visually-hidden" for="q">探す</label>
+    <input class="input" type="search" id="q" name="q" value="{{.Q.Text}}" placeholder="タイトル・著者・シリーズ・ISBN・置き場所" enterkeyhint="search">
+    <button class="btn btn-primary" type="submit">探す</button>
+  </div>
+  <details class="filter-more"{{if .Filtered}} open{{end}}>
+    <summary>絞り込みと並べ替え</summary>
+    <div class="filter-grid">
+      <div class="field">
+        <label for="f-format">形</label>
+        <select class="select" id="f-format" name="format">
+          <option value="">すべて</option>
+          <option value="paper"{{if eq .Q.Format "paper"}} selected{{end}}>紙</option>
+          <option value="ebook"{{if eq .Q.Format "ebook"}} selected{{end}}>電子</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-read">読んだ</label>
+        <select class="select" id="f-read" name="read">
+          <option value="">すべて</option>
+          <option value="0"{{if eq .Q.Read "0"}} selected{{end}}>まだ読んでいない</option>
+          <option value="1"{{if eq .Q.Read "1"}} selected{{end}}>読んだ</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-sort">並べ替え</label>
+        <select class="select" id="f-sort" name="sort">
+          {{- range .Sorts}}
+          <option value="{{.Value}}"{{if eq .Value (printf "%s" $.Q.Sort)}} selected{{end}}>{{.Label}}</option>
+          {{- end}}
+        </select>
+      </div>
+      <label class="check-label"><input type="checkbox" name="desc" value="1"{{if .Q.Desc}} checked{{end}}>逆の順</label>
+    </div>
+    {{- with .Tags}}
+    <fieldset class="tag-filter">
+      <legend>タグ(全部が付いた本)</legend>
+      <div class="chips">
+        {{- range .}}
+        <label class="chip"><input type="checkbox" name="tag" value="{{.Name}}"{{if .Checked}} checked{{end}}>{{.Name}}<span class="num">{{.Books}}</span></label>
+        {{- end}}
+      </div>
+    </fieldset>
     {{- end}}
-  </section>
+    <div class="filter-actions">
+      <button class="btn btn-secondary" type="submit">この条件で見る</button>
+    </div>
+  </details>
+</form>
+
+{{- with .Empty}}
+{{template "empty" .}}
+{{- else}}
+<p class="list-count caption"><span class="num">{{.Total}}</span> 冊中 <span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span></p>
+<ul class="book-list">
+  {{- range .Books}}
+  <li>{{template "book-row" .}}</li>
+  {{- end}}
+</ul>
+{{template "pager" .}}
 {{- end}}
 {{end}}
