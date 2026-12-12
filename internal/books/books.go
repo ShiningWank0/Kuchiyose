@@ -199,6 +199,27 @@ func (s *Store) AddByISBN(ctx context.Context, in Input) (*AddResult, error) {
 }
 
 func (s *Store) add(ctx context.Context, in Input, status InfoStatus, manual bool) (*AddResult, error) {
+	b, tags, err := buildBook(in, status)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	res, err := s.insertTx(ctx, tx, b, tags, manual)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// buildBook は、登録の項目を確かめて整え、本とタグにする(まだ書かない)。
+func buildBook(in Input, status InfoStatus) (*Book, []string, error) {
 	b := &Book{
 		Title:        strings.TrimSpace(in.Title),
 		TitleReading: strings.TrimSpace(in.TitleReading),
@@ -222,7 +243,7 @@ func (s *Store) add(ctx context.Context, in Input, status InfoStatus, manual boo
 	if in.ISBN != "" {
 		code, err := isbn.Parse(in.ISBN)
 		if err != nil {
-			return nil, fmt.Errorf("%w: isbn: %w", ErrInvalid, err)
+			return nil, nil, fmt.Errorf("%w: isbn: %w", ErrInvalid, err)
 		}
 		b.ISBN = code
 	}
@@ -236,21 +257,19 @@ func (s *Store) add(ctx context.Context, in Input, status InfoStatus, manual boo
 		b.Copies = 1
 	}
 	if err := prepare(b); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tags, err := cleanTags(in.Tags)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	return b, tags, nil
+}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
+// insertTx は、buildBook で作った本を tx の中で書き、書いた本を読み直して返す。
+// 「持っている」で、同じ ISBN の買う予定の本があれば、新しく作らずにその本を移す(§6.1・§8)。
+func (s *Store) insertTx(ctx context.Context, tx *sql.Tx, b *Book, tags []string, manual bool) (*AddResult, error) {
 	now := s.stamp()
-
-	// 買う予定の本を「持っている」で登録したら、その本を移す(§6.1・§8)。
 	if b.Ownership == Owned && b.ISBN != "" {
 		var id string
 		err := tx.QueryRowContext(ctx,
@@ -261,10 +280,7 @@ func (s *Store) add(ctx context.Context, in Input, status InfoStatus, manual boo
 			if err := s.moveWanted(ctx, tx, id, b, tags, now); err != nil {
 				return nil, err
 			}
-			if err := tx.Commit(); err != nil {
-				return nil, err
-			}
-			got, err := s.Get(ctx, id)
+			got, err := getBook(ctx, tx, id)
 			if err != nil {
 				return nil, err
 			}
@@ -307,10 +323,7 @@ func (s *Store) add(ctx context.Context, in Input, status InfoStatus, manual boo
 			return nil, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	got, err := s.Get(ctx, b.ID)
+	got, err := getBook(ctx, tx, b.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -643,7 +656,18 @@ func (s *Store) Update(ctx context.Context, id string, baseVersion int, p Patch)
 		return nil, err
 	}
 	defer tx.Rollback()
+	b, err := s.updateTx(ctx, tx, id, baseVersion, p)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
 
+// updateTx は、Update の中身を tx の中で行い、変えた後の本を返す。
+func (s *Store) updateTx(ctx context.Context, tx *sql.Tx, id string, baseVersion int, p Patch) (*Book, error) {
 	old, err := getBook(ctx, tx, id)
 	if err != nil {
 		return nil, err
@@ -700,10 +724,7 @@ WHERE id = ? AND version = ?`,
 	if err := markManual(ctx, tx, id, changed); err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return s.Get(ctx, id)
+	return getBook(ctx, tx, id)
 }
 
 func applyPatch(b *Book, p Patch) error {
