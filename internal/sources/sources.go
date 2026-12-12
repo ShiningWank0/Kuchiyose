@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"kuchiyose/internal/isbn"
 )
@@ -385,22 +386,83 @@ func splitVolume(title string) (base, volume string) {
 	return "", ""
 }
 
-// seriesAndVolume は、書名と巻の項目からシリーズ名と巻を決める(§5.2)。
-// シリーズ名は書名から巻を除いたもの。巻の項目が無ければ、書名の末尾の番号を巻にする
-// (発売前の本は巻の項目が無く、書名の末尾に巻が入ることがある)。巻が無ければシリーズも空。
-func seriesAndVolume(title, volume string) (series, vol string) {
-	volume = strings.TrimSpace(volume)
+// seriesAndVolume は、書名と副書名と巻の項目から、シリーズ名と巻を決める(§5.2: シリーズ名は書名から巻を除いたもの)。
+//
+//   - 巻の項目が無ければ、書名の末尾の番号を巻にし、それを除いた書名をシリーズにする
+//     (発売前の本は巻の項目が無く、書名の末尾に巻が入ることがある)。末尾に番号が無ければ、シリーズも巻も空。
+//   - 巻の項目があれば、巻はその値。シリーズは、書名から巻を除けるときだけ書名から作る:
+//     1. 書名の末尾が巻の値なら、それを除いたもの(NDL の "ノラガミ. 1"・"本の題. 上"・"… vol.03 (特集…)")。
+//     2. 書名の末尾が番号の形(splitVolume)なら、それを除いたもの("… 第1巻" と巻の項目 "1" など)。
+//     3. 巻が副書名に入っていれば、書名そのもの("呪術廻戦 : 劇場版 0.5 …" の "呪術廻戦")。
+//     4. どれでもなければ空。書名に巻が見当たらないので、書名がシリーズ名かどうか分からない
+//     (前は書名の全体をシリーズにしていて、巻の値が書名の途中にある書名などで誤っていた)。
+func seriesAndVolume(title, subtitle, volume string) (series, vol string) {
+	title, volume = strings.TrimSpace(title), strings.TrimSpace(volume)
 	base, tail := splitVolume(title)
 	if volume == "" {
 		if tail == "" {
 			return "", ""
 		}
-		return base, tail
+		return trimSeparator(base), tail
+	}
+	if s, ok := cutVolume(title, volume); ok {
+		return s, volume
 	}
 	if base != "" {
-		return base, volume
+		return trimSeparator(base), volume
 	}
-	return strings.TrimSpace(title), volume
+	if containsVolume(subtitle, volume) {
+		return title, volume
+	}
+	return "", volume
+}
+
+// digitWidth は、全角の数字を半角にする(巻の値と書名の数字の書き方の違いを比べないため)。
+var digitWidth = strings.NewReplacer("０", "0", "１", "1", "２", "2", "３", "3", "４", "4",
+	"５", "5", "６", "6", "７", "7", "８", "8", "９", "9")
+
+// volumeBefore は、巻の前に来てよい区切り。区切りの無い "NHK2" の "2" は巻として除かない。
+const volumeBefore = " 　.．,，"
+
+// cutVolume は、書名の末尾が巻の値 volume で、その前に区切りがあれば、巻と区切りを除いた書名を返す。
+// 数字の全角・半角は区別しない(除いた後の書名は、元の書き方のまま)。
+func cutVolume(title, volume string) (string, bool) {
+	if !strings.HasSuffix(digitWidth.Replace(title), digitWidth.Replace(volume)) {
+		return "", false
+	}
+	// 数字の書き換えは 1 文字を 1 文字にするので、末尾の巻は元の書名でも同じ文字数。
+	rs := []rune(title)
+	n := len(rs) - utf8.RuneCountInString(volume)
+	if n <= 0 || !strings.ContainsRune(volumeBefore, rs[n-1]) {
+		return "", false
+	}
+	s := trimSeparator(string(rs[:n]))
+	return s, s != ""
+}
+
+// containsVolume は、s の中に巻の値 volume が、前後を数字に挟まれずに入っているかを返す。
+func containsVolume(s, volume string) bool {
+	s, v := digitWidth.Replace(s), digitWidth.Replace(volume)
+	for i := 0; ; {
+		j := strings.Index(s[i:], v)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(v)
+		before, _ := utf8.DecodeLastRuneInString(s[:start])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		if !unicode.IsDigit(before) && !unicode.IsDigit(after) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+// trimSeparator は、巻を除いた後に残る、末尾の区切り(空白と、NDL の書き方 "書名. 巻" の ". ")を除く。
+func trimSeparator(s string) string {
+	s = strings.TrimRight(s, " 　")
+	s = strings.TrimSuffix(strings.TrimSuffix(s, "."), "．")
+	return strings.TrimRight(s, " 　,，")
 }
 
 // splitSubtitle は、"書名 : 副書名" を分ける(NDL の書き方)。"Re:ゼロ" のように空白の無いコロンは分けない。

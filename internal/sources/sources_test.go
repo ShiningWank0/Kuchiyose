@@ -66,7 +66,7 @@ const bocchiExtra = `<dcterms:creator><foaf:Agent><foaf:name>はまじ, あき</
 func TestParseNDL(t *testing.T) {
 	body := sru(
 		ndlBib(isbnBocchi2, "ぼっち・ざ・ろっく! 2", "ボッチ ザ ロック 2", "", ""),
-		ndlBib(isbnBocchi1, "ぼっち・ざ・ろっく!", "ボッチ ザ ロック", "1", bocchiExtra),
+		ndlBib(isbnBocchi1, "ぼっち・ざ・ろっく!. 1", "ボッチ ザ ロック. 1", "1", bocchiExtra),
 	)
 	recs, err := parseNDL([]byte(body))
 	if err != nil {
@@ -80,7 +80,7 @@ func TestParseNDL(t *testing.T) {
 		t.Fatalf("pick = %v", got)
 	}
 	want := Record{
-		Source: NDL, ISBN: isbnBocchi1, Title: "ぼっち・ざ・ろっく!", TitleReading: "ボッチ ザ ロック",
+		Source: NDL, ISBN: isbnBocchi1, Title: "ぼっち・ざ・ろっく!. 1", TitleReading: "ボッチ ザ ロック. 1",
 		Series: "ぼっち・ざ・ろっく!", Volume: "1", Publisher: "芳文社", ReleaseDate: "2019-02", Language: "ja",
 		Authors: []Author{{Name: "はまじあき", Role: "著"}},
 	}
@@ -248,16 +248,32 @@ func TestHelpers(t *testing.T) {
 		}
 	}
 
-	for _, tc := range []struct{ title, volume, series, vol string }{
-		{"ぼっち・ざ・ろっく!", "1", "ぼっち・ざ・ろっく!", "1"},
-		{"ぼっち・ざ・ろっく! 1", "1", "ぼっち・ざ・ろっく!", "1"},
-		{"ぼっち・ざ・ろっく! 3", "", "ぼっち・ざ・ろっく!", "3"},
-		{"本の題", "上", "本の題", "上"},
-		{"涼宮ハルヒの憂鬱", "", "", ""},
+	for _, tc := range []struct{ title, subtitle, volume, series, vol string }{
+		// 巻の項目が無い(発売前の本など): 書名の末尾の番号。
+		{"ぼっち・ざ・ろっく! 3", "", "", "ぼっち・ざ・ろっく!", "3"},
+		{"本の題(024)", "", "", "本の題", "024"},
+		{"本の題. 2", "", "", "本の題", "2"},
+		{"涼宮ハルヒの憂鬱", "", "", "", ""},
+		// 巻の項目がある: 書名の末尾の巻を除く(NDL は "書名. 巻" と書く)。
+		{"ぼっち・ざ・ろっく!. 1", "", "1", "ぼっち・ざ・ろっく!", "1"},
+		{"ぼっち・ざ・ろっく! 1", "", "1", "ぼっち・ざ・ろっく!", "1"},
+		{"本の題. 上", "", "上", "本の題", "上"},
+		{"本の題 １", "", "1", "本の題", "1"},
+		{"ＮＨＫの本 2", "", "2", "ＮＨＫの本", "2"},
+		{"雑誌の名前. vol.03 (特集の名前/別の特集)", "", "vol.03 (特集の名前/別の特集)", "雑誌の名前", "vol.03 (特集の名前/別の特集)"},
+		{"本の題 第1巻", "", "1", "本の題", "1"},
+		// 巻が副書名に入っている: 書名がシリーズ名。
+		{"本の題", "劇場版 0.5 副題", "0.5", "本の題", "0.5"},
+		// 書名に巻が見当たらない: シリーズは空(書名の全体をシリーズにしない)。
+		{"ぼっち・ざ・ろっく!", "", "1", "", "1"},
+		{"本の題", "", "上", "", "上"},
+		{"NHK2", "", "2", "", "2"},
+		{"本の題", "第10話", "1", "", "1"},
+		{"上", "", "上", "", "上"},
 	} {
-		s, v := seriesAndVolume(tc.title, tc.volume)
+		s, v := seriesAndVolume(tc.title, tc.subtitle, tc.volume)
 		if s != tc.series || v != tc.vol {
-			t.Errorf("seriesAndVolume(%q, %q) = %q, %q", tc.title, tc.volume, s, v)
+			t.Errorf("seriesAndVolume(%q, %q, %q) = %q, %q; want %q, %q", tc.title, tc.subtitle, tc.volume, s, v, tc.series, tc.vol)
 		}
 	}
 
@@ -474,7 +490,7 @@ func TestLookupISBNForeign(t *testing.T) {
 func TestSearchTitleRouting(t *testing.T) {
 	f := &fakeSources{}
 	f.ndl = func(w http.ResponseWriter, r *http.Request) {
-		if q := r.URL.Query().Get("query"); q != `title="ぼっち \"ざ\""` {
+		if q := r.URL.Query().Get("query"); q != `title="ぼっち \"ざ\"" AND mediatype="books"` {
 			t.Errorf("ndl query = %q", q)
 		}
 		fmt.Fprint(w, sru(ndlBib(isbnBocchi1, "ぼっち・ざ・ろっく!", "ボッチ ザ ロック", "1", "")))
@@ -502,7 +518,7 @@ func TestSearchTitleRouting(t *testing.T) {
 func TestSearchNewVolumes(t *testing.T) {
 	f := &fakeSources{}
 	f.ndl = func(w http.ResponseWriter, r *http.Request) {
-		if q := r.URL.Query().Get("query"); q != `title="An Example" AND from="2025"` {
+		if q := r.URL.Query().Get("query"); q != `title="An Example" AND from="2025" AND mediatype="books"` {
 			t.Errorf("ndl query = %q", q)
 		}
 		fmt.Fprint(w, sruNotFound)
@@ -610,5 +626,59 @@ func TestLimiterSpacing(t *testing.T) {
 	l.delay(time.Hour)
 	if err := l.wait(cctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled wait: %v", err)
+	}
+}
+
+// 図書でない資料(雑誌の記事・映像資料など)は結果から除く。資料の種別が無い書誌と、図書と楽譜の両方の書誌は残す。
+func TestNDLBooksOnly(t *testing.T) {
+	mt := func(uris ...string) string {
+		var b strings.Builder
+		for _, u := range uris {
+			b.WriteString(`<dcndl:materialType rdf:resource="` + u + `" rdfs:label="x"/>`)
+		}
+		return b.String()
+	}
+	const (
+		book    = "http://ndl.go.jp/ndltype/Book"
+		score   = "http://ndl.go.jp/ndltype/MusicScore"
+		article = "http://ndl.go.jp/ndltype/Article"
+		video   = "http://purl.org/dc/dcmitype/MovingImage"
+		bluray  = "http://ndl.go.jp/ndltype/Blu-rayDisc"
+	)
+	body := sru(
+		ndlBib(isbnBocchi1, "図書の本", "", "", mt(book)),
+		ndlBib(isbnBocchi2, "楽譜の本", "", "", mt(book, score)),
+		ndlBib(isbnHaruhi, "種別の無い本", "", "", ""),
+		ndlBib(isbnEnglish, "雑誌の記事", "", "", mt(article)),
+		ndlBib(isbnEnglish, "映像の資料", "", "", mt(video, bluray)),
+	)
+	recs, err := parseNDL([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []string
+	for _, r := range recs {
+		titles = append(titles, r.Title)
+	}
+	if want := []string{"図書の本", "楽譜の本", "種別の無い本"}; !slices.Equal(titles, want) {
+		t.Fatalf("titles = %v, want %v", titles, want)
+	}
+}
+
+// 巻の項目があって、書名の末尾に巻が無い書誌は、書名の全体をシリーズにしない。
+func TestNDLSeriesNotWholeTitle(t *testing.T) {
+	body := sru(
+		ndlBib(isbnBocchi1, "雑誌の名前. vol.03 (特集の名前/別の特集)", "", "vol.03 (特集の名前/別の特集)", ""),
+		ndlBib(isbnBocchi2, "本の題 : 劇場版 0.5 副題", "", "0.5", ""),
+		ndlBib(isbnHaruhi, "長い書名の本", "", "1", ""),
+	)
+	recs, err := parseNDL([]byte(body))
+	if err != nil || len(recs) != 3 {
+		t.Fatalf("%v, %v", recs, err)
+	}
+	for i, want := range []string{"雑誌の名前", "本の題", ""} {
+		if recs[i].Series != want {
+			t.Errorf("%q: series = %q, want %q", recs[i].Title, recs[i].Series, want)
+		}
 	}
 }
