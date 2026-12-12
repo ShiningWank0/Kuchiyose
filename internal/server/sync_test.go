@@ -96,7 +96,7 @@ func TestSyncOperationBadRequests(t *testing.T) {
 		{"bad shape", `{"op_id":"00000000-0000-4000-8000-000000000003","kind":"set_read"}`, nil, http.StatusBadRequest},
 		{"too large", `{"op_id":"00000000-0000-4000-8000-000000000003","kind":"add_manual","book":{"title":"` +
 			strings.Repeat("あ", maxOperationBody/3+1) + `"}}`, nil, http.StatusRequestEntityTooLarge},
-		{"cover not yet", `{"op_id":"00000000-0000-4000-8000-000000000003","kind":"cover"}`, nil, http.StatusUnprocessableEntity},
+		{"cover as json", `{"op_id":"00000000-0000-4000-8000-000000000003","kind":"cover"}`, nil, http.StatusBadRequest},
 	} {
 		if code, body := postOp(f, tc.body, tc.headers); code != tc.want {
 			t.Errorf("%s: %d %s, want %d", tc.name, code, body, tc.want)

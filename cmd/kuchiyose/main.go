@@ -19,6 +19,7 @@ import (
 	"kuchiyose/internal/auth"
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/config"
+	"kuchiyose/internal/covers"
 	"kuchiyose/internal/db"
 	"kuchiyose/internal/identity"
 	"kuchiyose/internal/refresh"
@@ -74,9 +75,11 @@ func run(log *slog.Logger) error {
 	src := sources.New(sources.Options{UserAgent: "kuchiyose/" + version})
 
 	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。
+	// 表紙の無い本には、情報源の表紙を取ってきて付ける(§5.2)。表紙はデータのフォルダーの covers/ に置く。
 	refresher := refresh.New(refresh.Options{
-		Store:  books.New(database),
+		Store:  books.New(database).WithCoverDir(cfg.DataDir),
 		Source: src,
+		Covers: covers.NewFetcher(covers.FetcherOptions{UserAgent: "kuchiyose/" + version}),
 		Logger: log,
 	})
 
@@ -93,6 +96,7 @@ func run(log *slog.Logger) error {
 		Sources:   src,
 		Refresher: refresher,
 		Version:   version,
+		DataDir:   cfg.DataDir,
 		Logger:    log,
 	})
 	var bg sync.WaitGroup

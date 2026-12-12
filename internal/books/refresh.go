@@ -41,8 +41,7 @@ type RefreshTarget struct {
 
 // TargetOptions は、引き直しの対象の選び方。
 type TargetOptions struct {
-	// 表紙の無い本も対象にする(§7)。表紙を付ける処理(後の PR)ができるまでは false にしておく。
-	// 今は全部の本に表紙が無いので、true にすると全部の本が毎日の対象になる。
+	// 表紙の無い本も対象にする(§7)。表紙を取ってくる処理があるとき(refresh の Options.Covers)に true にする。
 	IncludeNoCover bool
 	// 返す数の上限。0 以下なら上限なし。
 	Limit int

@@ -227,7 +227,7 @@ const (
 	OpSetOwnership OpKind = "set_ownership" // 持ち方の変更
 	OpSetRead      OpKind = "set_read"      // 読んだの変更
 	OpDelete       OpKind = "delete"        // 削除
-	OpCover        OpKind = "cover"         // 表紙の画像(まだ受け付けない)
+	OpCover        OpKind = "cover"         // 表紙の画像(ApplyCover で受け取る)
 )
 
 // OpAuthor は、手入力で追加するときの著者。
@@ -307,8 +307,6 @@ type Operation struct {
 var (
 	// ErrBadOperation は、操作の形の誤り(要る項目が無い・要らない項目があるなど)。反映も記録もしない。
 	ErrBadOperation = errors.New("books: bad operation")
-	// ErrUnsupportedOperation は、まだ受け付けない種類の操作。記録しないので、受け付けるようになったら送り直せる。
-	ErrUnsupportedOperation = errors.New("books: unsupported operation")
 )
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -327,7 +325,8 @@ func (op *Operation) check() error {
 	switch op.Kind {
 	case OpAddISBN, OpAddManual, OpSetOwnership, OpSetRead, OpDelete:
 	case OpCover:
-		return fmt.Errorf("%w: %s", ErrUnsupportedOperation, op.Kind)
+		// 表紙は画像を本文で送るので、別の道筋(ApplyCover)で受け取る。
+		return bad("cover is sent to POST /api/sync/covers")
 	default:
 		return bad("unknown kind %q", op.Kind)
 	}
@@ -399,13 +398,16 @@ type OpResult struct {
 	Error string `json:"error,omitempty"`
 	// 前に受け取った op_id で、記録した結果を返したとき true(記録には入れない)。
 	Replayed bool `json:"replayed,omitempty"`
+
+	// removeFile は、確定した後に消す表紙のファイル(削除した本の表紙)。
+	removeFile string
 }
 
 // ApplyOperation は、操作を 1 回だけ反映し、結果を返す(§17.1・§17.4・§17.5)。
 //
 // 操作の反映と、applied_operations への記録は 1 つの取引で行う。書く取引は最初から書き込みの鍵を取るので
 // (internal/db の _txlock=immediate)、同じ op_id が同時に来ても 2 回は反映しない。
-// 形の誤りは ErrBadOperation、まだ受け付けない種類は ErrUnsupportedOperation を返し、どちらも記録しない。
+// 形の誤りは ErrBadOperation を返し、記録しない。表紙の操作は ApplyCover で受け取る。
 func (s *Store) ApplyOperation(ctx context.Context, op Operation) (*OpResult, error) {
 	if err := op.check(); err != nil {
 		return nil, err
@@ -416,21 +418,8 @@ func (s *Store) ApplyOperation(ctx context.Context, op Operation) (*OpResult, er
 	}
 	defer tx.Rollback()
 
-	var kind, stored string
-	err = tx.QueryRowContext(ctx, `SELECT kind, result FROM applied_operations WHERE op_id = ?`, op.OpID).Scan(&kind, &stored)
-	switch {
-	case err == nil:
-		if kind != string(op.Kind) {
-			return nil, bad("op_id %s was already used for %s", op.OpID, kind)
-		}
-		var res OpResult
-		if err := json.Unmarshal([]byte(stored), &res); err != nil {
-			return nil, err
-		}
-		res.Replayed = true
-		return &res, nil
-	case !errors.Is(err, sql.ErrNoRows):
-		return nil, err
+	if prev, err := storedResult(ctx, tx, op.OpID, op.Kind); prev != nil || err != nil {
+		return prev, err
 	}
 
 	res, err := s.applyTx(ctx, tx, &op)
@@ -441,18 +430,141 @@ func (s *Store) ApplyOperation(ctx context.Context, op Operation) (*OpResult, er
 	if err != nil {
 		return nil, err
 	}
-	res.OpID = op.OpID
-	data, err := json.Marshal(res)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO applied_operations (op_id, kind, book_id, result, applied_at) VALUES (?, ?, ?, ?, ?)`,
-		op.OpID, string(op.Kind), nullString(res.BookID), string(data), s.stamp()); err != nil {
+	if err := s.recordResult(ctx, tx, op.OpID, op.Kind, res); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
+	}
+	s.removeCoverFile(res.removeFile)
+	return res, nil
+}
+
+// storedResult は、op_id の記録した結果を返す(replayed を付ける)。記録が無ければ nil, nil。
+// 同じ op_id が別の種類に使われていたら ErrBadOperation。
+func storedResult(ctx context.Context, q querier, opID string, kind OpKind) (*OpResult, error) {
+	var k, stored string
+	err := q.QueryRowContext(ctx, `SELECT kind, result FROM applied_operations WHERE op_id = ?`, opID).Scan(&k, &stored)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case k != string(kind):
+		return nil, bad("op_id %s was already used for %s", opID, k)
+	}
+	var res OpResult
+	if err := json.Unmarshal([]byte(stored), &res); err != nil {
+		return nil, err
+	}
+	res.Replayed = true
+	return &res, nil
+}
+
+// recordResult は、操作の結果を applied_operations に記録する。
+func (s *Store) recordResult(ctx context.Context, tx *sql.Tx, opID string, kind OpKind, res *OpResult) error {
+	res.OpID = opID
+	data, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO applied_operations (op_id, kind, book_id, result, applied_at) VALUES (?, ?, ?, ?, ?)`,
+		opID, string(kind), nullString(res.BookID), string(data), s.stamp())
+	return err
+}
+
+// CoverOp は、APK から届いた表紙の操作(§17.1 の「表紙の画像」)。画像は本文で別に送るので、JSON の操作とは分ける。
+type CoverOp struct {
+	OpID   string
+	BookID string
+	// JPEG は、internal/covers で書き直した画像。
+	JPEG []byte
+	// Invalid は、画像として使えなかったわけ(covers.IsBadImage の誤り)。nil でなければ rejected を記録する。
+	Invalid error
+}
+
+// StoredResult は、op_id の記録した結果を返す。記録が無ければ nil, nil。
+// 表紙の操作で、重い画像の書き直しの前に、前に受け取った操作かを確かめるために使う。
+func (s *Store) StoredResult(ctx context.Context, opID string, kind OpKind) (*OpResult, error) {
+	return storedResult(ctx, s.db, strings.ToLower(opID), kind)
+}
+
+// ApplyCover は、表紙の操作を 1 回だけ反映する(自分で撮った表紙として置き換える)。
+// 結果は applied(book に写しの本)・deleted(本が消されていた)・rejected(画像として使えない)。
+// 表紙は版を増やさず、版を比べない(写しの項目でなく、食い違いを選ぶ値が無いため。後から送った表紙が残る)。
+func (s *Store) ApplyCover(ctx context.Context, op CoverOp) (*OpResult, error) {
+	op.OpID = strings.ToLower(op.OpID)
+	if !uuidRe.MatchString(op.OpID) {
+		return nil, bad("op_id must be a UUID")
+	}
+	if !uuidRe.MatchString(op.BookID) {
+		return nil, bad("cover needs book_id (UUID)")
+	}
+	if op.Invalid == nil && len(op.JPEG) == 0 {
+		return nil, bad("cover needs an image")
+	}
+	var rel string
+	if op.Invalid == nil {
+		var err error
+		if rel, err = s.writeCoverFile(op.BookID, op.JPEG); err != nil {
+			return nil, err
+		}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		s.removeCoverFile(rel)
+		return nil, err
+	}
+	defer tx.Rollback()
+	// 書いたファイルが今の表紙と同じ名前(同じ中身)なら、やめるときにも消さない。
+	var cur sql.NullString
+	_ = tx.QueryRowContext(ctx, `SELECT cover_path FROM books WHERE id = ?`, op.BookID).Scan(&cur)
+	keep := false
+	defer func() {
+		if !keep && rel != cur.String {
+			s.removeCoverFile(rel)
+		}
+	}()
+
+	if prev, err := storedResult(ctx, tx, op.OpID, OpCover); prev != nil || err != nil {
+		return prev, err
+	}
+	res, err := s.applyCoverTx(ctx, tx, op, rel)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.recordResult(ctx, tx, op.OpID, OpCover, res); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	keep = res.Status == OpApplied
+	s.removeCoverFile(res.removeFile)
+	return res, nil
+}
+
+func (s *Store) applyCoverTx(ctx context.Context, tx *sql.Tx, op CoverOp, rel string) (*OpResult, error) {
+	if op.Invalid != nil {
+		return &OpResult{Status: OpRejected, BookID: op.BookID, Error: op.Invalid.Error()}, nil
+	}
+	var res *OpResult
+	switch old, err := s.setCoverTx(ctx, tx, op.BookID, rel, OwnCover); {
+	case errors.Is(err, ErrNotFound):
+		res = &OpResult{Status: OpDeleted, BookID: op.BookID}
+	case err != nil:
+		return nil, err
+	default:
+		b, err := getBook(ctx, tx, op.BookID)
+		if err != nil {
+			return nil, err
+		}
+		c := copyOf(b)
+		res = &OpResult{Status: OpApplied, BookID: op.BookID, Book: &c}
+		if old != rel {
+			res.removeFile = old
+		}
 	}
 	return res, nil
 }
@@ -537,10 +649,11 @@ func (s *Store) applyDelete(ctx context.Context, tx *sql.Tx, op *Operation) (*Op
 	case version != op.BaseVersion:
 		return s.changed(ctx, tx, op.BookID)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, op.BookID); err != nil {
+	cover, err := deleteTx(ctx, tx, op.BookID)
+	if err != nil {
 		return nil, err
 	}
-	return &OpResult{Status: OpApplied, BookID: op.BookID}, nil
+	return &OpResult{Status: OpApplied, BookID: op.BookID, removeFile: cover}, nil
 }
 
 func (s *Store) changed(ctx context.Context, tx *sql.Tx, id string) (*OpResult, error) {
