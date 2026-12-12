@@ -1,0 +1,13 @@
+{{/* トップ: 持ち方のタブごとの一覧。本の一覧は本の機能の PR で足す。今は空の状態だけを出す。 */}}
+{{define "content"}}
+{{- if not .Books}}
+  <section class="empty" aria-labelledby="empty-title">
+    <div class="empty-icon">{{template "icon-shelf"}}</div>
+    <h1 id="empty-title">{{.Empty.Title}}</h1>
+    <p>{{.Empty.Text}}</p>
+    {{- with .Empty.Action}}
+    <a class="btn btn-primary" href="{{.Href}}">{{template "icon-scan"}}{{.Label}}</a>
+    {{- end}}
+  </section>
+{{- end}}
+{{end}}
