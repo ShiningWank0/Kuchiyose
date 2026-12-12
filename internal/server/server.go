@@ -101,6 +101,9 @@ func New(o Options) *Server {
 	mux.HandleFunc("GET /api/session", s.handleSession)
 	mux.HandleFunc("POST /api/pair/codes", s.handlePairCreate)
 	mux.HandleFunc("POST /api/pair/complete", s.handlePairComplete)
+	// APK との送受信(sync.go)。
+	mux.HandleFunc("GET /api/sync/changes", s.handleSyncChanges)
+	mux.HandleFunc("POST /api/sync/operations", s.handleSyncOperation)
 	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
 	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
 	mux.HandleFunc("GET /{$}", s.handleHome)
