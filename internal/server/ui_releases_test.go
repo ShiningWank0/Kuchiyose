@@ -35,8 +35,8 @@ func TestReleases(t *testing.T) {
 	mustContain(t, html, `<a href="/releases" aria-current="page">新刊`, `<nav class="tabs" aria-label="新刊">`, "見本 8", `<span class="num">2027-01-15</span> 発売`,
 		"発売日は分かりません", "買う予定に入れる", "入れない")
 	assertNoInline(t, html)
-	list, _ := f.srv.books.NewReleases(ctx, false)
-	vol8, vol9 := list[0], list[1]
+	page, _ := f.srv.books.NewReleases(ctx, false, 0, 0)
+	vol8, vol9 := page.Releases[0], page.Releases[1]
 	path := func(r books.ListedRelease) string { return "/releases/" + itoa(r.ID) }
 
 	// 買う予定に入れる。
@@ -213,3 +213,31 @@ func TestNewPagesRejectCrossSite(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestReleasesPages(t *testing.T) {
+	f, _ := newScanFixture(t)
+	ctx := context.Background()
+	n := releasesPerPage + 5
+	for i := 1; i <= n; i++ {
+		v := strconv.Itoa(i)
+		if _, err := f.srv.books.AddNewRelease(ctx, books.NewRelease{Title: "見本 " + v, Series: "見本", Volume: v}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 上限より多くても、1 ページの数だけ出す。見出しの数は全部の数。
+	html := f.do(req{target: "/releases"}).Body.String()
+	if c := strings.Count(html, `<li class="release-row">`); c != releasesPerPage {
+		t.Errorf("rows on page 1 = %d", c)
+	}
+	mustContain(t, html, `新刊 <span class="num count-pill">`+strconv.Itoa(n)+`</span>`, `href="/releases?page=2" rel="next"`,
+		`aria-label="答えていない新刊 `+strconv.Itoa(n)+` 件"`)
+	html = f.do(req{target: "/releases?page=2"}).Body.String()
+	if c := strings.Count(html, `<li class="release-row">`); c != 5 {
+		t.Errorf("rows on page 2 = %d", c)
+	}
+	mustContain(t, html, `href="/releases" rel="prev"`)
+	// 終わりを越えたページは、最後のページへ。
+	if loc := location(t, f.do(req{target: "/releases?page=9"})); loc != "/releases?page=2" {
+		t.Errorf("location = %q", loc)
+	}
+}

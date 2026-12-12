@@ -2,7 +2,9 @@ package books
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -27,10 +29,11 @@ func TestNewReleaseAnswers(t *testing.T) {
 	mustAddRelease(t, s, NewRelease{Title: "見本 2", Series: "見本", Volume: "2", ReleaseDate: "2027-01-15"})
 	mustAddRelease(t, s, NewRelease{ISBN: code(t, "978400000901"), Title: "日付の無い本"})
 
-	list, err := s.NewReleases(ctx, false)
+	page, err := s.NewReleases(ctx, false, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	list := page.Releases
 	// 発売日の早い順。発売日の無いものは後。
 	if got, want := releaseTitles(list), []string{"見本 2", "見本 3", "日付の無い本"}; !slices.Equal(got, want) {
 		t.Fatalf("unanswered = %v, want %v", got, want)
@@ -79,10 +82,11 @@ func TestNewReleaseAnswers(t *testing.T) {
 		t.Errorf("unanswered after answering = %d", n)
 	}
 	// 答えた新刊は、答えた日時の新しい順。
-	answered, err := s.NewReleases(ctx, true)
+	ap, err := s.NewReleases(ctx, true, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	answered := ap.Releases
 	if got, want := releaseTitles(answered), []string{"日付の無い本", "見本 2", "見本 3"}; !slices.Equal(got, want) {
 		t.Fatalf("answered = %v, want %v", got, want)
 	}
@@ -95,7 +99,8 @@ func TestNewReleaseAnswers(t *testing.T) {
 	if _, err := s.AddReleaseToWanted(ctx, vol3.ID); err != nil {
 		t.Fatal(err)
 	}
-	answered, _ = s.NewReleases(ctx, true)
+	ap, _ = s.NewReleases(ctx, true, 0, 0)
+	answered = ap.Releases
 	if answered[0].Title != "見本 3" || answered[0].Answer != ReleaseAdded {
 		t.Errorf("re-added row = %+v", answered[0])
 	}
@@ -103,5 +108,43 @@ func TestNewReleaseAnswers(t *testing.T) {
 	// 答えた本は、もう一度は入らない。
 	if ok, err := s.AddNewRelease(ctx, NewRelease{Title: "見本 3", Series: "見本", Volume: "3"}); err != nil || ok {
 		t.Errorf("AddNewRelease after answer = %v, %v", ok, err)
+	}
+}
+
+func TestNewReleasesPages(t *testing.T) {
+	s := newStore(t)
+	n := MaxLimit + 5
+	for i := 1; i <= n; i++ {
+		mustAddRelease(t, s, NewRelease{Title: "見本 " + strconv.Itoa(i), Series: "見本", Volume: strconv.Itoa(i),
+			ReleaseDate: fmt.Sprintf("2027-%02d", (i-1)/20+1)})
+	}
+	// 上限より多い行があっても、1 ページの数だけ返す。全部の数は Total。
+	page, err := s.NewReleases(ctx, false, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Releases) != DefaultLimit || page.Total != n {
+		t.Errorf("default page: %d rows, total %d", len(page.Releases), page.Total)
+	}
+	if page, _ := s.NewReleases(ctx, false, MaxLimit*10, 0); len(page.Releases) != MaxLimit {
+		t.Errorf("limit is not capped: %d rows", len(page.Releases))
+	}
+	// 続きのページ。
+	last, err := s.NewReleases(ctx, false, DefaultLimit, n-3)
+	if err != nil || len(last.Releases) != 3 || last.Releases[2].Title != "見本 "+strconv.Itoa(n) {
+		t.Errorf("last page = %+v, %v", last, err)
+	}
+	// 答えた新刊も同じに切る。
+	for _, r := range page.Releases {
+		if err := s.DeclineRelease(ctx, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ap, err := s.NewReleases(ctx, true, 10, 0)
+	if err != nil || len(ap.Releases) != 10 || ap.Total != DefaultLimit {
+		t.Errorf("answered page: %+v, %v", ap, err)
+	}
+	if c, _ := s.UnansweredReleases(ctx); c != n-DefaultLimit {
+		t.Errorf("unanswered = %d", c)
 	}
 }

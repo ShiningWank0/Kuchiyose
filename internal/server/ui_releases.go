@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"kuchiyose/internal/books"
@@ -24,10 +25,32 @@ type releaseRow struct {
 	CanAdd      bool
 }
 
+// releasesPerPage は、新刊の一覧の 1 ページの数(本の一覧と同じ)。答えた新刊は消さずに増え続けるので、
+// 一度に全部は読まない。
+const releasesPerPage = books.DefaultLimit
+
 type releasesData struct {
 	Answered bool
 	Rows     []releaseRow
 	Empty    *emptyState
+	// 全部の数と、このページの範囲・前後のページ。
+	Total, From, To    int
+	PrevHref, NextHref string
+}
+
+// releasesHref は、新刊の一覧の page ページ目の URL。
+func releasesHref(answered bool, page int) string {
+	v := url.Values{}
+	if answered {
+		v.Set("answered", "1")
+	}
+	if page > 1 {
+		v.Set("page", strconv.Itoa(page))
+	}
+	if len(v) == 0 {
+		return "/releases"
+	}
+	return "/releases?" + v.Encode()
 }
 
 func releaseRowOf(r books.ListedRelease) releaseRow {
@@ -59,14 +82,33 @@ func releaseRowOf(r books.ListedRelease) releaseRow {
 // handleReleases は、新刊の一覧(§15)。?answered=1 なら答えた新刊。
 func (s *Server) handleReleases(w http.ResponseWriter, r *http.Request) {
 	answered := r.URL.Query().Get("answered") == "1"
-	list, err := s.books.NewReleases(r.Context(), answered)
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	offset := (page - 1) * releasesPerPage
+	list, err := s.books.NewReleases(r.Context(), answered, releasesPerPage, offset)
 	if err != nil {
 		s.serverError(w, "new releases", err)
 		return
 	}
-	d := releasesData{Answered: answered}
-	for _, nr := range list {
+	// ページが終わりを越えていたら、最後のページへ。
+	if len(list.Releases) == 0 && list.Total > 0 && page > 1 {
+		http.Redirect(w, r, releasesHref(answered, (list.Total+releasesPerPage-1)/releasesPerPage), http.StatusSeeOther)
+		return
+	}
+	d := releasesData{Answered: answered, Total: list.Total}
+	for _, nr := range list.Releases {
 		d.Rows = append(d.Rows, releaseRowOf(nr))
+	}
+	if len(d.Rows) > 0 {
+		d.From, d.To = offset+1, offset+len(d.Rows)
+		if page > 1 {
+			d.PrevHref = releasesHref(answered, page-1)
+		}
+		if d.To < d.Total {
+			d.NextHref = releasesHref(answered, page+1)
+		}
 	}
 	if len(d.Rows) == 0 {
 		if answered {

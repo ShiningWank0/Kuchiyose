@@ -31,25 +31,38 @@ type ListedRelease struct {
 	BookID string
 }
 
-// NewReleases は、新刊の一覧を返す(§15)。answered が false なら答えていない行を、発売日の早い順
+// ReleasePage は、新刊の一覧の 1 ページ。
+type ReleasePage struct {
+	Releases []ListedRelease
+	// 条件(答えていない / 答えた)に合う行の全部の数(ページ分けに使う)。
+	Total int
+}
+
+// NewReleases は、新刊の一覧の 1 ページを返す(§15)。answered が false なら答えていない行を、発売日の早い順
 // (発売日の無いものは後)に返す。true なら答えた行(答えた新刊)を、答えた日時の新しい順に返す。
-func (s *Store) NewReleases(ctx context.Context, answered bool) ([]ListedRelease, error) {
-	q := `SELECT id, coalesce(isbn, ''), title, series, volume, coalesce(release_date, ''), found_at, answer,
-  coalesce(answered_at, ''), coalesce(book_id, '')
-FROM new_releases WHERE answer = 'unanswered'
-ORDER BY release_date IS NULL, release_date, found_at, id`
-	if answered {
-		q = `SELECT id, coalesce(isbn, ''), title, series, volume, coalesce(release_date, ''), found_at, answer,
-  coalesce(answered_at, ''), coalesce(book_id, '')
-FROM new_releases WHERE answer <> 'unanswered'
-ORDER BY answered_at DESC, id DESC`
+// 答えた新刊は消さずに増え続けるので、1 回に読む数は本の一覧と同じ上限で切る:
+// limit が 0 以下なら DefaultLimit、MaxLimit より大きければ MaxLimit。offset は飛ばす行の数。
+func (s *Store) NewReleases(ctx context.Context, answered bool, limit, offset int) (*ReleasePage, error) {
+	if limit <= 0 {
+		limit = DefaultLimit
 	}
-	rows, err := s.db.QueryContext(ctx, q)
+	limit = min(limit, MaxLimit)
+	offset = max(offset, 0)
+	where, order := `answer = 'unanswered'`, `release_date IS NULL, release_date, found_at, id`
+	if answered {
+		where, order = `answer <> 'unanswered'`, `answered_at DESC, id DESC`
+	}
+	page := &ReleasePage{}
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM new_releases WHERE `+where).Scan(&page.Total); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, coalesce(isbn, ''), title, series, volume, coalesce(release_date, ''),
+  found_at, answer, coalesce(answered_at, ''), coalesce(book_id, '')
+FROM new_releases WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ListedRelease
 	for rows.Next() {
 		var r ListedRelease
 		var found, answer, answeredAt string
@@ -66,9 +79,9 @@ ORDER BY answered_at DESC, id DESC`
 				return nil, err
 			}
 		}
-		out = append(out, r)
+		page.Releases = append(page.Releases, r)
 	}
-	return out, rows.Err()
+	return page, rows.Err()
 }
 
 // UnansweredReleases は、答えていない新刊の数を返す(§15: 画面の上に数字で出す)。
