@@ -9,14 +9,21 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
+	// 時刻帯の表を埋め込む。distroless のイメージには /usr/share/zoneinfo が無いので、
+	// これが無いと環境変数 TZ を付けても時刻帯が読めず、引き直しの時刻(§7)が UTC になる。
+	_ "time/tzdata"
 
 	"kuchiyose/internal/auth"
+	"kuchiyose/internal/books"
 	"kuchiyose/internal/config"
 	"kuchiyose/internal/db"
 	"kuchiyose/internal/identity"
+	"kuchiyose/internal/refresh"
 	"kuchiyose/internal/server"
+	"kuchiyose/internal/sources"
 )
 
 func main() {
@@ -70,6 +77,20 @@ func run(log *slog.Logger) error {
 		},
 		Logger: log,
 	})
+
+	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。
+	refresher := refresh.New(refresh.Options{
+		Store:  books.New(database),
+		Source: sources.New(sources.Options{UserAgent: "kuchiyose"}),
+		Logger: log,
+	})
+	var bg sync.WaitGroup
+	bg.Go(func() { refresher.Run(ctx) })
+	// 抜けるとき(HTTP のサーバーが失敗で止まったときも)は ctx を止め、データベースを閉じる前に終わるのを待つ。
+	defer func() {
+		stop()
+		bg.Wait()
+	}()
 
 	hs := &http.Server{
 		Addr:              cfg.Listen,

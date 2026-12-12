@@ -499,6 +499,22 @@ func TestSearchTitleRouting(t *testing.T) {
 	}
 }
 
+func TestSearchNewVolumes(t *testing.T) {
+	f := &fakeSources{}
+	f.ndl = func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query().Get("query"); q != `title="An Example" AND from="2025"` {
+			t.Errorf("ndl query = %q", q)
+		}
+		fmt.Fprint(w, sruNotFound)
+	}
+	c := f.client(t)
+	// 英字の書名でも NDL に問い合わせる。
+	r := c.SearchNewVolumes(context.Background(), " An Example ", 2025)
+	if r.Source != NDL || r.Outcome != NotFound {
+		t.Errorf("result = %+v", r)
+	}
+}
+
 func TestNDLRetryOn429(t *testing.T) {
 	f := &fakeSources{}
 	var n int

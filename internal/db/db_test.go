@@ -25,9 +25,9 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	db, path := openTest(t)
 
 	want := []string{
-		"applied_operations", "book_authors", "book_fields", "book_tags", "book_tombstones",
+		"applied_operations", "book_authors", "book_fields", "book_refresh", "book_tags", "book_tombstones",
 		"books", "change_counter", "new_releases", "pairing_codes", "schema_migrations",
-		"settings", "source_results", "tags",
+		"series_searches", "settings", "source_results", "tags",
 	}
 	rows, err := db.Query(`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {
