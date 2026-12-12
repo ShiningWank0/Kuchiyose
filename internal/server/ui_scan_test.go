@@ -19,6 +19,7 @@ import (
 const sruNotFound = `<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><diagnostics><diagnostic xmlns="http://www.loc.gov/zing/srw/diagnostic/"><uri>info:srw/diagnostic/1/1</uri><details>An error occurred</details><message>Record does not exist</message></diagnostic></diagnostics></searchRetrieveResponse>`
 
 // fakeSources は、偽の情報源。NDL はいつも「無い」、openBD は titles にある ISBN だけ返す。
+// Open Library の書名の検索は、"Nothing" なら 0 件、それ以外は olSearchBody を返す。
 type fakeSources struct {
 	mu     sync.Mutex
 	titles map[string]string
@@ -61,6 +62,12 @@ func newFakeSources(t *testing.T) (*fakeSources, *sources.Client) {
 			}
 			fmt.Fprintf(w, `[{"summary":{"isbn":%q,"title":%q,"publisher":"見本社","pubdate":"20261201","cover":"","author":"山田花子／著"}}]`,
 				r.URL.Query().Get("isbn"), title)
+		case "/ol/search.json":
+			if r.URL.Query().Get("title") == "Nothing" {
+				fmt.Fprint(w, `{"docs":[]}`)
+				return
+			}
+			fmt.Fprint(w, olSearchBody)
 		default:
 			http.NotFound(w, r)
 		}
@@ -74,6 +81,11 @@ func newFakeSources(t *testing.T) (*fakeSources, *sources.Client) {
 	})
 	return fs, c
 }
+
+// olSearchBody は、偽の Open Library の書名の検索の応答。1 冊目は ISBN あり、2 冊目は ISBN なし。
+var olSearchBody = `{"docs":[
+ {"title":"An Example Book","author_name":["Alice Example"],"isbn":["` + isbn13("978000000001") + `"],"publisher":["Example Press"],"first_publish_year":2020},
+ {"title":"An Example Ebook","author_name":["Bob Example"],"first_publish_year":2021}]}`
 
 // isbn10 は、9 桁に検査の文字を付けた ISBN-10 を返す。
 func isbn10(d9 string) string {
@@ -302,7 +314,7 @@ func TestAboutPage(t *testing.T) {
 		"zxing-wasm", "3.1.8", "バーコード読み取り", "MIT", "Go")
 	assertNoInline(t, html)
 	// どの画面の下にも、目立たない入り口を置く。
-	mustContain(t, f.do(req{target: "/"}).Body.String(), `<footer class="app-footer"><a href="/settings/about">このアプリについて</a></footer>`)
+	mustContain(t, f.do(req{target: "/"}).Body.String(), `<a href="/settings">設定</a><a href="/settings/about">このアプリについて</a></footer>`)
 }
 
 func TestScanFormsRejectCrossSite(t *testing.T) {

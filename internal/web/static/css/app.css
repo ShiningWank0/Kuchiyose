@@ -1320,3 +1320,161 @@ dialog.sheet[open] {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- 新刊・書名で探す・設定 ---------- */
+
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-small-size);
+  line-height: 1;
+}
+
+.count-pill {
+  color: var(--color-primary);
+}
+
+.release-list,
+.search-hits,
+.tag-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-row,
+.search-hit,
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.release-main,
+.search-hit-main {
+  flex: 1 1 16rem;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.release-main p,
+.search-hit-main p {
+  margin: 0;
+}
+
+.release-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.release-actions .btn,
+.search-hit .btn,
+.tag-rename .btn {
+  white-space: nowrap;
+}
+
+.hit-mark {
+  justify-self: start;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small-size);
+}
+
+.search-form {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.search-prefs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.search-prefs legend {
+  float: left;
+  margin-right: var(--space-2);
+}
+
+.search-prefs-sep {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--color-border);
+}
+
+.search-note {
+  margin: var(--space-4) 0;
+}
+
+.settings-section {
+  margin: var(--space-5) 0;
+}
+
+.settings-section p {
+  margin: var(--space-2) 0;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input-time {
+  width: auto;
+}
+
+.fingerprint {
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption-size);
+}
+
+.tag-row-name {
+  flex: 1 1 8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag-rename {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: var(--space-2);
+}
+
+.tag-rename .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-extra {
+  margin: var(--space-2) 0 0;
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

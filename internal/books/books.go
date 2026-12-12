@@ -292,27 +292,8 @@ func (s *Store) insertTx(ctx context.Context, tx *sql.Tx, b *Book, tags []string
 		}
 	}
 
-	b.ID = newID()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO books (
-    id, isbn, title, title_reading, subtitle, title_norm, title_reading_norm, series, series_norm,
-    volume, volume_number, edition_name, publisher, release_date, language,
-    ownership, format_paper, format_ebook, is_read, copies, location, memo, info_status,
-    created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		b.ID, nullString(b.ISBN), b.Title, b.TitleReading, b.Subtitle, b.TitleNorm, b.TitleReadingNorm,
-		b.Series, b.SeriesKey, b.Volume, nullInt(b.VolumeNumber), b.EditionName, b.Publisher,
-		nullString(b.ReleaseDate), b.Language,
-		string(b.Ownership), b.FormatPaper, b.FormatEbook, b.IsRead, b.Copies, b.Location, b.Memo,
-		string(b.InfoStatus), now, now); err != nil {
+	if err := insertBook(ctx, tx, b, tags, now); err != nil {
 		return nil, err
-	}
-	if err := writeAuthors(ctx, tx, b.ID, b.Authors); err != nil {
-		return nil, err
-	}
-	for _, t := range tags {
-		if _, err := addTag(ctx, tx, b.ID, t, now); err != nil {
-			return nil, err
-		}
 	}
 	if manual {
 		var fields []string
@@ -330,6 +311,33 @@ func (s *Store) insertTx(ctx context.Context, tx *sql.Tx, b *Book, tags []string
 		return nil, err
 	}
 	return &AddResult{Book: got}, nil
+}
+
+// insertBook は、整えた本 b(prepare 済み)に新しい ID を付けて入れ、著者とタグを書く。
+func insertBook(ctx context.Context, tx *sql.Tx, b *Book, tags []string, now string) error {
+	b.ID = newID()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO books (
+    id, isbn, title, title_reading, subtitle, title_norm, title_reading_norm, series, series_norm,
+    volume, volume_number, edition_name, publisher, release_date, language,
+    ownership, format_paper, format_ebook, is_read, copies, location, memo, info_status,
+    created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		b.ID, nullString(b.ISBN), b.Title, b.TitleReading, b.Subtitle, b.TitleNorm, b.TitleReadingNorm,
+		b.Series, b.SeriesKey, b.Volume, nullInt(b.VolumeNumber), b.EditionName, b.Publisher,
+		nullString(b.ReleaseDate), b.Language,
+		string(b.Ownership), b.FormatPaper, b.FormatEbook, b.IsRead, b.Copies, b.Location, b.Memo,
+		string(b.InfoStatus), now, now); err != nil {
+		return err
+	}
+	if err := writeAuthors(ctx, tx, b.ID, b.Authors); err != nil {
+		return err
+	}
+	for _, t := range tags {
+		if _, err := addTag(ctx, tx, b.ID, t, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // moveWanted は、買う予定の本 id を「持っている」にする。形は登録のときの形にし、

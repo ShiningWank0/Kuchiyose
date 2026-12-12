@@ -1,0 +1,24 @@
+{{/* タグの一覧と名前の変更(§16.4)。 */}}
+{{define "content"}}
+<p class="caption"><a href="/settings">設定</a></p>
+<h1 class="page-title">タグ</h1>
+{{- if .}}
+<p class="caption">名前を変えても、付けた本はそのままです。</p>
+<ul class="tag-rows">
+  {{- range $i, $t := .}}
+  <li class="tag-row">
+    <a class="tag-row-name" href="{{.Href}}">{{.Name}}</a>
+    <span class="caption"><span class="num">{{.Books}}</span> 冊</span>
+    <form class="inline-form tag-rename" method="post" action="/settings/tags">
+      <input type="hidden" name="old" value="{{.Name}}">
+      <label class="visually-hidden" for="rename-{{$i}}">「{{.Name}}」の新しい名前</label>
+      <input class="input" id="rename-{{$i}}" name="new" value="{{.Name}}" required maxlength="100">
+      <button class="btn btn-secondary" type="submit">名前を変える</button>
+    </form>
+  </li>
+  {{- end}}
+</ul>
+{{- else}}
+<p class="caption">タグはまだありません。本の画面で付けられます。</p>
+{{- end}}
+{{end}}

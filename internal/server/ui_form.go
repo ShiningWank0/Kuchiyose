@@ -232,6 +232,16 @@ var notices = map[string]string{
 	"notfound":    "情報源に見つかりませんでした。毎日の引き直しで、また探します。",
 	"fetchfailed": "情報源への問い合わせに失敗しました。少し待ってから、もう一度試してください。",
 	"noisbn":      "ISBN の無い本は、情報源から引き直せません。",
+
+	"releaseadded":    "買う予定に入れました。",
+	"releasedeclined": "入れないにしました。「答えた新刊」から、後で買う予定に入れ直せます。",
+	"releaseanswered": "もう答えた新刊です。",
+	"searchagain":     "探した結果が古くなりました。もう一度「探す」を押してください。",
+	"searchinvalid":   "この本は入れられませんでした(タイトルや ISBN が読めませんでした)。手入力で登録してください。",
+	"badtime":         "時刻は 04:00 のような形で入れてください。",
+	"tagrenamed":      "タグの名前を変えました。",
+	"tagexists":       "同じ名前のタグが既にあるので、変えていません。",
+	"tagmissing":      "そのタグはもうありません。",
 }
 
 func noticeOf(r *http.Request) string { return notices[r.URL.Query().Get("n")] }

@@ -1,0 +1,35 @@
+{{/* 新刊の一覧(§15)。タブ(共通の枠)で、答えていない新刊と答えた新刊を切り替える。 */}}
+{{define "content"}}
+{{- with .Empty}}
+{{template "empty" .}}
+{{- else}}
+<h1 class="page-title">{{if .Answered}}答えた新刊{{else}}新刊 <span class="num count-pill">{{.Total}}</span>{{end}}</h1>
+{{- if or .PrevHref .NextHref}}
+<p class="list-count caption"><span class="num">{{.Total}}</span> 件中 <span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span></p>
+{{- end}}
+<ul class="release-list">
+  {{- range .Rows}}
+  <li class="release-row">
+    <div class="release-main">
+      <p class="release-title">{{if .BookHref}}<a href="{{.BookHref}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</p>
+      <p class="caption">
+        {{- if .ReleaseDate}}<span class="num">{{.ReleaseDate}}</span> 発売{{else}}発売日は分かりません{{end}}
+        {{- with .ISBN}} ・ ISBN <span class="num">{{.}}</span>{{end}}
+        {{- with .AnswerLabel}} ・ {{.}}{{end}}{{with .AnsweredAt}}(<span class="num">{{.}}</span>){{end}}
+      </p>
+    </div>
+    {{- if .CanAdd}}
+    <form class="release-actions" method="post" action="/releases/{{.ID}}">
+      {{- if $.Answered}}<input type="hidden" name="from" value="answered">{{end}}
+      <button class="btn btn-primary" type="submit" name="action" value="add">買う予定に入れる</button>
+      {{- if not $.Answered}}
+      <button class="btn btn-secondary" type="submit" name="action" value="decline">入れない</button>
+      {{- end}}
+    </form>
+    {{- end}}
+  </li>
+  {{- end}}
+</ul>
+{{template "pager" .}}
+{{- end}}
+{{end}}

@@ -143,3 +143,41 @@ func TestSourceResults(t *testing.T) {
 		}
 	}
 }
+
+func TestAddFromSource(t *testing.T) {
+	s := newStore(t)
+	// ISBN の無い本(電子書籍など)。書誌は情報源から書き、手で直した印は付けない。
+	rec := &sources.Record{Source: sources.NDL, Title: "見本の本", Series: "見本", Volume: "2", Publisher: "見本社",
+		ReleaseDate: "2026-12", Authors: []sources.Author{{Name: "山田花子", Role: "著"}}}
+	res, err := s.AddFromSource(ctx, Input{Title: "使わない", Ownership: Owned, FormatEbook: true}, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := res.Book
+	if b.Title != "見本の本" || b.Series != "見本" || b.Volume != "2" || b.ISBN != "" || b.InfoStatus != Confirmed ||
+		b.Ownership != Owned || b.FormatPaper || !b.FormatEbook || len(b.Authors) != 1 {
+		t.Errorf("book = %+v", b)
+	}
+	if m, _ := s.ManualFields(ctx, b.ID); len(m) != 0 {
+		t.Errorf("manual fields = %v", m)
+	}
+	frs, err := s.FieldRecords(ctx, b.ID)
+	if err != nil || len(frs) == 0 || frs[0].Source != sources.NDL {
+		t.Errorf("field records = %+v, %v", frs, err)
+	}
+
+	// ISBN のある本は、買う予定の本を「持っている」で入れると移す。
+	code := code(t, "978400000951")
+	w, err := s.AddFromSource(ctx, Input{Ownership: Wanted}, &sources.Record{Source: sources.NDL, ISBN: code, Title: "買う予定"})
+	if err != nil || w.Book.Ownership != Wanted || w.Book.ISBN != code || w.Book.InfoStatus != Confirmed {
+		t.Fatalf("wanted = %+v, %v", w, err)
+	}
+	m, err := s.AddFromSource(ctx, Input{Ownership: Owned}, &sources.Record{Source: sources.NDL, ISBN: code, Title: "別の題"})
+	if err != nil || !m.MovedFromWanted || m.Book.ID != w.Book.ID || m.Book.Title != "買う予定" {
+		t.Errorf("moved = %+v, %v", m, err)
+	}
+
+	if _, err := s.AddFromSource(ctx, Input{}, &sources.Record{Source: sources.NDL}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("no title: %v", err)
+	}
+}

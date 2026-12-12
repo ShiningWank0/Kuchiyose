@@ -1,0 +1,57 @@
+{{/* 書名で探して入れる(§14・§16.1)。外への問い合わせは「探す」を押したときだけ。 */}}
+{{define "content"}}
+<h1 class="page-title">書名で探す</h1>
+<p class="caption">買う予定の本や、バーコードの無い電子書籍を、書名から入れます。日本語の書名は NDL サーチ、それ以外は Open Library で探します。</p>
+
+{{- if .NoSources}}
+<p class="warning-box caption">この設定では情報源に問い合わせません。手入力で登録してください。</p>
+{{- else}}
+<form class="search-form" method="get" action="/search" role="search">
+  <div class="search-row">
+    <label class="visually-hidden" for="search-q">書名</label>
+    <input class="input" type="search" id="search-q" name="q" value="{{.Q}}" placeholder="書名" maxlength="200" required enterkeyhint="search">
+    <button class="btn btn-primary" type="submit">探す</button>
+  </div>
+  {{template "search-prefs" .}}
+</form>
+{{- end}}
+
+{{- with .Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+{{- with .Note}}<p class="caption search-note" role="status">{{.}}</p>{{end}}
+
+{{- if .Hits}}
+<form method="post" action="/search/add">
+  <input type="hidden" name="q" value="{{.Q}}">
+  <input type="hidden" name="ownership" value="{{.Ownership}}">
+  {{- if .FormatPaper}}<input type="hidden" name="paper" value="1">{{end}}
+  {{- if .FormatEbook}}<input type="hidden" name="ebook" value="1">{{end}}
+  <p class="caption"><span class="num">{{len .Hits}}</span> 件。{{if eq .Ownership "owned"}}持っている本{{else}}買う予定{{end}}・{{if and .FormatPaper .FormatEbook}}紙と電子{{else if .FormatEbook}}電子{{else}}紙{{end}}として入れます(上で変えて、もう一度「探す」を押すと変わります)。</p>
+  <ul class="search-hits">
+    {{- range .Hits}}
+    <li class="search-hit">
+      <div class="search-hit-main">
+        <p class="release-title">{{.Title}}{{with .Subtitle}} <span class="caption">{{.}}</span>{{end}}</p>
+        <p class="caption">
+          {{- with .Authors}}{{.}} ・ {{end}}{{with .Publisher}}{{.}} ・ {{end}}{{with .ReleaseDate}}<span class="num">{{.}}</span>{{end}}
+          {{- with .ISBN}} ・ ISBN <span class="num">{{.}}</span>{{end}}
+        </p>
+        {{- with .Check}}<p class="hit-mark tone-{{.Tone}}">{{.Label}}</p>{{end}}
+      </div>
+      <button class="btn btn-secondary" type="submit" name="i" value="{{.Index}}">入れる</button>
+    </li>
+    {{- end}}
+  </ul>
+</form>
+{{- end}}
+{{end}}
+
+{{define "search-prefs"}}
+<fieldset class="search-prefs">
+  <legend class="caption">入れ方</legend>
+  <label class="check-label"><input type="radio" name="ownership" value="wanted"{{if ne .Ownership "owned"}} checked{{end}}>買う予定</label>
+  <label class="check-label"><input type="radio" name="ownership" value="owned"{{if eq .Ownership "owned"}} checked{{end}}>持っている</label>
+  <span class="search-prefs-sep" aria-hidden="true"></span>
+  <label class="check-label"><input type="checkbox" name="paper" value="1"{{if .FormatPaper}} checked{{end}}>紙</label>
+  <label class="check-label"><input type="checkbox" name="ebook" value="1"{{if .FormatEbook}} checked{{end}}>電子</label>
+</fieldset>
+{{end}}

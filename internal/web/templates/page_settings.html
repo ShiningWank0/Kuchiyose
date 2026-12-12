@@ -1,0 +1,32 @@
+{{/* 設定(毎日の引き直しの時刻・タグ・このアプリについて)。 */}}
+{{define "content"}}
+<h1 class="page-title">設定</h1>
+
+{{- if .HasRefresh}}
+<section class="settings-section" aria-labelledby="refresh-title">
+  <h2 class="section-title" id="refresh-title">毎日の引き直し</h2>
+  <p class="caption">毎日この時刻に、情報待ちの本・発売日の近い本を情報源から引き直し、続けて持っているシリーズの新刊を探します。</p>
+  <form class="inline-form settings-row" method="post" action="/settings/refresh-time">
+    <label for="refresh-time">時刻</label>
+    <input class="input input-time" type="time" id="refresh-time" name="time" value="{{.RefreshTime}}" required>
+    <button class="btn btn-secondary" type="submit">保存</button>
+  </form>
+  <p class="caption">{{with .NextRun}}次は <span class="num">{{.}}</span>。{{end}}{{if ne .TimeZone "Local"}}サーバーの時刻帯({{.TimeZone}})で動きます。{{end}}</p>
+</section>
+{{- end}}
+
+<section class="settings-section" aria-labelledby="tags-title">
+  <h2 class="section-title" id="tags-title">タグ</h2>
+  <p><a href="/settings/tags">タグの一覧と名前の変更</a> <span class="caption">(<span class="num">{{.Tags}}</span> 個)</span></p>
+</section>
+
+<section class="settings-section" aria-labelledby="key-title">
+  <h2 class="section-title" id="key-title">サーバーの鍵の指紋</h2>
+  <p class="caption">APK を登録するときに、APK に出る指紋と同じかを確かめます。</p>
+  <p class="fingerprint num">{{.Fingerprint}}</p>
+</section>
+
+<section class="settings-section">
+  <p><a href="/settings/about">このアプリについて</a></p>
+</section>
+{{end}}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"kuchiyose/internal/sources"
@@ -233,4 +234,26 @@ WHERE source = ? AND query_kind = ? AND query = ?`, source, kind, query).Scan(&o
 		return nil, err
 	}
 	return &r, nil
+}
+
+// AddFromSource は、情報源で見つけた本 rec を登録する(書名で探して入れる、§14・§16.1)。
+// 持ち方・形などは in のものを使い、書誌の項目は rec から書く(手で直した印は付けず、取った情報源を記録する)。
+// in の書誌の項目と ISBN は使わない。rec に ISBN があれば、買う予定の本を「持っている」で入れたときは
+// AddByISBN と同じに移す(移した本の書誌はそのまま)。rec にタイトルが無ければ ErrInvalid。
+func (s *Store) AddFromSource(ctx context.Context, in Input, rec *sources.Record) (*AddResult, error) {
+	if rec == nil || strings.TrimSpace(rec.Title) == "" {
+		return nil, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	add := Input{ISBN: rec.ISBN, Ownership: in.Ownership, FormatPaper: in.FormatPaper, FormatEbook: in.FormatEbook,
+		IsRead: in.IsRead, Copies: in.Copies, Location: in.Location, Memo: in.Memo, Tags: in.Tags}
+	res, err := s.add(ctx, add, Pending, false)
+	if err != nil || res.MovedFromWanted {
+		return res, err
+	}
+	b, err := s.ApplyFetched(ctx, res.Book.ID, rec)
+	if err != nil {
+		return nil, err
+	}
+	res.Book = b
+	return res, nil
 }

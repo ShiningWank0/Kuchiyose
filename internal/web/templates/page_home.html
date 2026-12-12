@@ -51,6 +51,9 @@
     </div>
   </details>
 </form>
+{{- if and (eq .Ownership "wanted") (not .Empty)}}
+<p class="caption list-extra"><a href="/search">書名で探して買う予定に入れる</a></p>
+{{- end}}
 
 {{- with .Empty}}
 {{template "empty" .}}
