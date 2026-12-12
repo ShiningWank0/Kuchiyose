@@ -16,6 +16,7 @@ import (
 	"kuchiyose/internal/auth"
 	"kuchiyose/internal/identity"
 	"kuchiyose/internal/ratelimit"
+	"kuchiyose/internal/web"
 )
 
 // 認証なしで通すパスの回数の制限(§19.7): 送り元ごとに 1 分 10 回。
@@ -46,6 +47,7 @@ type Server struct {
 	pairing *identity.PairingStore
 	limiter *ratelimit.Limiter
 	log     *slog.Logger
+	ui      *web.Web
 	handler http.Handler
 }
 
@@ -58,6 +60,10 @@ func New(o Options) *Server {
 	if o.Auth.Logger == nil {
 		o.Auth.Logger = log
 	}
+	ui, err := web.New()
+	if err != nil {
+		panic(err) // 埋め込んだファイルの誤りなので、テストで見つかる
+	}
 	s := &Server{
 		key:     o.Key,
 		pub:     o.Key.Public().(ed25519.PublicKey),
@@ -65,12 +71,16 @@ func New(o Options) *Server {
 		pairing: &identity.PairingStore{DB: o.DB, Now: o.Now},
 		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
 		log:     log,
+		ui:      ui,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/session", s.handleSession)
 	mux.HandleFunc("POST /api/pair/codes", s.handlePairCreate)
 	mux.HandleFunc("POST /api/pair/complete", s.handlePairComplete)
+	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
+	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
+	mux.HandleFunc("GET /{$}", s.handleHome)
 
 	// ブラウザーからの別のサイトの POST などを断る(標準の CSRF の守り)。
 	// APK の HttpURLConnection は Sec-Fetch-Site も Origin も付けないので通る。

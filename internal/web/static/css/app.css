@@ -1,0 +1,717 @@
+/* kuchiyose の画面の見た目(手で書く)。値は tokens.css の変数だけを使う(DESIGN.md)。
+   余白は --space-* の段階だけ。色は --color-* だけ。 */
+
+/* ---------- 土台と和文の組版(DESIGN.md の 3) ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+  line-height: var(--text-body-line);
+  letter-spacing: var(--text-body-tracking);
+  /* 行頭・行末の禁則と、長い洋書のタイトルや ISBN のはみ出しを防ぐ。 */
+  line-break: strict;
+  overflow-wrap: anywhere;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  text-wrap: balance;
+  font-feature-settings: "palt", "kern";
+}
+
+h1 {
+  font-size: var(--text-h1-size);
+  font-weight: var(--text-h1-weight);
+  line-height: var(--text-h1-line);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+h2 {
+  font-size: var(--text-h2-size);
+  font-weight: var(--text-h2-weight);
+  line-height: var(--text-h2-line);
+  letter-spacing: var(--text-h2-tracking);
+}
+
+h3 {
+  font-size: var(--text-h3-size);
+  font-weight: var(--text-h3-weight);
+  line-height: var(--text-h3-line);
+  letter-spacing: var(--text-h3-tracking);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+.display {
+  font-size: var(--text-display-size);
+  font-weight: var(--text-display-weight);
+  line-height: var(--text-display-line);
+  letter-spacing: var(--text-display-tracking);
+  font-feature-settings: "palt", "kern";
+}
+
+.caption {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  letter-spacing: var(--text-caption-tracking);
+  color: var(--color-text-muted);
+}
+
+.small {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  letter-spacing: var(--text-small-tracking);
+}
+
+/* 数字・ISBN */
+.num,
+.isbn {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 枠: 見出しの帯・中身・下のスキャンのボタン ---------- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: var(--shadow-2);
+  font-feature-settings: "palt", "kern";
+}
+
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--size-content-max);
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-h3-size);
+  font-weight: var(--text-h3-weight);
+}
+
+.app-title svg {
+  width: 24px;
+  height: 24px;
+  color: var(--color-primary);
+}
+
+.app-main {
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  /* 下のスキャンのボタンに隠れないように、下を空ける。 */
+  padding: var(--space-4) var(--space-4) calc(var(--size-touch) + var(--space-7) + env(safe-area-inset-bottom));
+}
+
+.scan-fab {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-3);
+  min-width: 160px;
+}
+
+.btn.scan-fab:active:not(:disabled) {
+  transform: translateX(-50%) translateY(1px);
+}
+
+/* .btn より後でも効くように、.btn と重ねて書く。 */
+.btn.header-scan {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .app-header-inner {
+    padding: 0 var(--space-5);
+  }
+
+  .app-main {
+    padding: var(--space-5);
+  }
+
+  /* パソコンでは、スキャンのボタンを見出しの帯に置く。 */
+  .btn.scan-fab {
+    display: none;
+  }
+
+  .btn.header-scan {
+    display: inline-flex;
+  }
+}
+
+/* ---------- ボタン ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control);
+  min-width: var(--size-touch);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: var(--text-h3-tracking);
+  font-feature-settings: "palt", "kern";
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* 押したときに少し沈む。 */
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 88%, var(--color-text));
+}
+
+.btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: var(--color-border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+}
+
+.btn-danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.btn-text {
+  background: transparent;
+  color: var(--color-primary);
+  padding: 0 var(--space-3);
+}
+
+.btn-text:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  background: var(--color-border);
+  color: var(--color-text-disabled);
+  border-color: transparent;
+}
+
+/* ---------- 入力欄・選ぶ欄・チェック ---------- */
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-size: var(--text-caption-size);
+  color: var(--color-text-muted);
+}
+
+.input,
+.select {
+  width: 100%;
+  min-height: var(--size-control);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+textarea.input {
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--text-body-line);
+}
+
+.input::placeholder {
+  color: var(--color-text-disabled);
+}
+
+/* 選んでいるときは、主の色の 2px の輪。 */
+.input:focus,
+.select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.input:disabled,
+.select:disabled {
+  color: var(--color-text-disabled);
+  background: var(--color-background);
+}
+
+input[type="checkbox"],
+input[type="radio"],
+progress {
+  accent-color: var(--color-primary);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- チップ(タグ・絞り込み) ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption-size);
+  text-decoration: none;
+  cursor: pointer;
+  /* 見た目は小さくても、押せる所は 44px にする。 */
+  position: relative;
+}
+
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.chip[aria-pressed="true"],
+.chip:has(input:checked) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 本のカード・表紙 ---------- */
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+}
+
+.book-card {
+  display: grid;
+  gap: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.cover {
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  border-radius: var(--radius-cover);
+  background: var(--color-border);
+  box-shadow: var(--shadow-1);
+  object-fit: cover;
+  transition: box-shadow var(--motion-fast) ease-out, transform var(--motion-fast) ease-out;
+}
+
+/* 表紙がないときの、タイトルの文字で作った無地の表紙。 */
+.cover-blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  line-height: var(--text-caption-line);
+  text-align: center;
+  overflow: hidden;
+  font-feature-settings: "palt", "kern";
+}
+
+@media (hover: hover) {
+  .book-card:hover .cover {
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+  }
+}
+
+.book-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.book-card-volume {
+  font-size: var(--text-small-size);
+  color: var(--color-text-muted);
+}
+
+/* ---------- 一覧の行 ---------- */
+
+.book-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.book-row .cover {
+  box-shadow: none;
+  border-radius: 4px;
+}
+
+.book-row-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-row-series {
+  font-size: var(--text-caption-size);
+  color: var(--color-text-muted);
+}
+
+/* 持ち方の印 */
+.shelf-mark {
+  font-size: var(--text-small-size);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* ---------- タブ(持ち方の切り替え) ---------- */
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  font-feature-settings: "palt", "kern";
+}
+
+@media (min-width: 768px) {
+  .tabs {
+    max-width: 480px;
+  }
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption-size);
+  font-weight: 600;
+  text-decoration: none;
+  position: relative;
+  transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.tab[aria-current="page"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-1);
+}
+
+/* ---------- シートとダイアログ ---------- */
+
+dialog.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+}
+
+dialog.sheet::backdrop {
+  background: rgb(18 20 23 / 40%);
+}
+
+dialog.sheet[open] {
+  animation: sheet-in var(--motion-slow) ease-out;
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  /* パソコンでは中央のダイアログ。 */
+  dialog.sheet {
+    width: min(560px, calc(100% - var(--space-6)));
+    margin: auto;
+    padding: var(--space-5);
+    border-radius: 16px;
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: scale(0.97);
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------- 通知(トースト) ---------- */
+
+.toast-region {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--size-touch) + var(--space-6) + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .toast-region {
+    bottom: var(--space-5);
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 480px;
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-text);
+  color: var(--color-background);
+  box-shadow: var(--shadow-3);
+  pointer-events: auto;
+  animation: toast-in var(--motion-base) ease-out;
+}
+
+.toast .btn-text {
+  color: inherit;
+  text-decoration: underline;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+/* ---------- 数字の印(バッジ) ---------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* ---------- 空の状態 ---------- */
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 400px;
+  margin: var(--space-7) auto;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  color: var(--color-text-disabled);
+}
+
+.empty p {
+  color: var(--color-text-muted);
+}
+
+.empty .btn {
+  margin-top: var(--space-3);
+}
+
+/* ---------- 動き(DESIGN.md の 9) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 画面の移り変わり。対応しないブラウザーでは、動かずにそのまま移る。 */
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: var(--motion-base);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
