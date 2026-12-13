@@ -88,7 +88,7 @@ func New() (*Web, error) {
 		return nil, err
 	}
 
-	funcs := template.FuncMap{"asset": wb.AssetURL}
+	funcs := template.FuncMap{"asset": wb.AssetURL, "tate": Tate}
 	layout, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/icons.html", "templates/parts.html")
 	if err != nil {
 		return nil, err
