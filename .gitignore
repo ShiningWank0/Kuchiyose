@@ -7,7 +7,7 @@
 !/internal/web/thirdparty/thirdparty.go
 !/internal/web/thirdparty/thirdparty_test.go
 
-# 直下に置いただけの md と画像は入れない(メモ・下書き・試しの画像など)。使うものだけを下で許す。
+# 直下に置いただけの md と画像は入れない(メモ・下書き・試しの画像など)。md は使うものだけを下で許す。アイコンの元の絵も入れない(アプリが使うのは android/res などに作ったもの)。
 /*.md
 !/README.md
 !/AGENTS.md
@@ -19,5 +19,3 @@
 /*.webp
 /*.gif
 /*.heic
-!/icon.png
-!/icon.jpeg
