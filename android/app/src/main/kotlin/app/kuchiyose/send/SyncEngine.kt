@@ -50,6 +50,8 @@ class SyncEngine private constructor(private val context: Context) {
         val pending: SendPlan.Summary = SendPlan.Summary(SendPlan.Amount(), SendPlan.Amount()),
         val review: Int = 0,
         val confirm: Confirm? = null,
+        /** 最後に反映された回で、買う予定の本を持っている本へ移した数(サーバーの `moved_from_wanted`)。 */
+        val movedFromWanted: Int = 0,
     )
 
     fun interface Listener {
@@ -76,6 +78,10 @@ class SyncEngine private constructor(private val context: Context) {
 
     // 最後に送った表紙の中身(送る処理の 1 本の中だけで使う)。
     private var sentCover: ByteArray? = null
+
+    // 今の回で反映された操作の数と、そのうち買う予定の本を移した数(送る処理の 1 本の中だけで使う)。
+    private var roundApplied = 0
+    private var roundMoved = 0
 
     @Volatile
     var foreground = false
@@ -169,8 +175,13 @@ class SyncEngine private constructor(private val context: Context) {
         // 連携し直す前の送信待ちを、送るか破棄するかまだ選んでいなければ送らない(§19.6)。蔵書データの取り直しはする。
         if (!ServerStore(context).isOutboxHeld()) {
             post { it.copy(sending = true, sendFailed = false) }
+            roundApplied = 0
+            roundMoved = 0
             val sent = sendAll(api, outbox, library, origin, allowed)
-            post { it.copy(sending = false, sendFailed = sent == Sent.FAILED) }
+            // 何か反映された回だけ、移した数を替える(何も送らなかった回では、前の知らせを残す)。
+            val moved = roundMoved
+            val applied = roundApplied > 0
+            post { it.copy(sending = false, sendFailed = sent == Sent.FAILED, movedFromWanted = if (applied) moved else it.movedFromWanted) }
             if (sent == Sent.LOGGED_OUT) {
                 post { it.copy(session = Login.LOGGED_OUT) }
                 publishCounts(registration)
@@ -240,6 +251,10 @@ class SyncEngine private constructor(private val context: Context) {
                 !Session.isJsonOk(r.code, r.contentType) -> return Sent.LOGGED_OUT
             }
             val result = OpResult.parse(r.body, op.opId) ?: return Sent.FAILED
+            if (result.status == OpResult.Status.APPLIED) {
+                roundApplied++
+                if (result.movedFromWanted) roundMoved++
+            }
             handle(outbox, library, origin, op, result, r.body)
         }
         return Sent.DONE

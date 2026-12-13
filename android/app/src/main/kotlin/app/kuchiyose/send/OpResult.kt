@@ -15,6 +15,8 @@ class OpResult(
     val copy: CopyBook?,
     /** 結果の本の持ち方(`owned`・`wanted`・`released`)。 */
     val bookOwnership: String?,
+    /** 追加で、同じ ISBN の買う予定の本を持っている本へ移した(新しい本は作っていない)。 */
+    val movedFromWanted: Boolean = false,
 ) {
     enum class Status(val wire: String) {
         APPLIED("applied"),
@@ -37,6 +39,7 @@ class OpResult(
                 bookVersion = book?.optInt("version", 0)?.takeIf { it >= 1 },
                 copy = book?.let { ChangesPage.parseBook(it) },
                 bookOwnership = book?.optString("ownership", "")?.takeIf { it.isNotEmpty() },
+                movedFromWanted = o.optBoolean("moved_from_wanted", false),
             )
         } catch (e: JSONException) {
             null

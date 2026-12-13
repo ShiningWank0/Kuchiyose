@@ -61,6 +61,9 @@
     <string name="register_wanted">購入予定に追加</string>
     <string name="register_owned_done">登録しました。</string>
     <string name="register_wanted_done">購入予定に追加しました。</string>
+    <string name="book_scan_not_found">書誌データベースに見つかりませんでした。</string>
+    <string name="book_scan_series">シリーズ：%1$s</string>
+    <string name="book_scan_session_count">この画面で登録した本：%1$d冊（未送信：%2$d件）</string>
     <string name="book_scan_close">閉じる</string>
     <string name="book_scan_no_permission">カメラを使えません。端末の設定でカメラを許可してください。</string>
     <string name="book_scan_no_camera">カメラを起動できませんでした。</string>
@@ -96,6 +99,7 @@
     <string name="send_now">今すぐ送信</string>
     <string name="send_now_message">未送信の操作を、回線の設定にかかわらず送信します。</string>
     <string name="send_running">操作を送信しています…</string>
+    <string name="send_moved_from_wanted">購入予定から所持に移しました（%1$d冊）。</string>
     <string name="send_failed">送信できませんでした。次に条件がそろったときに再送信します。</string>
     <string name="send_confirm_title">送信の確認</string>
     <string name="send_confirm_network">%1$sで送信しますか？</string>

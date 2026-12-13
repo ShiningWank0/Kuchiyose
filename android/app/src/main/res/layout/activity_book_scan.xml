@@ -83,6 +83,52 @@
                         android:layout_weight="1" />
                 </LinearLayout>
 
+                <!-- サーバーが情報源から引いた書誌(オンラインのとき。Web のスキャンの札と同じ並び)。 -->
+                <TextView
+                    android:id="@+id/book_title"
+                    style="@style/Kuchiyose.Text.Title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/book_volume"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/book_subtitle"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/book_meta"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/book_series"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/book_not_found"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:text="@string/book_scan_not_found"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/isbn_label"
                     style="@style/Kuchiyose.Text.Caption"
@@ -145,6 +191,15 @@
                 android:layout_marginTop="@dimen/space_2"
                 android:accessibilityLiveRegion="polite"
                 android:textColor="@color/danger"
+                android:visibility="gone" />
+
+            <!-- この画面で登録のボタンを押した本の数と、未送信の件数(続けて読むとき用の控えめな 1 行)。 -->
+            <TextView
+                android:id="@+id/session_count"
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
                 android:visibility="gone" />
 
             <Button

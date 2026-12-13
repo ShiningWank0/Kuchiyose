@@ -204,14 +204,16 @@ class MainActivity : ComponentActivity() {
         }
         findViewById<TextView>(R.id.sync).apply {
             val message = when {
-                state.sending -> R.string.send_running
-                state.syncing -> R.string.sync_running
-                state.sendFailed -> R.string.send_failed
-                state.syncFailed -> R.string.sync_failed
+                state.sending -> getString(R.string.send_running)
+                state.syncing -> getString(R.string.sync_running)
+                state.sendFailed -> getString(R.string.send_failed)
+                state.syncFailed -> getString(R.string.sync_failed)
+                // 送った追加で、サーバーが買う予定の本を持っている本へ移したとき(§8)。
+                state.movedFromWanted > 0 -> getString(R.string.send_moved_from_wanted, state.movedFromWanted)
                 else -> null
             }
             visibility = if (message == null) View.GONE else View.VISIBLE
-            if (message != null) setText(message)
+            if (message != null) text = message
             val error = !state.sending && !state.syncing && (state.sendFailed || state.syncFailed)
             setTextColor(getColor(if (error) R.color.danger else R.color.text_muted))
         }

@@ -45,6 +45,25 @@ class OnlineCheckTest {
     }
 
     @Test
+    fun keepsTheRecordWhenTheDeviceDecides() {
+        val record = OnlineCheck.Record("月の船", "", "月の船", "1", "", emptyList(), "見本社", "2026-12")
+        val online = OnlineCheck.Result(OwnershipStatus.NOT_OWNED, emptyList(), record)
+        assertEquals(record, OnlineCheck.choose(OwnershipStatus.NOT_OWNED, OwnershipStatus.OWNED_PAPER, online)?.record)
+    }
+
+    @Test
+    fun formatsAuthorsAndMeta() {
+        val r = OnlineCheck.Record(
+            "月の船", "", "月の船", "1", "",
+            listOf(OnlineCheck.Author("山田花子", "著"), OnlineCheck.Author("佐藤一郎", "")),
+            "見本社", "2026-12",
+        )
+        assertEquals("山田花子（著）、佐藤一郎", r.authorsText())
+        assertEquals("山田花子（著）、佐藤一郎／見本社／2026-12", r.meta())
+        assertEquals("見本社", r.copy(authors = emptyList(), releaseDate = "").meta())
+    }
+
+    @Test
     fun readsTheStatusNames() {
         OwnershipStatus.entries.forEach { assertEquals(it, OwnershipStatus.fromWire(it.wire)) }
         assertNull(OwnershipStatus.fromWire("owned"))
