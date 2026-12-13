@@ -26,6 +26,7 @@ import (
 //	POST /api/releases/{id}/add   新刊を買う予定に入れる
 //	POST /api/releases/{id}/decline 新刊を見送る
 //	GET  /api/tags                タグの一覧
+//	GET  /api/books               本の一覧(買う予定の一覧に使う)
 //
 // 認証と CSRF は、ほかの道筋と同じ(auth.Guard と http.CrossOriginProtection の内側)。
 // 本文のある POST は application/json だけを受け付ける(ブラウザーのフォームからは送れない形)。
@@ -559,4 +560,144 @@ func decodeAPIBody(w http.ResponseWriter, r *http.Request, v any) bool {
 func (s *Server) apiError(w http.ResponseWriter, what string, err error) {
 	s.log.Error(what, "err", err)
 	writeError(w, http.StatusInternalServerError, "internal error")
+}
+
+// apiMaxListTags は、本の一覧の絞り込みに渡せるタグの数の上限。
+const apiMaxListTags = 20
+
+// apiListBook は、本の一覧の 1 冊。
+type apiListBook struct {
+	ID          string          `json:"id"`
+	ISBN        string          `json:"isbn"`
+	Title       string          `json:"title"`
+	Series      string          `json:"series"`
+	Volume      string          `json:"volume"`
+	EditionName string          `json:"edition_name"`
+	Authors     []apiAuthor     `json:"authors"`
+	Publisher   string          `json:"publisher"`
+	ReleaseDate string          `json:"release_date"`
+	CoverURL    string          `json:"cover_url"`
+	Ownership   books.Ownership `json:"ownership"`
+	FormatPaper bool            `json:"format_paper"`
+	FormatEbook bool            `json:"format_ebook"`
+	// 版(送信の操作の base_version に使う)。
+	Version int `json:"version"`
+}
+
+type apiListResponse struct {
+	Total int           `json:"total"`
+	Books []apiListBook `json:"books"`
+	// 次のページの offset。続きが無ければ null。
+	NextOffset *int `json:"next_offset"`
+}
+
+// handleAPIBooks は、本の一覧(Web の一覧と同じ条件・同じ並び。§11)。
+// APK は、手元の写しに無い買う予定の本の一覧(ownership=wanted)に使う。
+//
+//	ownership  owned(既定)・wanted・released。空の値は省いたのと同じ
+//	q          タイトル・読み・著者・シリーズ・ISBN・置き場所のどれかに含む本(最大 maxTitleQuery 文字)
+//	format     paper・ebook
+//	read       0・1
+//	tag        全部のタグが付いた本(複数可、最大 apiMaxListTags)
+//	sort       title(既定)・author・created・released。desc=1 で逆順
+//	limit      1〜books.MaxLimit(既定 books.DefaultLimit)。offset は 0 から
+//
+// 画面と違い、知らない引数・値は無視せずに 400 にする(APK の誤りに気づけるように)。
+func (s *Server) handleAPIBooks(w http.ResponseWriter, r *http.Request) {
+	v := r.URL.Query()
+	for k, vals := range v {
+		switch k {
+		case "tag":
+		case "ownership", "q", "format", "read", "sort", "desc", "limit", "offset":
+			if len(vals) > 1 {
+				writeError(w, http.StatusBadRequest, "parameter "+strconv.Quote(k)+" appears more than once")
+				return
+			}
+		default:
+			writeError(w, http.StatusBadRequest, "unknown parameter "+strconv.Quote(k))
+			return
+		}
+	}
+	q := books.Query{Ownership: books.Owned, Text: strings.TrimSpace(v.Get("q")), Tags: v["tag"],
+		Sort: books.SortTitle, Limit: books.DefaultLimit}
+	switch o := books.Ownership(v.Get("ownership")); o {
+	case "":
+	case books.Owned, books.Wanted, books.Released:
+		q.Ownership = o
+	default:
+		writeError(w, http.StatusBadRequest, "ownership must be owned, wanted or released")
+		return
+	}
+	if len([]rune(q.Text)) > maxTitleQuery {
+		writeError(w, http.StatusBadRequest, "q is longer than "+strconv.Itoa(maxTitleQuery)+" characters")
+		return
+	}
+	if len(q.Tags) > apiMaxListTags {
+		writeError(w, http.StatusBadRequest, "at most "+strconv.Itoa(apiMaxListTags)+" tags")
+		return
+	}
+	switch f := books.Format(v.Get("format")); f {
+	case books.FormatAny, books.FormatPaper, books.FormatEbook:
+		q.Format = f
+	default:
+		writeError(w, http.StatusBadRequest, "format must be paper or ebook")
+		return
+	}
+	switch rd := v.Get("read"); rd {
+	case "":
+	case "0", "1":
+		read := rd == "1"
+		q.Read = &read
+	default:
+		writeError(w, http.StatusBadRequest, "read must be 0 or 1")
+		return
+	}
+	switch sk := books.SortKey(v.Get("sort")); sk {
+	case "":
+	case books.SortTitle, books.SortAuthor, books.SortCreated, books.SortReleased:
+		q.Sort = sk
+	default:
+		writeError(w, http.StatusBadRequest, "sort must be title, author, created or released")
+		return
+	}
+	switch d := v.Get("desc"); d {
+	case "", "0":
+	case "1":
+		q.Desc = true
+	default:
+		writeError(w, http.StatusBadRequest, "desc must be 0 or 1")
+		return
+	}
+	if v.Has("limit") {
+		n, err := strconv.Atoi(v.Get("limit"))
+		if err != nil || n < 1 || n > books.MaxLimit {
+			writeError(w, http.StatusBadRequest, "limit must be 1 to "+strconv.Itoa(books.MaxLimit))
+			return
+		}
+		q.Limit = n
+	}
+	if v.Has("offset") {
+		n, err := strconv.Atoi(v.Get("offset"))
+		if err != nil || n < 0 {
+			writeError(w, http.StatusBadRequest, "offset must be 0 or more")
+			return
+		}
+		q.Offset = n
+	}
+	page, err := s.books.List(r.Context(), q)
+	if err != nil {
+		s.apiError(w, "list books", err)
+		return
+	}
+	out := apiListResponse{Total: page.Total, Books: []apiListBook{}}
+	for _, b := range page.Books {
+		out.Books = append(out.Books, apiListBook{ID: b.ID, ISBN: b.ISBN, Title: b.Title, Series: b.Series,
+			Volume: b.Volume, EditionName: b.EditionName, Authors: apiAuthors(b.Authors), Publisher: b.Publisher,
+			ReleaseDate: b.ReleaseDate, CoverURL: books.CoverURL(b), Ownership: b.Ownership,
+			FormatPaper: b.FormatPaper, FormatEbook: b.FormatEbook, Version: b.Version})
+	}
+	if next := q.Offset + len(page.Books); len(page.Books) > 0 && next < page.Total {
+		out.NextOffset = &next
+	}
+	writeJSON(w, http.StatusOK, out)
 }
