@@ -333,3 +333,22 @@ func TestRunSchedule(t *testing.T) {
 		t.Errorf("runs at %v, want %v", runs, want)
 	}
 }
+
+// 毎日の引き直しで、180 日たった送受信の記録を消す(§17.6)。
+func TestRunOncePurgesSyncRecords(t *testing.T) {
+	// 消した本の印の時刻はデータベースの時計で付くので、引き直しの時計を 181 日先にする。
+	later := time.Now().Add(books.SyncRetention + 24*time.Hour)
+	store, _, r := setup(t, func() time.Time { return later })
+	b := add(t, store, books.Input{Title: "消す本"})
+	if err := store.Delete(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := r.RunOnce(ctx)
+	if err != nil || rep.PurgedTombstones != 1 {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+	ch, err := store.Changes(ctx, books.StartCursor(1), books.DefaultChangesLimit)
+	if err != nil || !ch.Reset {
+		t.Fatalf("changes = %+v, %v", ch, err)
+	}
+}

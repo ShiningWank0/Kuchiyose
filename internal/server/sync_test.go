@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"kuchiyose/internal/books"
 )
@@ -140,5 +143,38 @@ func TestSyncChanges(t *testing.T) {
 		if w := f.do(req{target: "/api/sync/changes?" + q}); w.Code != http.StatusBadRequest {
 			t.Errorf("query %q: %d", q, w.Code)
 		}
+	}
+}
+
+// 消した本の印を消した後、その範囲にかかる since で取り直すと、reset と全部の写しを返す(§17.6)。
+func TestSyncChangesReset(t *testing.T) {
+	f := newFixture(t, origin)
+	keep := f.add(t, books.Input{Title: "残る本"})
+	gone := f.add(t, books.Input{Title: "消す本"})
+	w := f.do(req{target: "/api/sync/changes?since=0"})
+	since := *decodeAs[books.Changes](t, w.Body.String()).ChangeSeq
+	if err := f.srv.books.Delete(context.Background(), gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	target := "/api/sync/changes?since=" + strconv.FormatInt(since, 10)
+	if ch := decodeAs[books.Changes](t, f.do(req{target: target}).Body.String()); ch.Reset || len(ch.Removed) != 1 {
+		t.Fatalf("before purge: %+v", ch)
+	}
+	// 印の時刻はデータベースの時計で付くので、181 日先の時刻で消す。
+	if _, err := f.srv.books.PurgeSyncRecords(context.Background(), time.Now().Add(books.SyncRetention+24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	w = f.do(req{target: target})
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"reset":true`) {
+		t.Fatalf("after purge: %d %s", w.Code, w.Body.String())
+	}
+	ch := decodeAs[books.Changes](t, w.Body.String())
+	if len(ch.Books) != 1 || ch.Books[0].ID != keep.ID || len(ch.Removed) != 0 || ch.ChangeSeq == nil {
+		t.Fatalf("after purge: %+v", ch)
+	}
+	// 新しい番号からは、ふつうの差分。
+	w = f.do(req{target: "/api/sync/changes?since=" + strconv.FormatInt(*ch.ChangeSeq, 10)})
+	if !strings.Contains(w.Body.String(), `"reset":false`) {
+		t.Fatalf("next sync: %s", w.Body.String())
 	}
 }
