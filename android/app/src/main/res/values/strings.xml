@@ -44,7 +44,7 @@
     <string name="scan_no_camera">カメラを起動できませんでした。サーバーアドレスと連携コードを手動で入力してください。</string>
 
     <!-- 本のバーコードの読み取り -->
-    <string name="book_scan_open">所持チェック（バーコード）</string>
+    <string name="book_scan_open">バーコードを読む</string>
     <string name="book_scan_mode_check">確認モード（読み取っただけでは登録しません）</string>
     <string name="book_scan_hint">本の上段バーコード（978 / 979始まり）を枠内に合わせてください。</string>
     <string name="book_scan_second_row">下段のバーコードです。上段（978 / 979始まり）を読み取ってください。</string>
