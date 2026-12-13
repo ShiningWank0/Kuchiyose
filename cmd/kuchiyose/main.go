@@ -58,6 +58,9 @@ func run(log *slog.Logger) error {
 	if created {
 		log.Info("created server identity key", "file", identity.KeyFileName)
 	}
+	if identity.LegacyKeyExists(cfg.DataDir) {
+		log.Info("ignoring the old Ed25519 identity key; it is no longer used", "file", identity.LegacyKeyFileName)
+	}
 
 	database, err := db.Open(ctx, filepath.Join(cfg.DataDir, db.FileName))
 	if err != nil {

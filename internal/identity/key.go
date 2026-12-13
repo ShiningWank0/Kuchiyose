@@ -1,7 +1,8 @@
 package identity
 
 import (
-	"crypto/ed25519"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -14,9 +15,18 @@ import (
 	"path/filepath"
 )
 
-// KeyFileName は、データのフォルダーに置くサーバーの鍵のファイルの名前。
+// KeyFileName は、データのフォルダーに置くサーバーの鍵(ECDSA P-256)のファイルの名前。
 // 中身は PKCS #8 の PEM(`openssl pkey` などでも読める形)。
-const KeyFileName = "identity_ed25519.pem"
+const KeyFileName = "identity_p256.pem"
+
+// LegacyKeyFileName は、前の方式(Ed25519)の鍵のファイルの名前。読まず、消さない。
+const LegacyKeyFileName = "identity_ed25519.pem"
+
+// LegacyKeyExists は、dir に前の方式の鍵のファイルがあるかを返す(起動のログに出すため)。
+func LegacyKeyExists(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, LegacyKeyFileName))
+	return err == nil
+}
 
 // keyFileMode は、鍵のファイルの権限。持ち主だけが読み書きできる。
 const keyFileMode fs.FileMode = 0o600
@@ -26,7 +36,7 @@ const keyFileMode fs.FileMode = 0o600
 //
 // 鍵のファイルが持ち主以外にも読める権限なら 0600 に直す。直せなければエラーにする。
 // 読めない・壊れているときもエラーにし、黙って作り直さない(鍵が替わると APK の登録がすべて無効になるため)。
-func LoadOrCreateKey(dir string) (key ed25519.PrivateKey, created bool, err error) {
+func LoadOrCreateKey(dir string) (key *ecdsa.PrivateKey, created bool, err error) {
 	path := filepath.Join(dir, KeyFileName)
 	info, err := os.Lstat(path)
 	switch {
@@ -55,8 +65,8 @@ func LoadOrCreateKey(dir string) (key ed25519.PrivateKey, created bool, err erro
 	return key, false, nil
 }
 
-func createKey(path string) (ed25519.PrivateKey, error) {
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+func createKey(path string) (*ecdsa.PrivateKey, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("identity key: generate: %w", err)
 	}
@@ -85,7 +95,7 @@ func createKey(path string) (ed25519.PrivateKey, error) {
 	return key, nil
 }
 
-func parseKey(data []byte) (ed25519.PrivateKey, error) {
+func parseKey(data []byte) (*ecdsa.PrivateKey, error) {
 	block, rest := pem.Decode(data)
 	if block == nil || block.Type != "PRIVATE KEY" || len(pemTrim(rest)) != 0 {
 		return nil, errors.New("not a single PKCS #8 PEM block")
@@ -94,9 +104,9 @@ func parseKey(data []byte) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	key, ok := parsed.(ed25519.PrivateKey)
-	if !ok {
-		return nil, errors.New("not an Ed25519 key")
+	key, ok := parsed.(*ecdsa.PrivateKey)
+	if !ok || key.Curve != elliptic.P256() {
+		return nil, errors.New("not an ECDSA P-256 key")
 	}
 	return key, nil
 }
@@ -110,9 +120,10 @@ func pemTrim(b []byte) []byte {
 }
 
 // Fingerprint は、公開鍵の指紋を返す。Web の設定画面と起動のログに出す。
-// 形は "SHA256:" に、生の公開鍵(32 バイト)の SHA-256 を base64(パディングなし)で続けたもの
+// pubDER は公開鍵の SubjectPublicKeyInfo の DER([PublicKeyDER])。
+// 形は "SHA256:" に、DER の SHA-256 を base64(パディングなし)で続けたもの
 // (OpenSSH の指紋と同じ書き方)。
-func Fingerprint(pub ed25519.PublicKey) string {
-	sum := sha256.Sum256(pub)
+func Fingerprint(pubDER []byte) string {
+	sum := sha256.Sum256(pubDER)
 	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }

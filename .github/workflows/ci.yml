@@ -80,7 +80,7 @@ jobs:
           test "${code}" = 200
           # 信じる送り元の外からは、ユーザー名のヘッダーがあっても 403。
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Remote-User: owner' http://127.0.0.1:8080/api/session)" = 403
-          sudo test -f "${data}/identity_ed25519.pem"
+          sudo test -f "${data}/identity_p256.pem"
           sudo test -f "${data}/kuchiyose.db"
       - name: Stop the container
         if: always()
