@@ -237,6 +237,33 @@ func TestApplyAddDuplicate(t *testing.T) {
 	}
 }
 
+// ISBN の無い手入力の追加は、整えたタイトルと巻が同じ本を、既に登録していた本とみなす(§17.5)。
+func TestApplyAddDuplicateByTitle(t *testing.T) {
+	s := newStore(t)
+	web := mustAdd(t, s, Input{Title: "月の船", Volume: "2"})
+	mustAdd(t, s, Input{Title: "月の船", Volume: "3"})                    // 巻が違う
+	mustAdd(t, s, Input{Title: "月の船", Volume: "2", Ownership: Wanted}) // 買う予定は重なりにしない
+
+	add := func(n int, title, volume string, allow bool) *OpResult {
+		return mustApply(t, s, Operation{OpID: opID(n), Kind: OpAddManual, AllowDuplicate: allow,
+			Book: &OpBook{Title: title, Volume: volume}})
+	}
+	// 全角・空白の違いは整えて比べる。巻は番号で比べる。
+	res := add(1, "月の船　", "２", false)
+	if res.Status != OpDuplicate || len(res.Existing) != 1 || res.Existing[0].ID != web.ID {
+		t.Fatalf("duplicate = %+v", res)
+	}
+	if res := add(2, "月の船", "4", false); res.Status != OpApplied {
+		t.Fatalf("other volume = %+v", res)
+	}
+	if res := add(3, "別の本", "2", false); res.Status != OpApplied {
+		t.Fatalf("other title = %+v", res)
+	}
+	if res := add(4, "月の船", "2", true); res.Status != OpApplied {
+		t.Fatalf("allow duplicate = %+v", res)
+	}
+}
+
 func TestApplyAddMovesWanted(t *testing.T) {
 	s := newStore(t)
 	isbn13 := code(t, "978400000004")

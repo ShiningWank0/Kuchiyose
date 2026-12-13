@@ -113,7 +113,7 @@ func TestSyncOperationBadRequests(t *testing.T) {
 func TestSyncChanges(t *testing.T) {
 	f := newFixture(t, origin)
 	for i := range 3 {
-		body := `{"op_id":"00000000-0000-4000-8000-00000000001` + string(rune('0'+i)) + `","kind":"add_manual","book":{"title":"本"}}`
+		body := `{"op_id":"00000000-0000-4000-8000-00000000001` + string(rune('0'+i)) + `","kind":"add_manual","book":{"title":"本 ` + string(rune('0'+i)) + `"}}`
 		if code, b := postOp(f, body, nil); code != http.StatusOK {
 			t.Fatalf("add: %d %s", code, b)
 		}
