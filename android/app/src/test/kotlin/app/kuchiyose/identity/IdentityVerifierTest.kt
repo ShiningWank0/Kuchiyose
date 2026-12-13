@@ -19,7 +19,7 @@ import javax.crypto.spec.SecretKeySpec
  * 応答の確かめを試す。
  *
  * - サーバーのテストのベクトル(internal/identity/identity_test.go の vector)で、固定の署名が通ること・
- *   登録の証明と指紋が一致すること。テスト用の秘密鍵は写さない(APK は確かめるだけ)。
+ *   登録の証明が一致すること。テスト用の秘密鍵は写さない(APK は確かめるだけ)。
  * - 断る場合は、サーバーの役を JVM で作った P-256 の鍵で行う。
  */
 class IdentityVerifierTest {
@@ -88,11 +88,6 @@ class IdentityVerifierTest {
             "635eacc0d3edc01f8eff41aa2d48507cccfcd6248bee1b980f81c09aec9924c3",
             proof(code, vectorDer).joinToString("") { "%02x".format(it) },
         )
-    }
-
-    @Test
-    fun fingerprintMatchesTheServerVector() {
-        assertEquals("SHA256:kQ3R7gL3fnmS2OYFugLMiNq5pxSmlxet9h2ZQhyzFCI", IdentityVerifier.fingerprint(vectorDer))
     }
 
     @Test

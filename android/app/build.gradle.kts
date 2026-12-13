@@ -37,5 +37,11 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    // Google Play 開発者サービスから読み取りのモデルを読み込む版(APK に入れる版より小さい)。
+    implementation(libs.mlkit.barcode)
     testImplementation(libs.junit)
 }

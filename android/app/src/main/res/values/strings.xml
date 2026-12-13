@@ -4,13 +4,15 @@
 
     <!-- サーバーの登録 -->
     <string name="pairing_title">サーバーの登録</string>
-    <string name="pairing_help">Web の設定画面の「APK を登録」に出るアドレスと登録コードを入れてください。</string>
+    <string name="pairing_help">Web の設定画面の「APK を登録」に出る QR コードを読むか、アドレスと登録コードを入れてください。</string>
     <string name="pairing_address">アドレス</string>
     <string name="pairing_address_hint">kuchiyose.example.com</string>
     <string name="pairing_code">登録コード</string>
     <string name="pairing_code_hint">XXXX-XXXX-XXXX-XXXX-XXXX</string>
     <string name="pairing_submit">確かめて登録</string>
     <string name="pairing_checking">確かめています…</string>
+    <string name="pairing_scan">QR コードを読む</string>
+    <string name="pairing_or_manual">または手で入れる</string>
 
     <string name="origin_empty">アドレスを入れてください。</string>
     <string name="origin_not_https">https のアドレスだけ使えます。</string>
@@ -31,6 +33,15 @@
     <string name="pairing_status">サーバーが答えませんでした(HTTP %1$d)。</string>
     <string name="pairing_tls">サーバーの証明書を確かめられませんでした。</string>
     <string name="pairing_network">サーバーにつながりませんでした。</string>
+
+    <!-- QR コードの読み取り -->
+    <string name="scan_preview">カメラの映像</string>
+    <string name="scan_pairing_hint">Web の設定画面の「APK を登録」に出る QR コードを写してください。</string>
+    <string name="scan_cancel">やめる</string>
+    <string name="scan_not_pairing_qr">kuchiyose の登録の QR コードではありません。</string>
+    <string name="scan_preparing">読み取りの準備をしています。少し待ってください。</string>
+    <string name="scan_no_permission">カメラを使えません。端末の設定でカメラを許可するか、アドレスとコードを手で入れてください。</string>
+    <string name="scan_no_camera">カメラを動かせませんでした。アドレスとコードを手で入れてください。</string>
 
     <!-- 登録した後 -->
     <string name="registered_label">登録したサーバー</string>

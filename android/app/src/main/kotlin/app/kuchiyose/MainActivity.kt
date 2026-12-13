@@ -1,6 +1,7 @@
 package app.kuchiyose
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
@@ -9,12 +10,14 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
 import app.kuchiyose.identity.Origin
 import app.kuchiyose.identity.OriginException
 import app.kuchiyose.identity.PairingCode
 import app.kuchiyose.identity.PairingCodeException
+import app.kuchiyose.identity.PairingQr
 import app.kuchiyose.identity.Registration
 import app.kuchiyose.identity.ServerStore
 import java.util.Locale
@@ -23,7 +26,7 @@ import java.util.concurrent.Executors
 
 /**
  * 最初の画面。サーバーを登録していなければ登録の画面を、登録していれば登録したサーバーを出す。
- * 登録は、アドレスと登録コードを手で入れ、サーバーの確かめが通ったときだけ保存する。
+ * 登録は、QR コードを読むか、アドレスと登録コードを手で入れ、サーバーの確かめが通ったときだけ保存する。
  */
 class MainActivity : ComponentActivity() {
     private lateinit var store: ServerStore
@@ -31,6 +34,18 @@ class MainActivity : ComponentActivity() {
 
     // 通信は画面の外の 1 本の処理で行う。画面を閉じたら止める。
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // 登録の QR コードを読む画面の結果。読んだ値は信じず、手で入れたときと同じ確かめを通す。
+    private val scan = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringExtra(PairingScanActivity.EXTRA_TEXT)
+        if (result.resultCode != RESULT_OK || text == null) return@registerForActivityResult
+        val pieces = PairingQr.parse(text) ?: return@registerForActivityResult
+        // この画面が作り直されて登録の画面でなくなっていれば、登録の画面を出し直す。
+        if (findViewById<EditText>(R.id.address) == null) showPairing(null)
+        findViewById<EditText>(R.id.address).setText(pieces.address)
+        findViewById<EditText>(R.id.code).setText(pieces.code)
+        submit(pieces.address, pieces.code)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 画面を端まで描く。システムバーとキーボードの分の余白は自分で取る。
@@ -83,6 +98,7 @@ class MainActivity : ComponentActivity() {
         val code = findViewById<EditText>(R.id.code)
         if (prefill != null) address.setText(prefill.value.removePrefix("https://"))
         findViewById<Button>(R.id.submit).setOnClickListener { submit(address.text.toString(), code.text.toString()) }
+        findViewById<Button>(R.id.scan).setOnClickListener { scan.launch(Intent(this, PairingScanActivity::class.java)) }
     }
 
     private fun submit(addressInput: String, codeInput: String) {
@@ -132,7 +148,9 @@ class MainActivity : ComponentActivity() {
 
     private fun pair(origin: Origin, code: String) {
         val submit = findViewById<Button>(R.id.submit)
+        val scanButton = findViewById<Button>(R.id.scan)
         submit.isEnabled = false
+        scanButton.isEnabled = false
         showMessage(getString(R.string.pairing_checking), error = false)
         worker.execute {
             val outcome = verifyServer(origin, code)
@@ -145,6 +163,7 @@ class MainActivity : ComponentActivity() {
                     }
                     is Outcome.Error -> {
                         submit.isEnabled = true
+                        scanButton.isEnabled = true
                         showMessage(outcome.message, error = true)
                     }
                 }
