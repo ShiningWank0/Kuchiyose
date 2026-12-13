@@ -7,7 +7,7 @@ class SameBookTest {
     private val books = listOf(
         book("a", title = "わんぴーす", display = "ワンピース", volume = "10", isbn = "9784088820798"),
         book("b", title = "わんぴーす", display = "ワンピース", volume = "第11巻"),
-        book("c", title = "うえのほん", display = "上の本", volume = "上"),
+        book("c", title = "上の本", display = "上の本", volume = "上"),
         // 送信待ちの追加の本(整えたタイトルが無い)。
         book("d", title = "", display = "ﾅﾂﾉﾎﾝ", volume = ""),
     )
