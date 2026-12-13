@@ -10,15 +10,19 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.ImageView
+import android.webkit.CookieManager
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import app.kuchiyose.api.ApiClient
+import app.kuchiyose.identity.Origin
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.isbn.ConsecutiveMatch
 import app.kuchiyose.isbn.Isbn
 import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.library.OnlineCheck
 import app.kuchiyose.library.OwnershipStatus
 import app.kuchiyose.outbox.NewBook
 import app.kuchiyose.outbox.OutboxDb
@@ -35,7 +39,9 @@ import java.util.concurrent.Executors
 /**
  * 本のバーコードを読む画面。今は「確認だけ」のモードだけで、読んでも登録しない。
  * 続けて何冊も読めるよう、読んだ後も閉じずに読み続ける。
- * 所持状況は、端末内の蔵書データ(§17.6)に、まだ送っていない操作を重ねて出す。通信はしないので、オフラインでも出せる。
+ * 所持状況は、まず端末内の蔵書データ(§17.6)に、まだ送っていない操作を重ねて出す(オフラインでも出せる)。
+ * ログインが通っていれば、続けてサーバーの確認の API に問い合わせ、答えが来たらその判定に替える
+ * (「別の版を所持しています」はサーバーだけが分かる)。
  * 読んだ本は、ボタンで「所持として登録」「購入予定に追加」できる(Web の確認の画面と同じ)。登録は操作として貯め、後で送る。
  */
 class BookScanActivity : ComponentActivity() {
@@ -44,6 +50,9 @@ class BookScanActivity : ComponentActivity() {
 
     // 蔵書データを引く処理。画面を閉じたら止める。
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // サーバーへの問い合わせ(30 秒ほどかかることがある)。登録のボタンを待たせないよう、蔵書データの処理と分ける。
+    private val checker: ExecutorService = Executors.newSingleThreadExecutor()
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera() else showMessage(R.string.book_scan_no_permission)
@@ -67,6 +76,7 @@ class BookScanActivity : ComponentActivity() {
     override fun onDestroy() {
         scanner?.close()
         worker.shutdownNow()
+        checker.shutdownNow()
         super.onDestroy()
     }
 
@@ -105,7 +115,8 @@ class BookScanActivity : ComponentActivity() {
     }
 
     private fun showResult(isbn: String) {
-        val origin = ServerStore(this).load()?.origin?.value
+        val registration = ServerStore(this).load()
+        val origin = registration?.origin?.value
         worker.execute {
             val status = origin?.let { statusOf(it, isbn) }
             mainExecutor.execute {
@@ -115,6 +126,28 @@ class BookScanActivity : ComponentActivity() {
                 findViewById<TextView>(R.id.isbn).text = isbn
                 showStatus(status)
                 showRegister(origin, isbn, status)
+                if (registration != null && SyncEngine.get(this).loggedIn) checkOnline(registration.origin, isbn)
+            }
+        }
+    }
+
+    /** サーバーの確認の API に問い合わせ、答えが来たら所持状況を出し直す。答えが無ければ、端末の判定のままにする。 */
+    private fun checkOnline(origin: Origin, isbn: String) {
+        checker.execute {
+            val api = ApiClient(origin, { CookieManager.getInstance().getCookie(it) }, OnlineCheck.TIMEOUT_MILLIS)
+            val online = OnlineCheck.fetch(api, isbn) ?: return@execute
+            // 問い合わせている間に登録したかもしれないので、端末の判定は引き直す。
+            val db = LibraryDb.get(this)
+            val ready = db.isReady(origin.value)
+            val plain = if (ready) OwnershipStatus.of(db.findByIsbn(origin.value, isbn)) else null
+            val chosen = OnlineCheck.choose(plain, statusOf(origin.value, isbn), online) ?: return@execute
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                // 別の本を読んだ後や、登録のボタンを押した後なら、出し直さない。
+                if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
+                if (findViewById<TextView>(R.id.register_done).visibility == View.VISIBLE) return@execute
+                showStatus(chosen.status, chosen.editionNames)
+                showRegister(origin.value, isbn, chosen.status)
             }
         }
     }
@@ -172,26 +205,30 @@ class BookScanActivity : ComponentActivity() {
         }
     }
 
-    /** 所持状況を、DESIGN.md の「確認モードの色」で出す。[status] が null なら、蔵書データがまだ無い。 */
-    private fun showStatus(status: OwnershipStatus?) {
+    /**
+     * 所持状況を、DESIGN.md の「確認モードの色」で出す。[status] が null なら、蔵書データがまだ無い。
+     * [editionNames] は別の版の名前(サーバーの判定が「別の版を所持しています」のとき)。
+     */
+    private fun showStatus(status: OwnershipStatus?, editionNames: List<String> = emptyList()) {
         val result = findViewById<View>(R.id.result)
         val icon = findViewById<ImageView>(R.id.status_icon)
         val label = findViewById<TextView>(R.id.status)
         val tone = when (status) {
             OwnershipStatus.OWNED_PAPER, OwnershipStatus.OWNED_EBOOK -> Tone.WARNING
-            OwnershipStatus.PREVIOUSLY_OWNED -> Tone.PRIMARY
+            OwnershipStatus.OTHER_EDITION, OwnershipStatus.PREVIOUSLY_OWNED -> Tone.PRIMARY
             OwnershipStatus.NOT_OWNED -> Tone.OK
             null -> Tone.NONE
         }
-        label.setText(
-            when (status) {
-                OwnershipStatus.OWNED_PAPER -> R.string.check_owned_paper
-                OwnershipStatus.OWNED_EBOOK -> R.string.check_owned_ebook
-                OwnershipStatus.PREVIOUSLY_OWNED -> R.string.check_previously_owned
-                OwnershipStatus.NOT_OWNED -> R.string.check_not_owned
-                null -> R.string.book_scan_no_data
-            },
-        )
+        label.text = when (status) {
+            OwnershipStatus.OWNED_PAPER -> getString(R.string.check_owned_paper)
+            OwnershipStatus.OWNED_EBOOK -> getString(R.string.check_owned_ebook)
+            OwnershipStatus.OTHER_EDITION ->
+                if (editionNames.isEmpty()) getString(R.string.check_other_edition)
+                else getString(R.string.check_other_edition_named, editionNames.joinToString("・"))
+            OwnershipStatus.PREVIOUSLY_OWNED -> getString(R.string.check_previously_owned)
+            OwnershipStatus.NOT_OWNED -> getString(R.string.check_not_owned)
+            null -> getString(R.string.book_scan_no_data)
+        }
         result.setBackgroundResource(
             when (tone) {
                 Tone.WARNING -> R.drawable.bg_check_warning
