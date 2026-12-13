@@ -1,6 +1,6 @@
 # DESIGN.md — kuchiyose
 
-> kuchiyose の見た目の決まり。[awesome-design-md-jp](https://github.com/kzhrknt/awesome-design-md-jp) の DESIGN.md の形(Google Stitch の DESIGN.md に日本語の組版の決まりを足したもの)にならう。仕様の全体は [docs/spec.md](docs/spec.md) にある。
+> kuchiyose の見た目の決まり。[awesome-design-md-jp](https://github.com/kzhrknt/awesome-design-md-jp) の DESIGN.md の形(Google Stitch の DESIGN.md に日本語の組版の決まりを足したもの)にならう。
 
 ---
 
@@ -43,7 +43,15 @@
 - 文字と背景のコントラスト比は WCAG AA(4.5 以上)を満たす。計算した値: 本文/背景 15.9、補足の文字/背景 5.7、主の色の上の白 8.6、危険の上の白 6.5、成功の上の白 5.1、ダークの補足の文字/面 7.6(使えない部品の文字は対象外)。
 - 真っ黒(`#000000`)の文字は使わない。
 - 端末の設定(`prefers-color-scheme`、Android のダークテーマ)に合わせてライトとダークを切り替える。
-- 確認モードの結果の色は [docs/spec.md の §10](docs/spec.md#10-持っているかの確認) の表のとおり。
+- 確認モードの結果の色(上ほど優先):
+
+| 結果 | 画面の色 |
+|---|---|
+| 持っています(紙) | 注意の色(買う手を止めるため) |
+| 電子版で持っています | 注意の色 |
+| 別の版を持っています(〇〇版) | 主の色 |
+| 前に持っていました | 主の色 |
+| 持っていません | 面の色に、成功の色の印 |
 
 ---
 
