@@ -1,19 +1,18 @@
-{{/* 本の画面: 表紙と書名・状態の 1 行・主のボタン 1 つと控えめな 2 つ・残りは「…」・版違いの警告(§13)・所持状況の確認(購入予定の本、§10)・項目。 */}}
+{{/* 本の画面: 表紙と書名・状態の 1 行・主のボタン 1 つと控えめな 2 つ・残りは「…」(最後に削除)・版違いの警告(§13)・所持状況の確認(購入予定の本、§10)・項目。 */}}
 {{define "content"}}
 {{- $id := .B.ID}}
 <article class="book-detail">
   <div class="topbar">
     <a class="topbar-back" href="/">{{template "icon-back"}}本棚</a>
-    {{- if .More}}
     <details class="popover more-menu">
       <summary class="icon-btn icon-btn-plain" aria-label="その他の操作">{{template "icon-more"}}</summary>
       <div class="popover-panel menu-panel">
         {{- range .More}}
         {{template "quick" .}}
         {{- end}}
+        <a class="menu-item menu-item-danger menu-item-delete" href="/books/{{$id}}/delete">削除</a>
       </div>
     </details>
-    {{- end}}
   </div>
   <header class="book-head">
     {{- if .Cover}}

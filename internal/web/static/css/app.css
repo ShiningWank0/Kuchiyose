@@ -499,6 +499,15 @@ code {
   background: color-mix(in srgb, var(--color-primary) 88%, var(--color-text));
 }
 
+.btn-danger {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--color-danger) 88%, var(--color-text));
+}
+
 .btn-primary:disabled {
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
@@ -636,6 +645,7 @@ code {
   font: inherit;
   font-size: 15px;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -648,7 +658,9 @@ code {
   color: var(--color-danger);
 }
 
-.inline-form + .inline-form .menu-item-danger {
+/* 削除は、危険でない項目の後に来たときだけ線で区切る(手放すの後なら、同じ組として続ける)。 */
+.inline-form + .inline-form .menu-item-danger,
+.inline-form:not(:has(.menu-item-danger)) + .menu-item-delete {
   margin-top: var(--space-1);
   padding-top: var(--space-1);
   border-top: 1px solid var(--color-border);

@@ -413,7 +413,7 @@ func TestSeriesPages(t *testing.T) {
 func TestFormsRejectCrossSite(t *testing.T) {
 	f := newFixture(t, origin)
 	b := f.add(t, books.Input{Title: "本"})
-	for _, target := range []string{"/books", "/books/" + b.ID, "/books/" + b.ID + "/quick", "/books/" + b.ID + "/tags"} {
+	for _, target := range []string{"/books", "/books/" + b.ID, "/books/" + b.ID + "/quick", "/books/" + b.ID + "/tags", "/books/" + b.ID + "/delete"} {
 		w := f.do(req{method: http.MethodPost, target: target, body: "title=x",
 			headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "cross-site"}})
 		if w.Code != http.StatusForbidden {
@@ -542,8 +542,9 @@ func TestBookPageActions(t *testing.T) {
 	if p := primary(html); len(p) != 1 || !strings.Contains(p[0], `value="own"`) {
 		t.Errorf("wanted: primary = %v", p)
 	}
-	if menu(html) != "" {
-		t.Error("wanted: menu without items")
+	// 削除はどの本にもあるので、ほかの動きが無くても「…」のメニューを出す。
+	if m := menu(html); strings.Contains(m, `name="action"`) || !strings.Contains(m, `href="/books/`+wanted.ID+`/delete">削除</a>`) {
+		t.Errorf("wanted: menu = %q", m)
 	}
 }
 
