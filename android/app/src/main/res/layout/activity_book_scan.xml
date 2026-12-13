@@ -11,13 +11,24 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/scan_preview" />
 
+    <!-- 本のバーコードを合わせる枠。 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="@dimen/space_6"
+        android:layout_marginEnd="@dimen/space_6"
+        android:background="@drawable/bg_scan_guide"
+        android:importantForAccessibility="no" />
+
     <!-- システムバーの分の余白は、この外側に画面の処理で付ける。 -->
     <FrameLayout
         android:id="@+id/panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@color/surface">
+        android:background="@drawable/bg_bottom_sheet"
+        android:elevation="@dimen/elevation_3">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -44,7 +55,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:accessibilityLiveRegion="polite"
+                android:background="@drawable/bg_card"
                 android:orientation="vertical"
+                android:padding="@dimen/space_3"
                 android:visibility="gone">
 
                 <TextView
@@ -81,10 +94,10 @@
 
             <Button
                 android:id="@+id/close"
+                style="@style/Kuchiyose.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
-                android:minHeight="@dimen/size_control"
                 android:text="@string/book_scan_close" />
         </LinearLayout>
     </FrameLayout>

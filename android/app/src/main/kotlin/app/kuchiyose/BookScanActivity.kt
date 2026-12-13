@@ -21,7 +21,7 @@ import java.util.Locale
 /**
  * 本のバーコードを読む画面。今は「確認だけ」のモードだけで、読んでも登録しない。
  * 続けて何冊も読めるよう、読んだ後も閉じずに読み続ける。
- * 持っているかの結果(手元の写しと照らす)は、写しを入れる PR で足す。
+ * 所持状況(端末内の蔵書データと照らす)は、蔵書データの同期を入れる PR で足す。
  */
 class BookScanActivity : ComponentActivity() {
     private var scanner: CameraScanner? = null

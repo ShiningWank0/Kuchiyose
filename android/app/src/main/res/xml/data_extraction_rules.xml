@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Google のバックアップにも、端末の引っ越しにも、アプリのデータを何も出さない。
-     新しい端末では、サーバーを登録し直して写しを取り直す。 -->
+     新しい端末では、サーバーと連携し直して蔵書データを取り直す。 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />
