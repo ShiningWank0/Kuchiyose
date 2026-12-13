@@ -8,6 +8,7 @@ import (
 
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/covers"
+	"kuchiyose/internal/web"
 )
 
 // 表紙を配る・受け取る(§9)。どれも認証の内側。
@@ -150,4 +151,19 @@ func (s *Server) handleSyncCover(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("sync cover", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 	}
+}
+
+type cropData struct {
+	ID, Title, Back string
+}
+
+// handleCropPage は、表紙の切り取りの画面(§9)。切り取りは画面の中(js/crop.js)で行い、
+// 切り出した画像を POST /api/books/{id}/cover に送る。
+func (s *Server) handleCropPage(w http.ResponseWriter, r *http.Request) {
+	b := s.bookOr404(w, r)
+	if b == nil {
+		return
+	}
+	s.render(w, r, http.StatusOK, "crop", web.Page{Title: "表紙を撮る", Nav: "books", Scripts: []string{"js/crop.js"},
+		Data: cropData{ID: b.ID, Title: b.Title, Back: bookHref(b.ID, "")}})
 }

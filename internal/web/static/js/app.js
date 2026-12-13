@@ -77,6 +77,7 @@ function nameCover(id, transition) {
 
 // 移り変わりが取りやめになったとき(画面がもう出ていた、など)の失敗は、そのまま移るだけなので捨てる。
 function quiet(transition) {
+  transition.updateCallbackDone.catch(() => {});
   transition.ready.catch(() => {});
   transition.finished.catch(() => {});
 }
