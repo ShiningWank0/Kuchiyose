@@ -5,12 +5,16 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import app.kuchiyose.api.ApiClient
+import app.kuchiyose.api.Session
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
 import app.kuchiyose.identity.Origin
@@ -25,8 +29,9 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 最初の画面。サーバーを登録していなければ登録の画面を、登録していれば登録したサーバーを出す。
- * 登録は、QR コードを読むか、アドレスと登録コードを手で入れ、サーバーの確かめが通ったときだけ保存する。
+ * 最初の画面。サーバーと連携していなければ連携の画面を、連携していれば連携したサーバーとログインの状態を出す。
+ * 連携は、QR コードを読むか、アドレスとコードを手で入れ、サーバーの確かめが通ったときだけ保存する。
+ * ログインの画面を開く前と、Cookie を付けて問い合わせる前には、毎回サーバーを確かめ直す(新しいナンスの署名)。
  */
 class MainActivity : ComponentActivity() {
     private lateinit var store: ServerStore
@@ -45,6 +50,11 @@ class MainActivity : ComponentActivity() {
         findViewById<EditText>(R.id.address).setText(pieces.address)
         findViewById<EditText>(R.id.code).setText(pieces.code)
         submit(pieces.address, pieces.code)
+    }
+
+    // ログインの画面の結果。ログインできたら、状態を問い合わせ直す(連携の仕上げもそこで行う)。
+    private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        store.load()?.let { refreshSession(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,6 +99,104 @@ class MainActivity : ComponentActivity() {
         // 登録し直すときも、新しい確かめが通るまでは今の登録を残す。
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
+        findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
+        if (justPaired) {
+            // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
+            setSession(R.string.session_checking, error = false, canLogin = false)
+            login.launch(Intent(this, LoginActivity::class.java))
+        } else {
+            refreshSession(registration)
+        }
+    }
+
+    /** サーバーの確かめの結果(連携した後)。 */
+    private enum class Check { OK, CHANGED, UNREACHABLE }
+
+    /** 新しいナンスで問い合わせ、保存した公開鍵で署名を確かめる。画面の外の処理で呼ぶ。 */
+    private fun checkServer(registration: Registration): Check {
+        val nonce = IdentityVerifier.newNonce()
+        return when (val result = client.fetch(registration.origin, nonce)) {
+            is IdentityClient.Result.Ok ->
+                if (IdentityVerifier.verifyRegistered(registration.origin, nonce, registration.publicKey, result.response)) {
+                    Check.OK
+                } else {
+                    Check.CHANGED
+                }
+            // 確かめの道がない・形が違うものは、連携したサーバーではない。
+            is IdentityClient.Result.Status -> if (result.code == 404) Check.CHANGED else Check.UNREACHABLE
+            IdentityClient.Result.Malformed -> Check.CHANGED
+            is IdentityClient.Result.Failed -> Check.UNREACHABLE
+        }
+    }
+
+    private fun apiClient(registration: Registration) =
+        ApiClient(registration.origin, { CookieManager.getInstance().getCookie(it) })
+
+    /**
+     * ログインしているかを問い合わせる。先にサーバーを確かめ、通ったときだけ Cookie を付けて GET /api/session を呼ぶ。
+     * ログインできていて、連携の仕上げが残っていれば POST /api/pair/complete も呼ぶ。
+     */
+    private fun refreshSession(registration: Registration) {
+        setSession(R.string.session_checking, error = false, canLogin = false)
+        worker.execute {
+            val state = when (checkServer(registration)) {
+                Check.CHANGED -> SessionState.CHANGED
+                Check.UNREACHABLE -> SessionState.UNREACHABLE
+                Check.OK -> {
+                    val api = apiClient(registration)
+                    val r = api.get(Session.PATH)
+                    when {
+                        r is ApiClient.Result.Failed -> SessionState.UNREACHABLE
+                        r is ApiClient.Result.Response && Session.isLoggedIn(r.code, r.contentType, r.body) -> {
+                            if (store.isPairPending()) {
+                                val done = api.post(Session.PAIR_COMPLETE_PATH)
+                                // 204 は使用済みにできた、409 は有効なコードがもうない(切れた・使用済み)。どちらも仕上げは終わり。
+                                if (done is ApiClient.Result.Response && (done.code == 204 || done.code == 409)) {
+                                    store.clearPairPending()
+                                }
+                            }
+                            SessionState.LOGGED_IN
+                        }
+                        else -> SessionState.LOGGED_OUT
+                    }
+                }
+            }
+            mainExecutor.execute {
+                if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
+                when (state) {
+                    SessionState.LOGGED_IN -> setSession(R.string.session_ok, error = false, canLogin = false)
+                    SessionState.LOGGED_OUT -> setSession(R.string.session_needed, error = false, canLogin = true)
+                    SessionState.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
+                    SessionState.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
+                }
+            }
+        }
+    }
+
+    private enum class SessionState { LOGGED_IN, LOGGED_OUT, UNREACHABLE, CHANGED }
+
+    /** ログインの画面を開く前に、サーバーを確かめ直す。 */
+    private fun openLogin(registration: Registration) {
+        setSession(R.string.session_checking, error = false, canLogin = false)
+        worker.execute {
+            val check = checkServer(registration)
+            mainExecutor.execute {
+                if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
+                when (check) {
+                    Check.OK -> login.launch(Intent(this, LoginActivity::class.java))
+                    Check.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
+                    Check.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
+                }
+            }
+        }
+    }
+
+    private fun setSession(message: Int, error: Boolean, canLogin: Boolean) {
+        findViewById<TextView>(R.id.session).apply {
+            setText(message)
+            setTextColor(getColor(if (error) R.color.danger else R.color.text_muted))
+        }
+        findViewById<Button>(R.id.login).visibility = if (canLogin) View.VISIBLE else View.GONE
     }
 
     private fun port(origin: Origin): String = origin.value.removePrefix("https://").removePrefix(origin.host)
@@ -159,7 +267,10 @@ class MainActivity : ComponentActivity() {
                 if (isDestroyed) return@execute
                 when (outcome) {
                     is Outcome.Paired -> {
-                        store.save(outcome.registration)
+                        // 前のサーバーのログインの Cookie と WebView の保存したデータは消す。
+                        CookieManager.getInstance().removeAllCookies(null)
+                        WebStorage.getInstance().deleteAllData()
+                        store.save(outcome.registration, pairPending = true)
                         showRegistered(outcome.registration, justPaired = true)
                     }
                     is Outcome.Error -> {

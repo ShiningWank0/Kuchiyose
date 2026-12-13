@@ -54,6 +54,15 @@
     <string name="book_scan_no_permission">カメラを使えません。端末の設定でカメラを許可してください。</string>
     <string name="book_scan_no_camera">カメラを起動できませんでした。</string>
 
+    <!-- ログイン -->
+    <string name="login_host_label">表示中のページ</string>
+    <string name="login_cancel">キャンセル</string>
+    <string name="session_checking">ログイン状態を確認しています…</string>
+    <string name="session_ok">ログイン済み</string>
+    <string name="session_needed">ログインが必要です。</string>
+    <string name="session_login">ログイン</string>
+    <string name="server_changed">連携したサーバーとは異なるサーバーが応答しました。連携先を変更するまで通信を止めています。</string>
+
     <!-- 連携した後 -->
     <string name="registered_label">連携中のサーバー</string>
     <string name="registered_punycode">Punycode: %1$s</string>
