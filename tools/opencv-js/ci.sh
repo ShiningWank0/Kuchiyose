@@ -55,6 +55,11 @@ if ! diff "${work}/sums1" "${work}/sums2"; then
   done
   exit 1
 fi
+# 作った機械に依る値(カーネルの版)が入っていないこと(別の機械で作っても同じものが出るように)。
+if strings -n 6 "${work}/out1/opencv_js.wasm" | grep -F "$(uname -r)"; then
+  echo "opencv_js.wasm contains the kernel version of this machine" >&2
+  exit 1
+fi
 rm -rf "${work}/out"
 mv "${work}/out1" "${work}/out"
 mv "${work}/sums1" "${work}/SHA256SUMS"

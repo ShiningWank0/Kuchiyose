@@ -9,6 +9,8 @@
 # - --disable_single_file: WebAssembly を JS に埋め込まない(CSP の 'wasm-unsafe-eval' だけで読めるように)。
 # - DYNAMIC_EXECUTION=0: embind が new Function・eval を使わない形にする(CSP に 'unsafe-eval' を足さない)。
 # - Emscripten 4.0.20 からの embind は C++17 が要る(OpenCV の modules/js/CMakeLists.txt が確かめる)。
+# - BUILD_INFO_SKIP_SYSTEM_VERSION: OpenCV の作りの情報(getBuildInformation)に、作った機械のカーネルの版を
+#   書き込まない(機械が変わっても同じものが出るように)。時刻は ci.sh が SOURCE_DATE_EPOCH で固定する。
 # - 四隅の検出に要らないモジュールとテスト・例は作らない。
 set -eu
 out="$1"
@@ -21,6 +23,7 @@ emcmake python3 ./platforms/js/build_js.py "${build}" \
   --config "${here}/opencv_js.config.py" \
   --build_flags "-s DYNAMIC_EXECUTION=0" \
   --cmake_option=-DCMAKE_CXX_STANDARD=17 \
+  --cmake_option=-DBUILD_INFO_SKIP_SYSTEM_VERSION=ON \
   --cmake_option=-DBUILD_opencv_calib3d=OFF \
   --cmake_option=-DBUILD_opencv_dnn=OFF \
   --cmake_option=-DBUILD_opencv_features2d=OFF \
