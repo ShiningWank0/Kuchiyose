@@ -31,6 +31,32 @@ class CoverPathTest {
             assertFalse(p, CoverPath.isServerCover(p))
         }
     }
+
+    @Test
+    fun acceptsTheCheckCoverPathOfTheSameBook() {
+        assertTrue(CoverPath.isCheckCover("/api/check/cover?isbn=9784000000002", "9784000000002"))
+    }
+
+    @Test
+    fun rejectsOtherCheckCoverPaths() {
+        val isbn = "9784000000002"
+        for (p in listOf(
+            "",
+            "/api/check/cover?isbn=9784000000019",
+            "/api/check/cover?isbn=978400000000",
+            "/api/check/cover?isbn=97840000000021",
+            "/api/check/cover?isbn=978400000000X",
+            "/api/check/cover?isbn=9784000000002&x=1",
+            "/api/check/cover?isbn=9784000000002\n",
+            "/api/check/cover/?isbn=9784000000002",
+            "/api/check?isbn=9784000000002",
+            "//evil.example/api/check/cover?isbn=9784000000002",
+            "https://books.example.com/api/check/cover?isbn=9784000000002",
+            "/covers/$id?v=abc",
+        )) {
+            assertFalse(p, CoverPath.isCheckCover(p, isbn))
+        }
+    }
 }
 
 class AuthorsLineTest {

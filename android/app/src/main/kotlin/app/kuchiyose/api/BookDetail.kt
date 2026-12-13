@@ -124,6 +124,14 @@ object CoverPath {
      * サーバーの表紙のパス(`/covers/<本の ID>?v=<ハッシュ>`)の形か。ほかのパス・別のホストを指す形は取りに行かない。
      */
     fun isServerCover(path: String): Boolean = SERVER_COVER.matches(path)
+
+    private val CHECK_COVER = Regex("^/api/check/cover\\?isbn=([0-9]{13})$")
+
+    /**
+     * 確認の API の表紙のパス(`/api/check/cover?isbn=<ISBN-13>`)の形で、[isbn] の本を指しているか。
+     * まだ登録していない本の、情報源の表紙。ほかのパス・別の本・別のホストを指す形は取りに行かない。
+     */
+    fun isCheckCover(path: String, isbn: String): Boolean = CHECK_COVER.matchEntire(path)?.groupValues?.get(1) == isbn
 }
 
 /** 著者の並び(「山田太郎（著）、鈴木花子（イラスト）」)。Web の本の画面と同じ書き方。 */
