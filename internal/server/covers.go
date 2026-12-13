@@ -164,6 +164,6 @@ func (s *Server) handleCropPage(w http.ResponseWriter, r *http.Request) {
 	if b == nil {
 		return
 	}
-	s.render(w, r, http.StatusOK, "crop", web.Page{Title: "表紙を撮る", Nav: "books", Scripts: []string{"js/crop.js"},
+	s.render(w, r, http.StatusOK, "crop", web.Page{Title: "表紙を設定", Nav: "books", Scripts: []string{"js/crop.js"},
 		Data: cropData{ID: b.ID, Title: b.Title, Back: bookHref(b.ID, "")}})
 }

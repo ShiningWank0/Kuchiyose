@@ -104,9 +104,9 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 var csvFieldLabels = map[string]string{
 	"isbn": "ISBN", "title": "タイトル", "title_reading": "読み", "subtitle": "副題", "series": "シリーズ",
 	"volume": "巻", "edition_name": "版の名前", "publisher": "出版社", "release_date": "発売日", "language": "言語",
-	"authors": "著者", "ownership": "持ち方", "format_paper": "紙", "format_ebook": "電子", "is_read": "読んだ",
-	"copies": "冊数", "location": "置き場所", "memo": "メモ", "tags": "タグ", "info_status": "情報の状態",
-	"distinct_edition": "別の版として持つ",
+	"authors": "著者", "ownership": "状態", "format_paper": "紙", "format_ebook": "電子", "is_read": "既読",
+	"copies": "冊数", "location": "置き場所", "memo": "メモ", "tags": "タグ", "info_status": "書誌情報の状態",
+	"distinct_edition": "別の本として扱う",
 }
 
 type importChangeView struct {
@@ -149,7 +149,7 @@ func (s *Server) renderImport(w http.ResponseWriter, r *http.Request, status int
 	if d.Stage == "" {
 		d.Stage = "upload"
 	}
-	s.render(w, r, status, "import", web.Page{Title: "CSV の取り込み", Nav: "settings", Notice: noticeOf(r), Data: d})
+	s.render(w, r, status, "import", web.Page{Title: "CSVインポート", Nav: "settings", Notice: noticeOf(r), Data: d})
 }
 
 // handleImportForm は、取り込む CSV を選ぶ画面。反映した後はここに戻り、数を出す。
@@ -174,7 +174,7 @@ func (s *Server) handleImportUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	plan, err := s.books.PlanImport(r.Context(), data)
 	if errors.Is(err, books.ErrBadCSV) {
-		s.renderImport(w, r, http.StatusBadRequest, importData{Error: "この CSV は読めません(" + err.Error() + ")。"})
+		s.renderImport(w, r, http.StatusBadRequest, importData{Error: "このCSVは読み込めません（" + err.Error() + "）。"})
 		return
 	}
 	if err != nil {
@@ -193,7 +193,7 @@ func (s *Server) handleImportApply(w http.ResponseWriter, r *http.Request) {
 	token := r.PostForm.Get("token")
 	pi := s.imports.get(s.now(), token)
 	if pi == nil {
-		s.renderImport(w, r, http.StatusGone, importData{Error: "確かめてから時間がたったので、受け取った CSV を捨てました。もう一度選んでください。"})
+		s.renderImport(w, r, http.StatusGone, importData{Error: "確認から時間が経ったため、受け取ったCSVを破棄しました。もう一度選択してください。"})
 		return
 	}
 	res, plan, err := s.books.ApplyImport(r.Context(), pi.data, r.PostForm.Get("fingerprint"))
@@ -204,7 +204,7 @@ func (s *Server) handleImportApply(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, books.ErrBadCSV):
 		s.imports.remove(token)
-		s.renderImport(w, r, http.StatusBadRequest, importData{Error: "この CSV は読めません(" + err.Error() + ")。"})
+		s.renderImport(w, r, http.StatusBadRequest, importData{Error: "このCSVは読み込めません（" + err.Error() + "）。"})
 		return
 	case err != nil:
 		s.serverError(w, "apply import", err)
@@ -217,24 +217,24 @@ func (s *Server) handleImportApply(w http.ResponseWriter, r *http.Request) {
 
 // readImportFile は、multipart の "file" の中身を、大きさの上限まで読む。誤りなら画面に出す文を返す。
 func readImportFile(w http.ResponseWriter, r *http.Request) ([]byte, string, string) {
-	tooLarge := "ファイルが大きすぎます(" + strconv.Itoa(books.MaxImportBytes>>20) + "MB まで)。"
+	tooLarge := "ファイルが大きすぎます（" + strconv.Itoa(books.MaxImportBytes>>20) + "MBまで）。"
 	// 本文の全体にも上限を付ける(ファイルの外の部分のための余り)。
 	r.Body = http.MaxBytesReader(w, r.Body, books.MaxImportBytes+64<<10)
 	mr, err := r.MultipartReader()
 	if err != nil {
-		return nil, "", "CSV のファイルを選んでください。"
+		return nil, "", "CSVファイルを選択してください。"
 	}
 	for {
 		part, err := mr.NextPart()
 		if errors.Is(err, io.EOF) {
-			return nil, "", "CSV のファイルを選んでください。"
+			return nil, "", "CSVファイルを選択してください。"
 		}
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			return nil, "", tooLarge
 		}
 		if err != nil {
-			return nil, "", "ファイルを受け取れませんでした。もう一度選んでください。"
+			return nil, "", "ファイルを受け取れませんでした。もう一度選択してください。"
 		}
 		if part.FormName() != "file" {
 			continue
@@ -244,10 +244,10 @@ func readImportFile(w http.ResponseWriter, r *http.Request) ([]byte, string, str
 			return nil, "", tooLarge
 		}
 		if err != nil {
-			return nil, "", "ファイルを受け取れませんでした。もう一度選んでください。"
+			return nil, "", "ファイルを受け取れませんでした。もう一度選択してください。"
 		}
 		if len(data) == 0 {
-			return nil, "", "CSV のファイルを選んでください。"
+			return nil, "", "CSVファイルを選択してください。"
 		}
 		return data, part.FileName(), ""
 	}

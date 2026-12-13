@@ -70,12 +70,12 @@
     <item name="text_h3_tracking" format="float" type="dimen">0.02</item>
     <!-- 本文 -->
     <dimen name="text_body_size">16sp</dimen>
-    <dimen name="text_body_line">28.8sp</dimen>
+    <dimen name="text_body_line">24.8sp</dimen>
     <integer name="text_body_weight">400</integer>
     <item name="text_body_tracking" format="float" type="dimen">0.02</item>
     <!-- 補足 -->
     <dimen name="text_caption_size">13sp</dimen>
-    <dimen name="text_caption_line">20.8sp</dimen>
+    <dimen name="text_caption_line">18.85sp</dimen>
     <integer name="text_caption_weight">400</integer>
     <item name="text_caption_tracking" format="float" type="dimen">0.02</item>
     <!-- 小 -->

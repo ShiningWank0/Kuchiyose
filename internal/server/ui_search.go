@@ -84,14 +84,14 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.render(w, r, http.StatusOK, "search", web.Page{Title: "書名で探す", Notice: noticeOf(r), Data: d})
+	s.render(w, r, http.StatusOK, "search", web.Page{Title: "書名から検索", Nav: "scan", Heading: addHeading, Tabs: addTabs("search"), TabsLabel: addTabsLabel, Notice: noticeOf(r), Data: d})
 }
 
 // searchTitle は、書名で探す。少し前(storedFresh)に保存した結果があればそれを使い、無ければ問い合わせて保存する。
 func (s *Server) searchTitle(ctx context.Context, q string) ([]sources.Record, string) {
 	if recs, ok := s.storedTitleSearch(ctx, q); ok {
 		if len(recs) == 0 {
-			return nil, "見つかりませんでした。書名の一部だけで探すと見つかることがあります。"
+			return nil, "見つかりませんでした。書名の一部だけで検索すると見つかることがあります。"
 		}
 		return recs, ""
 	}
@@ -105,13 +105,13 @@ func (s *Server) searchTitle(ctx context.Context, q string) ([]sources.Record, s
 	case sources.Found:
 		return res.Records, ""
 	case sources.NotFound:
-		return nil, "見つかりませんでした。書名の一部だけで探すと見つかることがあります。"
+		return nil, "見つかりませんでした。書名の一部だけで検索すると見つかることがあります。"
 	}
 	s.log.Warn("title search failed", "source", res.Source, "err", res.Err)
 	if errors.Is(res.Err, sources.ErrThrottled) {
-		return nil, sourceLabel(res.Source) + "が混んでいます。少し待ってから、もう一度探してください。"
+		return nil, sourceLabel(res.Source) + "が混雑しています。しばらく待ってから、もう一度検索してください。"
 	}
-	return nil, sourceLabel(res.Source) + "への問い合わせに失敗しました。少し待ってから、もう一度探してください。"
+	return nil, sourceLabel(res.Source) + "への問い合わせに失敗しました。しばらく待ってから、もう一度検索してください。"
 }
 
 // storedTitleSearch は、少し前に保存した、書名 q で探した結果を読む。使える結果が無ければ ok = false。

@@ -64,12 +64,12 @@ func releaseRowOf(r books.ListedRelease) releaseRow {
 	}
 	switch r.Answer {
 	case books.ReleaseAdded:
-		row.AnswerLabel = "買う予定に入れた"
+		row.AnswerLabel = "購入予定に追加済み"
 		if r.BookID != "" {
 			row.BookHref = bookHref(r.BookID, "")
 		}
 	case books.ReleaseDeclined:
-		row.AnswerLabel = "入れない"
+		row.AnswerLabel = "見送り"
 		row.CanAdd = true
 	default:
 		row.CanAdd = true
@@ -113,10 +113,10 @@ func (s *Server) handleReleases(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(d.Rows) == 0 {
 		if answered {
-			d.Empty = &emptyState{Title: "答えた新刊はありません", Text: "新刊の一覧で「買う予定に入れる」か「入れない」を押した本が、ここに並びます。"}
+			d.Empty = &emptyState{Title: "確認済みの新刊はありません", Text: "「購入予定に追加」か「見送る」を押した新刊が、ここに並びます。"}
 		} else {
-			d.Empty = &emptyState{Title: "答えていない新刊はありません",
-				Text: "毎日の引き直しのついでに、持っているシリーズの、持っている最大の巻より後の巻を探します。"}
+			d.Empty = &emptyState{Title: "未確認の新刊はありません",
+				Text: "書誌情報の自動更新の際に、所持しているシリーズの最新巻より後の巻を探します。"}
 		}
 	}
 	unanswered, err := s.books.UnansweredReleases(r.Context())
@@ -125,11 +125,11 @@ func (s *Server) handleReleases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tabs := []web.Tab{
-		{Label: "まだ答えていない", Href: "/releases", Current: !answered, Count: unanswered},
-		{Label: "答えた新刊", Href: "/releases?answered=1", Current: answered},
+		{Label: "未確認", Href: "/releases", Current: !answered, Count: unanswered},
+		{Label: "確認済み", Href: "/releases?answered=1", Current: answered},
 	}
 	s.render(w, r, http.StatusOK, "releases", web.Page{Title: "新刊", Nav: "releases", Heading: "新刊",
-		HeadingNote: fmt.Sprintf("%d 件", list.Total), Notice: noticeOf(r), Tabs: tabs, TabsLabel: "新刊", Data: d})
+		HeadingNote: fmt.Sprintf("%d件", list.Total), Notice: noticeOf(r), Tabs: tabs, TabsLabel: "新刊", Data: d})
 }
 
 // handleReleaseAnswer は、新刊の「買う予定に入れる」「入れない」(§15)。

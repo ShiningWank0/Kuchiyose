@@ -57,12 +57,12 @@
   /* 本文 */
   --text-body-size: 16px;
   --text-body-weight: 400;
-  --text-body-line: 1.8;
+  --text-body-line: 1.55;
   --text-body-tracking: 0.02em;
   /* 補足 */
   --text-caption-size: 13px;
   --text-caption-weight: 400;
-  --text-caption-line: 1.6;
+  --text-caption-line: 1.45;
   --text-caption-tracking: 0.02em;
   /* 小 */
   --text-small-size: 12px;

@@ -102,7 +102,7 @@ func TestEncodePairQRLongOrigin(t *testing.T) {
 func TestSettingsFingerprintCaption(t *testing.T) {
 	f := newFixture(t, origin)
 	body := f.do(req{target: "/settings"}).Body.String()
-	mustContain(t, body, `id="pair-qr"`, "サーバーの鍵が替わっていないかを確かめるときに使います。", `class="fingerprint num">SHA256:`)
+	mustContain(t, body, `id="pair-qr"`, "サーバーの鍵が変わっていないかを確認するときに使います。", `class="fingerprint num">SHA256:`)
 	if strings.Contains(body, "APK に出る指紋") {
 		t.Fatal("old fingerprint caption is still shown")
 	}

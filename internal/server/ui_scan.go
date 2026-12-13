@@ -22,7 +22,7 @@ const storedFresh = time.Hour
 
 // 情報源の、画面に出す名前。
 var sourceLabels = map[string]string{
-	sources.NDL:         "NDL サーチ",
+	sources.NDL:         "NDLサーチ",
 	sources.OpenBD:      "openBD",
 	sources.OpenLibrary: "Open Library",
 }
@@ -38,15 +38,15 @@ func sourceLabel(s string) string {
 func isbnMessage(err error) string {
 	switch {
 	case errors.Is(err, isbn.ErrSecondRow):
-		return "2 段目のバーコード(191・192 で始まるもの)です。上の段のバーコードを読んでください。"
+		return "下段のバーコード（191 / 192始まり）です。上段のバーコードを読み取ってください。"
 	case errors.Is(err, isbn.ErrMagazine):
 		return "雑誌のバーコードです。雑誌は登録できません。"
 	case errors.Is(err, isbn.ErrNotBook):
-		return "本のバーコード(978・979 で始まるもの)ではありません。"
+		return "本のバーコード（978 / 979始まり）ではありません。"
 	case errors.Is(err, isbn.ErrChecksum):
-		return "ISBN のチェックディジットが合いません。読み直すか、打ち直してください。"
+		return "ISBNのチェックディジットが一致しません。読み取り直すか、入力し直してください。"
 	}
-	return "ISBN は 10 桁か 13 桁の数字で入れてください。"
+	return "ISBNは10桁か13桁の数字で入力してください。"
 }
 
 // scanResult は、1 冊を引いた結果の札(スキャンの画面に積む)。
@@ -83,7 +83,7 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		res := s.lookupForScan(r.Context(), d.Input)
 		d.Result = &res
 	}
-	s.render(w, r, http.StatusOK, "scan", web.Page{Title: "スキャン", Nav: "scan", Scripts: []string{"js/scan.js"}, Data: d})
+	s.render(w, r, http.StatusOK, "scan", web.Page{Title: "バーコードで登録", Nav: "scan", Heading: addHeading, Tabs: addTabs("scan"), TabsLabel: addTabsLabel, Scripts: []string{"js/scan.js"}, Data: d})
 }
 
 // handleScanLookup は、JS から呼ぶ。1 冊を引いた札だけを返す。
@@ -125,7 +125,7 @@ func (s *Server) lookupForScan(ctx context.Context, raw string) scanResult {
 	c, err := s.books.Check(ctx, probe)
 	if err != nil {
 		s.log.Error("check", "err", err)
-		res.Error = "持っているかを確かめられませんでした。"
+		res.Error = "所持状況を確認できませんでした。"
 		return res
 	}
 	res.Check = checkViewOf(c)
@@ -136,7 +136,7 @@ func (s *Server) lookupForScan(ctx context.Context, raw string) scanResult {
 // lookup は、ISBN を情報源に問い合わせ、結果を保存する。情報源ごとの結果を画面の言葉で返す。
 func (s *Server) lookup(ctx context.Context, code string) (*sources.Record, []string) {
 	if s.src == nil {
-		return nil, []string{"情報源に問い合わせない設定です。"}
+		return nil, []string{"書誌データベースに問い合わせない設定です。"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
@@ -151,13 +151,13 @@ func (s *Server) lookup(ctx context.Context, code string) (*sources.Record, []st
 		}
 		switch r.Outcome {
 		case sources.Found:
-			notes = append(notes, sourceLabel(r.Source)+": 見つかりました")
+			notes = append(notes, sourceLabel(r.Source)+"：見つかりました")
 		case sources.NotFound:
-			notes = append(notes, sourceLabel(r.Source)+": ありませんでした")
+			notes = append(notes, sourceLabel(r.Source)+"：見つかりませんでした")
 		default:
-			msg := sourceLabel(r.Source) + ": 問い合わせに失敗しました"
+			msg := sourceLabel(r.Source) + "：取得に失敗しました"
 			if errors.Is(r.Err, sources.ErrThrottled) {
-				msg = sourceLabel(r.Source) + ": 混んでいます。少し待ってから引き直してください"
+				msg = sourceLabel(r.Source) + "：混雑しています。しばらく待ってから再取得してください"
 			}
 			s.log.Warn("source lookup failed", "source", r.Source, "err", r.Err)
 			notes = append(notes, msg)
@@ -214,7 +214,7 @@ func (s *Server) handleScanRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	o := books.Ownership(r.PostForm.Get("ownership"))
 	if o != books.Owned && o != books.Wanted {
-		fail(http.StatusBadRequest, "持ち方を選んでください。")
+		fail(http.StatusBadRequest, "状態を選択してください。")
 		return
 	}
 	ctx := r.Context()
@@ -287,4 +287,19 @@ func (s *Server) handleRefetch(w http.ResponseWriter, r *http.Request) {
 		n = "notfound"
 	}
 	http.Redirect(w, r, bookHref(b.ID, n), http.StatusSeeOther)
+}
+
+// 本の登録の 3 つの画面(バーコード・書名検索・手動登録)の上に出す、共通の見出しと下線のタブ。
+// スマホの下のタブには書名検索と手動登録が無いので、ここから 1 回で行き来できるようにする。
+const (
+	addHeading   = "本の登録"
+	addTabsLabel = "登録方法"
+)
+
+func addTabs(current string) []web.Tab {
+	return []web.Tab{
+		{Label: "バーコード", Href: "/scan", Current: current == "scan"},
+		{Label: "書名検索", Href: "/search", Current: current == "search"},
+		{Label: "手動登録", Href: "/books/new", Current: current == "new"},
+	}
 }

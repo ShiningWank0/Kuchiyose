@@ -119,7 +119,7 @@ func TestScanPage(t *testing.T) {
 	}
 	html := w.Body.String()
 	mustContain(t, html, `id="isbn-form"`, `name="isbn"`, `<script type="module" src="/static/js/scan.js?v=`,
-		"この版にはバーコード読み取りの部品が入っていません", `href="/scan" aria-current="page"`)
+		"このビルドにはバーコード読み取り機能が含まれていません", `href="/scan" aria-current="page"`)
 	if strings.Contains(html, "scan-fab") || strings.Contains(html, "data-zxing") {
 		t.Error("fab or zxing on the scan page without the reader")
 	}
@@ -133,11 +133,11 @@ func TestScanPage(t *testing.T) {
 func TestScanLookupRejectsNonBooks(t *testing.T) {
 	f, fs := newScanFixture(t)
 	for code, want := range map[string]string{
-		isbn13("192079100100"): "2 段目のバーコード",
+		isbn13("192079100100"): "下段のバーコード",
 		isbn13("491000000000"): "雑誌のバーコード",
 		isbn13("450000000000"): "本のバーコード",
-		"9784000000010":        "チェックディジットが合いません",
-		"12345":                "10 桁か 13 桁",
+		"9784000000010":        "チェックディジットが一致しません",
+		"12345":                "10桁か13桁",
 	} {
 		html := f.do(req{target: "/scan/lookup?isbn=" + code}).Body.String()
 		if !strings.Contains(html, want) || strings.Contains(html, "<html") {
@@ -159,8 +159,8 @@ func TestScanLookupAndRegister(t *testing.T) {
 	mustContain(t, html, "ISBN <span class=\"num\">"+code+"</span>", "見本の本")
 	html = f.do(req{target: "/scan/lookup?isbn=" + code}).Body.String()
 	mustContain(t, html, `<article class="scan-card">`, "見本の本", "山田花子(著)", "見本社", "2026-12-01",
-		"NDL サーチ: ありませんでした", "openBD: 見つかりました", "tone-ok", "持っていません",
-		`value="owned">持っている本として登録`, `value="wanted">買う予定に入れる`)
+		"NDLサーチ：見つかりませんでした", "openBD：見つかりました", "tone-ok", "未所持です",
+		`value="owned">所持として登録`, `value="wanted">購入予定に追加`)
 	assertNoInline(t, html)
 	if _, err := f.srv.books.SourceResult(context.Background(), sources.OpenBD, "isbn", code); err != nil {
 		t.Errorf("lookup was not saved: %v", err)
@@ -183,7 +183,7 @@ func TestScanLookupAndRegister(t *testing.T) {
 
 	// もう一度読むと「持っています」で、「それでも登録する」になる。
 	html = f.do(req{target: "/scan/lookup?isbn=" + code}).Body.String()
-	mustContain(t, html, "tone-warning", "持っています(紙)", "それでも登録する")
+	mustContain(t, html, "tone-warning", "所持しています（紙）", "このまま登録する")
 }
 
 func TestScanRegisterMovesWanted(t *testing.T) {
@@ -201,7 +201,7 @@ func TestScanRegisterMovesWanted(t *testing.T) {
 	// 札で返すときも知らせる。
 	w := f.add(t, books.Input{ISBN: isbn13("978400000103"), Title: "x", Ownership: books.Wanted})
 	html := f.post("/scan/register", url.Values{"isbn": {w.ISBN}, "ownership": {"owned"}, "fragment": {"1"}}).Body.String()
-	mustContain(t, html, "買う予定の本を、持っている本に移しました。")
+	mustContain(t, html, "購入予定から所持へ移動しました。")
 }
 
 func TestScanRegisterWithoutLookup(t *testing.T) {
@@ -227,7 +227,7 @@ func TestScanRegisterWithoutLookup(t *testing.T) {
 	if w := f.post("/scan/register", url.Values{"isbn": {code}, "ownership": {"released"}}); w.Code != http.StatusBadRequest {
 		t.Errorf("released: status = %d", w.Code)
 	}
-	if w := f.post("/scan/register", url.Values{"isbn": {"123"}, "ownership": {"owned"}, "fragment": {"1"}}); !strings.Contains(w.Body.String(), "10 桁か 13 桁") {
+	if w := f.post("/scan/register", url.Values{"isbn": {"123"}, "ownership": {"owned"}, "fragment": {"1"}}); !strings.Contains(w.Body.String(), "10桁か13桁") {
 		t.Errorf("bad isbn: %s", w.Body.String())
 	}
 }
@@ -235,7 +235,7 @@ func TestScanRegisterWithoutLookup(t *testing.T) {
 func TestScanWithoutSources(t *testing.T) {
 	f := newFixture(t, origin)
 	code := isbn13("978400000106")
-	mustContain(t, f.do(req{target: "/scan?isbn=" + code}).Body.String(), "情報源に問い合わせない設定です", "情報源に見つかりませんでした")
+	mustContain(t, f.do(req{target: "/scan?isbn=" + code}).Body.String(), "書誌データベースに問い合わせない設定です", "書誌データベースに見つかりませんでした")
 	location(t, f.post("/scan/register", url.Values{"isbn": {code}, "ownership": {"owned"}}))
 }
 
@@ -248,9 +248,9 @@ func TestRefetch(t *testing.T) {
 	}
 	id := res.Book.ID
 	html := f.do(req{target: "/books/" + id}).Body.String()
-	mustContain(t, html, "まだ情報源から引いていません", `action="/books/`+id+`/refetch"`)
+	mustContain(t, html, "書誌情報は未取得です", `action="/books/`+id+`/refetch"`)
 
-	if strings.Contains(html, "毎日の引き直しを止めました") || strings.Contains(html, "最後に試した日時") {
+	if strings.Contains(html, "毎日の引き直しを止めました") || strings.Contains(html, "最終試行") {
 		t.Error("gave-up notice or last attempt on a fresh book")
 	}
 
@@ -258,12 +258,12 @@ func TestRefetch(t *testing.T) {
 	if loc := location(t, f.post("/books/"+id+"/refetch", nil)); loc != "/books/"+id+"?n=notfound" {
 		t.Errorf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "最後に試した日時", "(見つかりませんでした)")
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "最終試行", "（見つかりませんでした）")
 
 	// 情報待ちのまま 90 日を過ぎた本は、毎日の引き直しを止めたと出す。
 	saved := f.clock.t
 	f.clock.t = time.Now().AddDate(0, 0, books.PendingRefreshDays+1)
-	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "登録から 90 日たっても情報が見つからないので、毎日の引き直しを止めました。")
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "登録から90日経っても書誌情報が見つからないため、自動更新を停止しました。")
 	f.clock.t = saved
 	// 見つかれば書き、最後に引いた日時と情報源を出す。
 	fs.setTitle(code, "引き直した本")
@@ -272,7 +272,7 @@ func TestRefetch(t *testing.T) {
 		t.Fatalf("location = %q", loc)
 	}
 	html = f.do(req{target: loc}).Body.String()
-	mustContain(t, html, "情報源から引き直しました。", `<h1 class="book-title">引き直した本</h1>`, "openBDから", "に取得", "(見つかりました)")
+	mustContain(t, html, "書誌情報を再取得しました。", `<h1 class="book-title">引き直した本</h1>`, "openBDから", "に取得", "（見つかりました）")
 
 	// 手で直した項目は書き換えない。
 	b := f.get(t, id)
@@ -292,7 +292,7 @@ func TestRefetch(t *testing.T) {
 	if loc := location(t, f.post("/books/"+id+"/refetch", nil)); loc != "/books/"+id+"?n=fetchfailed" {
 		t.Errorf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "(問い合わせに失敗しました)")
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "（取得に失敗しました）")
 	// ISBN の無い本。
 	nb := f.add(t, books.Input{Title: "ISBN なし"})
 	if loc := location(t, f.post("/books/"+nb.ID+"/refetch", nil)); loc != "/books/"+nb.ID+"?n=noisbn" {
@@ -310,7 +310,7 @@ func TestAboutPage(t *testing.T) {
 		t.Fatalf("status = %d", w.Code)
 	}
 	html := w.Body.String()
-	mustContain(t, html, "国立国会図書館サーチ(NDL サーチ)の API を使っています。", "1.2.3-test",
+	mustContain(t, html, "国立国会図書館サーチ（NDLサーチ）のAPIを使用しています。", "1.2.3-test",
 		"zxing-wasm", "3.1.8", "バーコード読み取り", "MIT", "Go")
 	assertNoInline(t, html)
 	// 設定の画面から入る。設定は、スマホの下のタブとパソコンの上の帯から行ける。

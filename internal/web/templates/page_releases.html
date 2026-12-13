@@ -1,10 +1,10 @@
-{{/* 新刊の一覧(§15)。タブ(共通の枠)で、答えていない新刊と答えた新刊を切り替える。 */}}
+{{/* 新刊の一覧(§15)。タブ(共通の枠)で、未確認と確認済みを切り替える。 */}}
 {{define "content"}}
 {{- with .Empty}}
 {{template "empty" .}}
 {{- else}}
 {{- if or .PrevHref .NextHref}}
-<p class="list-count caption"><span class="num">{{.Total}}</span> 件中 <span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span></p>
+<p class="list-count caption"><span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span>件目</p>
 {{- end}}
 <ul class="release-list">
   {{- range .Rows}}
@@ -12,17 +12,17 @@
     <div class="release-main">
       <p class="release-title">{{if .BookHref}}<a href="{{.BookHref}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</p>
       <p class="caption">
-        {{- if .ReleaseDate}}<span class="num">{{.ReleaseDate}}</span> 発売{{else}}発売日は分かりません{{end}}
+        {{- if .ReleaseDate}}<span class="num">{{.ReleaseDate}}</span>発売{{else}}発売日未定{{end}}
         {{- with .ISBN}} ・ ISBN <span class="num">{{.}}</span>{{end}}
-        {{- with .AnswerLabel}} ・ {{.}}{{end}}{{with .AnsweredAt}}(<span class="num">{{.}}</span>){{end}}
+        {{- with .AnswerLabel}} ・ {{.}}{{end}}{{with .AnsweredAt}}（<span class="num">{{.}}</span>）{{end}}
       </p>
     </div>
     {{- if .CanAdd}}
     <form class="release-actions" method="post" action="/releases/{{.ID}}">
       {{- if $.Answered}}<input type="hidden" name="from" value="answered">{{end}}
-      <button class="btn btn-primary" type="submit" name="action" value="add">買う予定に入れる</button>
+      <button class="btn btn-primary" type="submit" name="action" value="add">購入予定に追加</button>
       {{- if not $.Answered}}
-      <button class="btn btn-secondary" type="submit" name="action" value="decline">入れない</button>
+      <button class="btn btn-secondary" type="submit" name="action" value="decline">見送る</button>
       {{- end}}
     </form>
     {{- end}}

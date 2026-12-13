@@ -18,7 +18,7 @@ func TestReleases(t *testing.T) {
 	if strings.Contains(f.do(req{target: "/"}).Body.String(), "nav-badge") {
 		t.Error("badge without new releases")
 	}
-	mustContain(t, f.do(req{target: "/releases"}).Body.String(), "答えていない新刊はありません")
+	mustContain(t, f.do(req{target: "/releases"}).Body.String(), "未確認の新刊はありません")
 
 	for _, nr := range []books.NewRelease{
 		{Title: "見本 8", Series: "見本", Volume: "8", ReleaseDate: "2027-01-15"},
@@ -29,11 +29,11 @@ func TestReleases(t *testing.T) {
 		}
 	}
 	// 答えていない件数は、どの画面でも見出しの帯に出す。
-	mustContain(t, f.do(req{target: "/"}).Body.String(), `>新刊<span class="nav-badge num" aria-label="答えていない新刊 2 件">2</span></a>`)
+	mustContain(t, f.do(req{target: "/"}).Body.String(), `>新刊<span class="nav-badge num" aria-label="未確認の新刊 2件">2</span></a>`)
 
 	html := f.do(req{target: "/releases"}).Body.String()
-	mustContain(t, html, `<a href="/releases" aria-current="page">新刊`, `<nav class="tabs" aria-label="新刊">`, "見本 8", `<span class="num">2027-01-15</span> 発売`,
-		"発売日は分かりません", "買う予定に入れる", "入れない")
+	mustContain(t, html, `<a href="/releases" aria-current="page">新刊`, `<nav class="tabs" aria-label="新刊">`, "見本 8", `<span class="num">2027-01-15</span>発売`,
+		"発売日未定", "購入予定に追加", "見送")
 	assertNoInline(t, html)
 	page, _ := f.srv.books.NewReleases(ctx, false, 0, 0)
 	vol8, vol9 := page.Releases[0], page.Releases[1]
@@ -61,7 +61,7 @@ func TestReleases(t *testing.T) {
 
 	// 答えた新刊。入れた本は本の画面へ。「入れない」にした本は入れ直せる。
 	html = f.do(req{target: "/releases?answered=1"}).Body.String()
-	mustContain(t, html, "答えた新刊", "買う予定に入れた", `href="/books/`+wanted.Books[0].ID+`"`, "入れない",
+	mustContain(t, html, "確認済み", "購入予定に追加済み", `href="/books/`+wanted.Books[0].ID+`"`, "見送",
 		`<input type="hidden" name="from" value="answered">`)
 	if strings.Count(html, `value="add"`) != 1 || strings.Contains(html, `value="decline"`) {
 		t.Errorf("answered page buttons:\n%s", html)
@@ -96,7 +96,7 @@ func TestSearchTitle(t *testing.T) {
 
 	html = f.do(req{target: "/search?q=Example&ownership=wanted&paper=1"}).Body.String()
 	mustContain(t, html, "An Example Book", "Alice Example", "Example Press", isbn13("978000000001"),
-		"An Example Ebook", `name="i" value="1"`, "買う予定・紙として入れます")
+		"An Example Ebook", `name="i" value="1"`, "購入予定・紙として追加します")
 	if fs.count() != 1 {
 		t.Errorf("queries = %d", fs.count())
 	}
@@ -126,7 +126,7 @@ func TestSearchTitle(t *testing.T) {
 		t.Errorf("move: location = %q", loc)
 	}
 	// 結果の一覧に、持っている印を出す。
-	mustContain(t, f.do(req{target: "/search?q=Example"}).Body.String(), `<p class="hit-mark tone-warning">持っています(紙)</p>`)
+	mustContain(t, f.do(req{target: "/search?q=Example"}).Body.String(), `<p class="hit-mark tone-warning">所持しています（紙）</p>`)
 
 	// ISBN の無い電子書籍を、持っている電子の本として入れる。
 	loc = location(t, f.post("/search/add", url.Values{"q": {"Example"}, "i": {"1"}, "ownership": {"owned"}, "ebook": {"1"}}))
@@ -153,7 +153,7 @@ func TestSearchTitle(t *testing.T) {
 func TestSettings(t *testing.T) {
 	f, _ := newScanFixture(t)
 	html := f.do(req{target: "/settings"}).Body.String()
-	mustContain(t, html, `name="time" value="04:00"`, "次は <span class=\"num\">", strings.ReplaceAll(f.srv.Fingerprint(), "+", "&#43;"),
+	mustContain(t, html, `name="time" value="04:00"`, "次回は<span class=\"num\">", strings.ReplaceAll(f.srv.Fingerprint(), "+", "&#43;"),
 		`href="/settings/tags"`, `href="/settings/about"`, `<a href="/settings" aria-current="page">設定</a>`)
 	assertNoInline(t, html)
 
@@ -168,13 +168,13 @@ func TestSettings(t *testing.T) {
 	// 毎日の引き直しを動かしていなければ、時刻の欄を出さない。
 	g := newFixture(t, origin)
 	// APK の登録(§19.3)は、公開するアドレスが決めてあるときだけ。
-	mustContain(t, html, `<button class="btn btn-primary" type="button" id="pair-create">APK を登録</button>`,
+	mustContain(t, html, `<button class="btn btn-primary" type="button" id="pair-create">連携コードを発行</button>`,
 		`<script type="module" src="/static/js/pair.js`)
 	if strings.Contains(html, "KUCHIYOSE_PUBLIC_ORIGIN") {
 		t.Error("origin hint with origin set")
 	}
 	noOrigin := newFixture(t, "").do(req{target: "/settings"}).Body.String()
-	mustContain(t, noOrigin, "APK を登録できません", "<code>KUCHIYOSE_PUBLIC_ORIGIN</code>", "サーバーの鍵の指紋")
+	mustContain(t, noOrigin, "Androidアプリと連携できません", "<code>KUCHIYOSE_PUBLIC_ORIGIN</code>", "サーバー公開鍵のフィンガープリント")
 	if strings.Contains(noOrigin, `id="pair-create"`) {
 		t.Error("pair button without origin")
 	}
@@ -240,9 +240,9 @@ func TestReleasesPages(t *testing.T) {
 	if c := strings.Count(html, `<li class="release-row">`); c != releasesPerPage {
 		t.Errorf("rows on page 1 = %d", c)
 	}
-	mustContain(t, html, `<h1>新刊</h1><span class="large-title-note">`+strconv.Itoa(n)+` 件</span>`,
-		`まだ答えていない<small class="tab-count num">`+strconv.Itoa(n)+`</small>`, `href="/releases?page=2" rel="next"`,
-		`aria-label="答えていない新刊 `+strconv.Itoa(n)+` 件"`)
+	mustContain(t, html, `<h1>新刊</h1><span class="large-title-note">`+strconv.Itoa(n)+`件</span>`,
+		`未確認<small class="tab-count num">`+strconv.Itoa(n)+`</small>`, `href="/releases?page=2" rel="next"`,
+		`aria-label="未確認の新刊 `+strconv.Itoa(n)+`件"`)
 	html = f.do(req{target: "/releases?page=2"}).Body.String()
 	if c := strings.Count(html, `<li class="release-row">`); c != 5 {
 		t.Errorf("rows on page 2 = %d", c)

@@ -16,34 +16,20 @@ document.addEventListener("click", (e) => {
   }
 });
 
-/**
- * 下に短い通知を出す。action を渡すと、取り消しなどのボタンを付ける。
- * @param {string} message
- * @param {{label: string, onClick: () => void}} [action]
- */
-export function toast(message, action) {
-  const region = document.getElementById("toast-region");
-  if (!region) return;
-  const el = document.createElement("div");
-  el.className = "toast";
-  el.setAttribute("role", "status");
-  const text = document.createElement("span");
-  text.textContent = message;
-  el.append(text);
-  if (action) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn btn-text";
-    b.textContent = action.label;
-    b.addEventListener("click", () => {
-      el.remove();
-      action.onClick();
-    });
-    el.append(b);
+// 開く板(<details class="popover">: 絞り込み・「…」のメニュー)は、外側を押すか Esc で閉じる。
+// JS が動かないときも、<details> だけで開け閉めできる。
+document.addEventListener("click", (e) => {
+  for (const d of document.querySelectorAll("details.popover[open]")) {
+    if (!d.contains(e.target)) d.open = false;
   }
-  region.append(el);
-  setTimeout(() => el.remove(), action ? 6000 : 3000);
-}
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const d of document.querySelectorAll("details.popover[open]")) {
+    d.open = false;
+    d.querySelector("summary")?.focus();
+  }
+});
 
 // 一覧・シリーズの画面の表紙から、本の画面の表紙へつながる移り変わり(DESIGN.md の 9。CSS の
 // @view-transition で画面ごとに移り変わる)。同じ名前が 2 つあると移り変わりが止まるので、名前は移る本の

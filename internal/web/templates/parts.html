@@ -21,7 +21,7 @@
   <span class="book-row-main">
     <span class="book-row-title"{{with .Lang}} lang="{{.}}"{{end}}>{{.Title}}</span>
     {{- if or .Series .Volume .EditionName}}
-    <span class="book-row-series">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}({{.}}){{end}}</span>
+    <span class="book-row-series">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}（{{.}}）{{end}}</span>
     {{- end}}
   </span>
   <span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>
@@ -34,7 +34,7 @@
   {{template "cover" .}}
   <span class="book-card-title"{{with .Lang}} lang="{{.}}"{{end}}>{{.Title}}</span>
   {{- if or .Volume .EditionName}}
-  <span class="book-card-volume">{{.Volume}}{{with .EditionName}}({{.}}){{end}}</span>
+  <span class="book-card-volume">{{.Volume}}{{with .EditionName}}（{{.}}）{{end}}</span>
   {{- end}}
   {{- if .Marks}}<span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>{{end}}
 </a>
@@ -54,8 +54,8 @@
 {{define "pager"}}
 {{- if or .PrevHref .NextHref}}
 <nav class="pager" aria-label="ページ">
-  {{- if .PrevHref}}<a class="btn btn-secondary" href="{{.PrevHref}}" rel="prev">前へ</a>{{else}}<span></span>{{end}}
-  {{- if .NextHref}}<a class="btn btn-secondary" href="{{.NextHref}}" rel="next">次へ</a>{{end}}
+  {{- if .PrevHref}}<a class="btn btn-secondary" href="{{.PrevHref}}" rel="prev">前のページ</a>{{else}}<span></span>{{end}}
+  {{- if .NextHref}}<a class="btn btn-secondary" href="{{.NextHref}}" rel="next">次のページ</a>{{end}}
 </nav>
 {{- end}}
 {{end}}

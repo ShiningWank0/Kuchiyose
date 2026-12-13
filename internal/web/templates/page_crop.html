@@ -1,28 +1,28 @@
-{{/* 表紙の切り取り(§9): 撮るか選ぶ → 四隅を合わせる → 歪みを直して保存。 */}}
+{{/* 表紙の切り抜き(§9): 撮影か選択 → 四隅を合わせる → 歪みを直して保存。 */}}
 {{define "content"}}
 <div class="topbar"><a class="topbar-back" href="{{.Back}}">{{template "icon-back"}}{{.Title}}</a></div>
-<h1 class="page-title">表紙を撮る</h1>
+<h1 class="page-title">表紙を設定</h1>
 <div class="crop" id="crop" data-book="{{.ID}}" data-back="{{.Back}}">
-  <p class="caption">表紙を撮るか、画像を選んでください。四隅の点を表紙の角に合わせると、歪みを直して切り出します。元の写真は残しません。</p>
+  <p class="caption">表紙を撮影するか、画像を選択してください。四隅の点を表紙の角に合わせると、歪みを補正して切り抜きます。元の写真は保存しません。</p>
   <div class="actions-row">
-    <label class="btn btn-primary crop-pick">撮る<input class="crop-file visually-hidden" type="file" accept="image/*" capture="environment"></label>
-    <label class="btn btn-secondary crop-pick">画像を選ぶ<input class="crop-file visually-hidden" type="file" accept="image/*"></label>
+    <label class="btn btn-primary crop-pick">カメラで撮影<input class="crop-file visually-hidden" type="file" accept="image/*" capture="environment"></label>
+    <label class="btn btn-secondary crop-pick">画像を選択<input class="crop-file visually-hidden" type="file" accept="image/*"></label>
   </div>
 
   <div class="crop-stage" id="crop-stage" hidden>
-    <canvas class="crop-canvas" id="crop-canvas" aria-label="撮った写真"></canvas>
+    <canvas class="crop-canvas" id="crop-canvas" aria-label="選択した写真"></canvas>
     <svg class="crop-frame" id="crop-frame" preserveAspectRatio="none" aria-hidden="true"><polygon></polygon></svg>
-    <button class="crop-handle" type="button" aria-label="左上の角(矢印キーで動かす)"></button>
-    <button class="crop-handle" type="button" aria-label="右上の角(矢印キーで動かす)"></button>
-    <button class="crop-handle" type="button" aria-label="右下の角(矢印キーで動かす)"></button>
-    <button class="crop-handle" type="button" aria-label="左下の角(矢印キーで動かす)"></button>
+    <button class="crop-handle" type="button" aria-label="左上の角（矢印キーで移動）"></button>
+    <button class="crop-handle" type="button" aria-label="右上の角（矢印キーで移動）"></button>
+    <button class="crop-handle" type="button" aria-label="右下の角（矢印キーで移動）"></button>
+    <button class="crop-handle" type="button" aria-label="左下の角（矢印キーで移動）"></button>
   </div>
-  <p class="crop-hint">{{template "icon-check"}}<span>四隅の点を、指やマウスで表紙の角まで動かしてください。点を選んで矢印キーでも動かせます(Shift で大きく)。</span></p>
+  <p class="crop-hint">{{template "icon-check"}}<span>四隅の点を、指やマウスで表紙の角まで動かしてください。点を選んで矢印キーでも移動できます（Shiftで大きく移動）。</span></p>
 
   <p class="crop-status" id="crop-status" role="status" aria-live="polite"></p>
   <div class="actions-row crop-actions">
-    <button class="btn btn-primary btn-block" type="button" id="crop-save" disabled>この範囲で保存</button>
-    <a class="btn btn-secondary btn-block" href="{{.Back}}">やめる</a>
+    <button class="btn btn-primary btn-block" type="button" id="crop-save" disabled>切り抜いて保存</button>
+    <a class="btn btn-secondary btn-block" href="{{.Back}}">キャンセル</a>
   </div>
 </div>
 {{end}}

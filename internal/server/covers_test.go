@@ -218,7 +218,7 @@ func TestCoversOnPages(t *testing.T) {
 
 	// 本の画面は大きな表紙。
 	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(),
-		`<img class="cover book-cover" src="/covers/`+b.ID+`?v=`, `alt="表紙のある本 の表紙"`)
+		`<img class="cover book-cover" src="/covers/`+b.ID+`?v=`, `alt="表紙のある本の表紙"`)
 	mustContain(t, f.do(req{target: "/books/" + blank.ID}).Body.String(), `<span class="cover cover-cloth book-cover cloth-`+clothOf(blank.ID)+`" aria-hidden="true"><span class="cover-cloth-title">表紙の無い本</span></span>`)
 }
 
@@ -226,10 +226,10 @@ func TestCropPage(t *testing.T) {
 	f, _ := coverFixture(t)
 	b := addBook(t, f)
 	// 本の画面から入る。
-	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `<a class="btn btn-secondary" href="/books/`+b.ID+`/cover">`, `表紙を撮る</a>`)
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `<a class="btn btn-secondary" href="/books/`+b.ID+`/cover">`, `表紙を設定</a>`)
 
 	html := f.do(req{target: "/books/" + b.ID + "/cover"}).Body.String()
-	mustContain(t, html, `<h1 class="page-title">表紙を撮る</h1>`,
+	mustContain(t, html, `<h1 class="page-title">表紙を設定</h1>`,
 		`id="crop" data-book="`+b.ID+`" data-back="/books/`+b.ID+`"`,
 		`accept="image/*" capture="environment"`, `<script type="module" src="/static/js/crop.js?v=`)
 	if n := strings.Count(html, `class="crop-handle"`); n != 4 {

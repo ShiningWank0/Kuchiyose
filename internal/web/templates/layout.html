@@ -20,8 +20,8 @@
     <nav class="app-nav" aria-label="画面">
       <a href="/"{{if eq .Nav "books"}} aria-current="page"{{end}}>本棚</a>
       <a href="/series"{{if eq .Nav "series"}} aria-current="page"{{end}}>シリーズ</a>
-      <a href="/books/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>手入力</a>
-      <a href="/releases"{{if eq .Nav "releases"}} aria-current="page"{{end}}>新刊{{if .NewReleases}}<span class="nav-badge num" aria-label="答えていない新刊 {{.NewReleases}} 件">{{.NewReleases}}</span>{{end}}</a>
+      <a href="/books/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>手動登録</a>
+      <a href="/releases"{{if eq .Nav "releases"}} aria-current="page"{{end}}>新刊{{if .NewReleases}}<span class="nav-badge num" aria-label="未確認の新刊 {{.NewReleases}}件">{{.NewReleases}}</span>{{end}}</a>
       <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>設定</a>
     </nav>
     <a class="btn btn-primary header-scan" href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}>{{template "icon-scan"}}スキャン</a>
@@ -35,7 +35,7 @@
   <div class="large-title"><h1>{{.}}</h1>{{with $.HeadingNote}}<span class="large-title-note">{{.}}</span>{{end}}</div>
 {{- end}}
 {{- with .Tabs}}
-  <nav class="tabs" aria-label="{{or $.TabsLabel "持ち方"}}">
+  <nav class="tabs" aria-label="{{or $.TabsLabel "本の状態"}}">
   {{- range .}}
     <a class="tab" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Count}}<small class="tab-count num">{{.Count}}</small>{{end}}</a>
   {{- end}}
@@ -47,10 +47,9 @@
 <nav class="tabbar" aria-label="画面">
   <a href="/"{{if eq .Nav "books"}} aria-current="page"{{end}}>{{template "icon-books"}}<span>本棚</span></a>
   <a href="/series"{{if eq .Nav "series"}} aria-current="page"{{end}}>{{template "icon-series"}}<span>シリーズ</span></a>
-  <a class="tabbar-scan" href="/scan"{{if eq .Nav "scan"}} aria-current="page"{{end}}><span class="tabbar-scan-circle">{{template "icon-scan"}}</span><span class="visually-hidden">スキャン</span></a>
-  <a href="/releases"{{if eq .Nav "releases"}} aria-current="page"{{end}}><span class="tabbar-icon">{{template "icon-calendar"}}{{if .NewReleases}}<span class="tabbar-badge num" aria-label="答えていない新刊 {{.NewReleases}} 件">{{.NewReleases}}</span>{{end}}</span><span>新刊</span></a>
+  <a class="tabbar-scan" href="/scan"{{if or (eq .Nav "scan") (eq .Nav "new")}} aria-current="page"{{end}}><span class="tabbar-scan-circle">{{template "icon-scan"}}</span><span class="visually-hidden">スキャン</span></a>
+  <a href="/releases"{{if eq .Nav "releases"}} aria-current="page"{{end}}><span class="tabbar-icon">{{template "icon-calendar"}}{{if .NewReleases}}<span class="tabbar-badge num" aria-label="未確認の新刊 {{.NewReleases}}件">{{.NewReleases}}</span>{{end}}</span><span>新刊</span></a>
   <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>{{template "icon-gear"}}<span>設定</span></a>
 </nav>
-<div class="toast-region" id="toast-region" aria-live="polite"></div>
 </body>
 </html>

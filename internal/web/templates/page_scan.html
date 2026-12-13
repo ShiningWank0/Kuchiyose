@@ -1,7 +1,6 @@
-{{/* スキャン(§5.1・§8・§10): バーコードを読み(続けて何冊でも)、引いた結果と持っているかを積み、登録するかを選ぶ。
+{{/* スキャン(§5.1・§8・§10): バーコードを読み(続けて何冊でも)、書誌情報と所持状況を積み、登録するかを選ぶ。
      カメラが使えないとき・部品が無いときは、ISBN を打ち込む(USB・Bluetooth のバーコードリーダーもここに打ち込まれる)。 */}}
 {{define "content"}}
-<h1 class="page-title">スキャン</h1>
 <section class="scanner" id="scanner"{{with .ZXingJS}} data-zxing="{{.}}"{{end}}{{with .ZXingWasm}} data-zxing-wasm="{{.}}"{{end}}>
   {{- if .ZXingJS}}
   <div class="scanner-view" id="scan-view" hidden>
@@ -9,24 +8,23 @@
     <div class="scan-guide" aria-hidden="true"></div>
   </div>
   <div class="scanner-controls">
-    <button class="btn btn-primary" type="button" id="scan-start">{{template "icon-scan"}}カメラで読む</button>
-    <button class="btn btn-secondary" type="button" id="scan-stop" hidden>止める</button>
+    <button class="btn btn-primary" type="button" id="scan-start">{{template "icon-scan"}}カメラを起動</button>
+    <button class="btn btn-secondary" type="button" id="scan-stop" hidden>停止</button>
   </div>
-  <p class="caption scan-status" id="scan-status" role="status">本の裏の、上の段のバーコード(978・979 で始まるもの)を枠に入れてください。</p>
+  <p class="caption scan-status" id="scan-status" role="status">本の裏の上段のバーコード（978 / 979始まり）を枠内に合わせてください。</p>
   {{- else}}
-  <p class="caption scan-status">この版にはバーコード読み取りの部品が入っていません。ISBN を打ち込んでください。</p>
+  <p class="caption scan-status">このビルドにはバーコード読み取り機能が含まれていません。ISBNを入力してください。</p>
   {{- end}}
 </section>
 
 <form class="isbn-form" id="isbn-form" method="get" action="/scan">
-  <label for="isbn-input">ISBN を打ち込む(10 桁・13 桁。バーコードリーダーも使えます)</label>
+  <label for="isbn-input">ISBN（10桁・13桁。バーコードリーダーも使用可）</label>
   <div class="search-row">
     <input class="input num" id="isbn-input" name="isbn" value="{{.Input}}" inputmode="numeric" autocomplete="off" maxlength="20" enterkeyhint="search">
-    <button class="btn btn-secondary" type="submit">調べる</button>
+    <button class="btn btn-secondary" type="submit">検索</button>
   </div>
 </form>
 
-<p class="scan-other">バーコードの無い本は <a href="/books/new">手で入力</a> か <a href="/search">書名で探す</a></p>
 
 <div class="scan-results" id="scan-results">
 {{- with .Result}}
@@ -38,7 +36,7 @@
 {{define "scan-result"}}
 <article class="scan-card">
   {{- if .Registered}}
-  <p class="scan-done">{{template "icon-check"}}{{if .Moved}}買う予定の本を、持っている本に移しました。{{else}}登録しました。{{end}}</p>
+  <p class="scan-done">{{template "icon-check"}}{{if .Moved}}購入予定から所持へ移動しました。{{else}}登録しました。{{end}}</p>
   <ul class="book-list"><li>{{template "book-row" .Registered}}</li></ul>
   {{- else if .Error}}
   {{- with .Input}}<p class="caption num">{{.}}</p>{{end}}
@@ -49,16 +47,16 @@
   <h2 class="scan-title">{{.Title}}{{with .Volume}} <span class="num">{{.}}</span>{{end}}</h2>
   {{- with .Subtitle}}<p class="caption">{{.}}</p>{{end}}
   <p class="scan-meta">{{.Authors}}{{if and .Authors (or .Publisher .ReleaseDate)}} ・ {{end}}{{.Publisher}}{{if and .Publisher .ReleaseDate}} ・ {{end}}<span class="num">{{.ReleaseDate}}</span></p>
-  {{- with .Series}}<p class="caption">シリーズ: {{.}}{{with $.EditionName}}({{.}}){{end}}</p>{{end}}
+  {{- with .Series}}<p class="caption">シリーズ: {{.}}{{with $.EditionName}}（{{.}}）{{end}}</p>{{end}}
   {{- else}}
-  <p>情報源に見つかりませんでした。登録すると「情報待ち」になり、毎日引き直します。手で埋めることもできます。</p>
+  <p>書誌データベースに見つかりませんでした。登録すると「情報取得待ち」になり、自動更新で再取得します。手動で入力することもできます。</p>
   {{- end}}
   {{- with .Notes}}<p class="small scan-notes">{{range $i, $n := .}}{{if $i}} / {{end}}{{$n}}{{end}}</p>{{end}}
   {{- with .Check}}{{template "check" .}}{{end}}
   <form class="register-form" method="post" action="/scan/register">
     <input type="hidden" name="isbn" value="{{.ISBN}}">
-    <button class="btn {{if .Owned}}btn-secondary{{else}}btn-primary{{end}}" type="submit" name="ownership" value="owned">{{if .Owned}}それでも登録する{{else}}持っている本として登録{{end}}</button>
-    <button class="btn btn-secondary" type="submit" name="ownership" value="wanted">買う予定に入れる</button>
+    <button class="btn {{if .Owned}}btn-secondary{{else}}btn-primary{{end}}" type="submit" name="ownership" value="owned">{{if .Owned}}このまま登録する{{else}}所持として登録{{end}}</button>
+    <button class="btn btn-secondary" type="submit" name="ownership" value="wanted">購入予定に追加</button>
   </form>
   {{- end}}
 </article>
