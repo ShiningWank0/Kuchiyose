@@ -3,10 +3,22 @@
 # 公開から 7 日以上たった版を選び、SHA を `gh api` と `git ls-remote` の 2 つの経路で確かめる。
 name: ci
 
+# android/ だけの変更では動かさない(APK は apk.yml)。ただし、tokens.json から作る APK の値のファイルは
+# gentokens -check で確かめるので、それが変わったときは動かす。
 on:
   pull_request:
+    paths:
+      - '**'
+      - '!android/**'
+      - 'android/app/src/main/res/values/tokens.xml'
+      - 'android/app/src/main/res/values-night/tokens.xml'
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!android/**'
+      - 'android/app/src/main/res/values/tokens.xml'
+      - 'android/app/src/main/res/values-night/tokens.xml'
 
 permissions:
   contents: read
