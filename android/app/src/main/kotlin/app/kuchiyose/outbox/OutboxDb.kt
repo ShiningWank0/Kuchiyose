@@ -66,10 +66,13 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
         return insertAdd(origin, OpKind.ADD_ISBN, book, allowDuplicate)
     }
 
-    /** 手入力で追加する(§17.1)。仮の本の ID を返す。 */
-    fun addManual(origin: String, book: NewBook): String {
+    /**
+     * 手入力で追加する(§17.1)。仮の本の ID を返す。
+     * [allowDuplicate] は、同じ本を持っていると分かったうえで「このまま登録する」を選んだとき。
+     */
+    fun addManual(origin: String, book: NewBook, allowDuplicate: Boolean = false): String {
         require(book.title.isNotBlank() || book.isbn.isNotEmpty()) { "add_manual needs a title or an isbn" }
-        return insertAdd(origin, OpKind.ADD_MANUAL, book, allowDuplicate = false)
+        return insertAdd(origin, OpKind.ADD_MANUAL, book, allowDuplicate)
     }
 
     /** 持ち方を変える。[baseVersion] は端末内の蔵書データの版(仮の ID の本なら無視する)。 */

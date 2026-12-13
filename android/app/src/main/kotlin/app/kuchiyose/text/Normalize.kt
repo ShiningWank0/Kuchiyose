@@ -40,6 +40,23 @@ object Normalize {
         return compact(t)
     }
 
+    /** 比べる用の形(サーバーの normalize.Key)。[search] のうえで、空白・句読点・記号を除く。 */
+    fun key(s: String): String = compact(search(s))
+
+    /**
+     * 巻の表記 [a] と [b] が同じ巻か(サーバーの books の sameVolume)。両方が数字の巻なら番号で、
+     * 両方が数字でない巻なら [key] の形で比べる。片方だけ数字なら違う巻。
+     */
+    fun sameVolume(a: String, b: String): Boolean {
+        val an = volumeNumber(a)
+        val bn = volumeNumber(b)
+        return when {
+            an != null && bn != null -> an == bn
+            (an == null) != (bn == null) -> false
+            else -> key(a) == key(b)
+        }
+    }
+
     /** 数字の巻として扱う番号の上限(サーバーの MaxVolumeNumber)。 */
     const val MAX_VOLUME_NUMBER = 9999
 

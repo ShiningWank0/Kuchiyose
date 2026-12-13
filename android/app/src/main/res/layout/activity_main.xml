@@ -115,6 +115,14 @@
             android:text="@string/book_scan_open" />
 
         <Button
+            android:id="@+id/manual_add"
+            style="@style/Kuchiyose.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/manual_open" />
+
+        <Button
             android:id="@+id/shelf"
             style="@style/Kuchiyose.Button.Secondary"
             android:layout_width="match_parent"
