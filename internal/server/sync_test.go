@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kuchiyose/internal/books"
+	"kuchiyose/internal/normalize"
 )
 
 var jsonHeader = map[string]string{"Content-Type": "application/json"}
@@ -177,5 +178,55 @@ func TestSyncChangesReset(t *testing.T) {
 	w = f.do(req{target: "/api/sync/changes?since=" + strconv.FormatInt(*ch.ChangeSeq, 10)})
 	if !strings.Contains(w.Body.String(), `"reset":false`) {
 		t.Fatalf("next sync: %s", w.Body.String())
+	}
+}
+
+func TestSyncSeries(t *testing.T) {
+	f := newFixture(t, origin)
+	ctx := context.Background()
+	w := f.do(req{target: "/api/sync/series"})
+	if w.Code != http.StatusOK || w.Body.String() != "{\"series\":[]}\n" || w.Header().Get("ETag") == "" {
+		t.Fatalf("empty: %d %q %v", w.Code, w.Body.String(), w.Header())
+	}
+	f.add(t, books.Input{Title: "月の船 1", Series: "月の船", Volume: "1"})
+	f.add(t, books.Input{Title: "風の門 1", Series: "風の門", Volume: "1"})
+	for _, nr := range []books.NewRelease{
+		{Title: "月の船 7", Series: "月の船", Volume: "7"},
+		{Title: "知らない 3", Series: "知らないシリーズ", Volume: "3"},
+	} {
+		if _, err := f.srv.books.AddNewRelease(ctx, nr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w = f.do(req{target: "/api/sync/series"})
+	key := normalize.SeriesKey("月の船")
+	if w.Code != http.StatusOK || w.Body.String() != `{"series":[{"series_norm":"`+key+`","known_latest":7}]}`+"\n" {
+		t.Fatalf("series: %d %s", w.Code, w.Body.String())
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Errorf("content type = %q", ct)
+	}
+	// 写しの本の series_norm と同じ形。
+	sr, err := f.srv.books.SeriesByKey(ctx, key)
+	if err != nil || sr.KnownLatest != 7 {
+		t.Fatalf("web: %+v, %v", sr, err)
+	}
+
+	// 変わっていなければ 304(本文なし)。変われば ETag も変わる。
+	etag := w.Header().Get("ETag")
+	if w := f.do(req{target: "/api/sync/series", headers: map[string]string{"If-None-Match": etag}}); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+		t.Fatalf("not modified: %d %q", w.Code, w.Body.String())
+	}
+	if _, err := f.srv.books.AddNewRelease(ctx, books.NewRelease{Title: "風の門 2", Series: "風の門", Volume: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	w = f.do(req{target: "/api/sync/series", headers: map[string]string{"If-None-Match": etag}})
+	if w.Code != http.StatusOK || w.Header().Get("ETag") == etag || !strings.Contains(w.Body.String(), `"known_latest":2`) {
+		t.Fatalf("changed: %d %s", w.Code, w.Body.String())
+	}
+
+	wantStatus(t, f.do(req{target: "/api/sync/series?since=0"}), http.StatusBadRequest)
+	if w := f.do(req{target: "/api/sync/series", noUser: true}); w.Code != http.StatusForbidden {
+		t.Errorf("no user: %d", w.Code)
 	}
 }

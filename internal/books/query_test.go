@@ -359,3 +359,43 @@ func TestCountByOwnership(t *testing.T) {
 		t.Fatalf("got %v %v", got, err)
 	}
 }
+
+// KnownLatestBySeries は、持っている本のあるシリーズだけを、AllSeries の KnownLatest と同じ値で返す。
+func TestKnownLatestBySeries(t *testing.T) {
+	s := newStore(t)
+	if got, err := s.KnownLatestBySeries(ctx); err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("empty = %v, %v", got, err)
+	}
+	mustAdd(t, s, Input{Title: "月の船 1", Series: "月の船", Volume: "1"})
+	mustAdd(t, s, Input{Title: "風の門 2", Series: "風の門", Volume: "2"})
+	mustAdd(t, s, Input{Title: "手放した 1", Series: "手放したシリーズ", Volume: "1", Ownership: Released})
+	mustAdd(t, s, Input{Title: "買う 1", Series: "買う予定のシリーズ", Volume: "1", Ownership: Wanted})
+	addRelease(t, s, "series:月の船:7", "月の船", "7")
+	addRelease(t, s, "series:月の船:6", "月の船（新装版）", "6")  // 整えると同じシリーズ。大きいほう
+	addRelease(t, s, "series:月の船:sp", "月の船", "特別編")    // 数字でない巻は入れない
+	addRelease(t, s, "series:手放した:3", "手放したシリーズ", "3") // 持っている本が無いシリーズは入れない
+	addRelease(t, s, "series:買う:2", "買う予定のシリーズ", "2")
+	addRelease(t, s, "series:知らない:5", "知らないシリーズ", "5")
+
+	got, err := s.KnownLatestBySeries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []SeriesLatest{{Key: "月の船", KnownLatest: 7}}; !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	// Web のシリーズの一覧と同じ値。
+	all, err := s.AllSeries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]int{}
+	for _, l := range got {
+		known[l.Key] = l.KnownLatest
+	}
+	for _, x := range all {
+		if known[x.Key] != x.KnownLatest {
+			t.Errorf("%s: api %d, web %d", x.Key, known[x.Key], x.KnownLatest)
+		}
+	}
+}
