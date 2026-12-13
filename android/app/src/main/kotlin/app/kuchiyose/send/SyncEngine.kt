@@ -334,7 +334,8 @@ class SyncEngine private constructor(private val context: Context) {
         }
 
         fun copyJson(b: CopyBook): String = JsonText()
-            .string("id", b.id).string("isbn", b.isbn).string("title_norm", b.titleNorm).string("series_norm", b.seriesNorm)
+            .string("id", b.id).string("isbn", b.isbn).string("title", b.title).string("series", b.series)
+            .string("title_norm", b.titleNorm).string("series_norm", b.seriesNorm)
             .string("volume", b.volume).string("edition_name", b.editionName).string("ownership", b.ownership.wire)
             .bool("format_paper", b.formatPaper).bool("format_ebook", b.formatEbook).bool("is_read", b.isRead)
             .strings("tags", b.tags).number("version", b.version.toLong()).build()

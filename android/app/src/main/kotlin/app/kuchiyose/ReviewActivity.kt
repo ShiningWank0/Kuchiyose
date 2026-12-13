@@ -172,7 +172,7 @@ class ReviewActivity : ComponentActivity() {
         val op = item.op
         val book = item.target ?: item.snapshot
         val name = op.add?.let { a -> a.title.ifEmpty { "ISBN " + a.isbn } }
-            ?: book?.let { b -> b.titleNorm.ifEmpty { if (b.isbn.isNotEmpty()) "ISBN " + b.isbn else "" } }
+            ?: book?.let { b -> b.title.ifEmpty { b.titleNorm }.ifEmpty { if (b.isbn.isNotEmpty()) "ISBN " + b.isbn else "" } }
             ?: ""
         val kind = getString(
             when (op.kind) {
@@ -230,7 +230,7 @@ class ReviewActivity : ComponentActivity() {
             )
         } else {
             OpKind.ADD_MANUAL to NewBook(
-                title = b.titleNorm, volume = b.volume, editionName = b.editionName, ownership = ownership,
+                title = b.title.ifEmpty { b.titleNorm }, volume = b.volume, editionName = b.editionName, ownership = ownership,
                 formatPaper = b.formatPaper, formatEbook = b.formatEbook, isRead = isRead, tags = b.tags,
             )
         }
