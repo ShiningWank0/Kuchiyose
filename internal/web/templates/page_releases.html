@@ -3,7 +3,6 @@
 {{- with .Empty}}
 {{template "empty" .}}
 {{- else}}
-<h1 class="page-title">{{if .Answered}}答えた新刊{{else}}新刊 <span class="num count-pill">{{.Total}}</span>{{end}}</h1>
 {{- if or .PrevHref .NextHref}}
 <p class="list-count caption"><span class="num">{{.Total}}</span> 件中 <span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span></p>
 {{- end}}

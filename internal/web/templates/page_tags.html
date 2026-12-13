@@ -1,6 +1,6 @@
 {{/* タグの一覧と名前の変更(§16.4)。 */}}
 {{define "content"}}
-<p class="caption"><a href="/settings">設定</a></p>
+<div class="topbar"><a class="topbar-back" href="/settings">{{template "icon-back"}}設定</a></div>
 <h1 class="page-title">タグ</h1>
 {{- if .}}
 <p class="caption">名前を変えても、付けた本はそのままです。</p>

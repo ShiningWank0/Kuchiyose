@@ -170,3 +170,22 @@ func (s *Store) List(ctx context.Context, q Query) (*Page, error) {
 	}
 	return &Page{Books: bs, Total: total}, nil
 }
+
+// CountByOwnership は、持ち方ごとの本の数を返す(一覧のタブに出す)。本の無い持ち方は 0。
+func (s *Store) CountByOwnership(ctx context.Context) (map[Ownership]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT ownership, count(*) FROM books GROUP BY ownership`)
+	if err != nil {
+		return nil, fmt.Errorf("count by ownership: %w", err)
+	}
+	defer rows.Close()
+	out := map[Ownership]int{Owned: 0, Wanted: 0, Released: 0}
+	for rows.Next() {
+		var o string
+		var n int
+		if err := rows.Scan(&o, &n); err != nil {
+			return nil, fmt.Errorf("count by ownership: %w", err)
+		}
+		out[Ownership(o)] = n
+	}
+	return out, rows.Err()
+}

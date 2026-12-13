@@ -30,21 +30,22 @@ func TestCSSHasDesignValues(t *testing.T) {
 	}
 	for _, want := range []string{
 		"color-scheme: light dark;",
-		"--color-primary: #2B4C7E;",
-		"--color-background: #F7F7F5;",
-		"--color-on-warning: #1A1C20;",
+		"--color-primary: #B0392A;",
+		"--color-background: #F6F3EA;",
+		"--color-on-warning: #23253D;",
 		`--font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;`,
+		`--font-mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;`,
 		`--font-mono: ui-monospace, "SF Mono", "Roboto Mono", monospace;`,
-		"--text-display-size: 32px;",
+		"--text-display-size: 30px;",
 		"--text-body-line: 1.8;",
-		"--text-body-tracking: 0.04em;",
-		"--text-h3-weight: 600;",
+		"--text-body-tracking: 0.02em;",
+		"--text-h3-weight: 700;",
 		"--space-1: 4px;",
 		"--space-7: 48px;",
-		"--radius-control: 10px;",
-		"--radius-cover: 8px;",
-		"--shadow-1: 0 1px 2px rgb(0 0 0 / 6%);",
-		"--shadow-3: 0 12px 32px rgb(0 0 0 / 18%);",
+		"--radius-control: 12px;",
+		"--radius-cover: 5px;",
+		"--shadow-1: 0 1px 2px rgb(60 45 20 / 14%), 0 4px 10px rgb(60 45 20 / 10%);",
+		"--shadow-3: 0 12px 32px rgb(60 45 20 / 20%);",
 		"--motion-fast: 150ms;",
 		"--motion-slow: 250ms;",
 		"--size-content-max: 1200px;",
@@ -54,9 +55,9 @@ func TestCSSHasDesignValues(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"--color-primary: #8FB0E6;",
-		"--color-background: #121417;",
-		"--color-surface: #1B1E23;",
+		"--color-primary: #F0846D;",
+		"--color-background: #17181F;",
+		"--color-surface: #22232D;",
 	} {
 		if !strings.Contains(dark, want) {
 			t.Errorf("dark block lacks %q", want)
@@ -218,18 +219,18 @@ func TestCommittedFilesAreUpToDate(t *testing.T) {
 func TestAndroidHasDesignValues(t *testing.T) {
 	light, dark := loadRepoTokens(t).Android()
 	for _, want := range []string{
-		`<color name="primary">#2B4C7E</color>`,
-		`<color name="on_primary">#FFFFFF</color>`,
-		`<color name="text_muted">#5B6270</color>`,
-		`<color name="background">#F7F7F5</color>`,
-		`<dimen name="text_display_size">32sp</dimen>`,
-		`<dimen name="text_display_line">41.6sp</dimen>`,
+		`<color name="primary">#B0392A</color>`,
+		`<color name="on_primary">#FFFDF8</color>`,
+		`<color name="text_muted">#6B6457</color>`,
+		`<color name="background">#F6F3EA</color>`,
+		`<dimen name="text_display_size">30sp</dimen>`,
+		`<dimen name="text_display_line">39sp</dimen>`,
 		`<dimen name="text_body_line">28.8sp</dimen>`,
-		`<integer name="text_h3_weight">600</integer>`,
-		`<item name="text_body_tracking" format="float" type="dimen">0.04</item>`,
+		`<integer name="text_h3_weight">700</integer>`,
+		`<item name="text_body_tracking" format="float" type="dimen">0.02</item>`,
 		`<dimen name="space_1">4dp</dimen>`,
 		`<dimen name="space_7">48dp</dimen>`,
-		`<dimen name="radius_control">10dp</dimen>`,
+		`<dimen name="radius_control">12dp</dimen>`,
 		`<dimen name="elevation_0">0dp</dimen>`,
 		`<dimen name="elevation_1">1dp</dimen>`,
 		`<dimen name="elevation_3">12dp</dimen>`,
@@ -244,9 +245,9 @@ func TestAndroidHasDesignValues(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`<color name="primary">#8FB0E6</color>`,
-		`<color name="background">#121417</color>`,
-		`<color name="surface">#1B1E23</color>`,
+		`<color name="primary">#F0846D</color>`,
+		`<color name="background">#17181F</color>`,
+		`<color name="surface">#22232D</color>`,
 	} {
 		if !strings.Contains(string(dark), want) {
 			t.Errorf("values-night lacks %q", want)

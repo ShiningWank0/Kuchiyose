@@ -3,7 +3,7 @@
 {{define "empty"}}
 <section class="empty" aria-labelledby="empty-title">
   <div class="empty-icon">{{template "icon-shelf"}}</div>
-  <h1 id="empty-title">{{.Title}}</h1>
+  <h2 id="empty-title">{{.Title}}</h2>
   <p>{{.Text}}</p>
   {{- if .Actions}}
   <div class="empty-actions">
@@ -19,7 +19,7 @@
 <a class="book-row" href="{{.Href}}">
   {{template "cover" .}}
   <span class="book-row-main">
-    <span class="book-row-title">{{.Title}}</span>
+    <span class="book-row-title"{{with .Lang}} lang="{{.}}"{{end}}>{{.Title}}</span>
     {{- if or .Series .Volume .EditionName}}
     <span class="book-row-series">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}({{.}}){{end}}</span>
     {{- end}}
@@ -28,23 +28,25 @@
 </a>
 {{end}}
 
-{{/* 本のカード(一覧・シリーズの画面)。表紙を大きく出し、下にタイトルと巻。 */}}
+{{/* 本のカード(一覧・シリーズの画面)。表紙を大きく出し、下に題名(2 行まで。日本語は明朝)と巻。 */}}
 {{define "book-card"}}
 <a class="book-card" href="{{.Href}}" data-book="{{.ID}}">
   {{template "cover" .}}
-  <span class="book-card-title">{{.Title}}</span>
-  {{- if or .Series .Volume .EditionName}}
-  <span class="book-card-volume">{{.Series}}{{with .Volume}} {{.}}{{end}}{{with .EditionName}}({{.}}){{end}}</span>
+  <span class="book-card-title"{{with .Lang}} lang="{{.}}"{{end}}>{{.Title}}</span>
+  {{- if or .Volume .EditionName}}
+  <span class="book-card-volume">{{.Volume}}{{with .EditionName}}({{.}}){{end}}</span>
   {{- end}}
   {{- if .Marks}}<span class="shelf-mark">{{range $i, $m := .Marks}}{{if $i}}・{{end}}{{$m}}{{end}}</span>{{end}}
 </a>
 {{end}}
 
-{{/* 表紙。無ければタイトルの文字で作った無地の表紙。文字はリンクの中にあるので、画像は読み上げない。 */}}
+{{/* 表紙。無ければ布装の無地の表紙に題名(日本語は縦組み)。文字はリンクの中にあるので、表紙は読み上げない。 */}}
 {{define "cover"}}
 {{- if .Cover}}<img class="cover" src="{{.Cover}}" alt="" loading="lazy" decoding="async" width="200" height="300">
-{{- else}}<span class="cover cover-blank" aria-hidden="true">{{.Title}}</span>{{end}}
+{{- else}}{{template "cloth" .}}{{end}}
 {{- end}}
+
+{{define "cloth"}}<span class="cover cover-cloth cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true"><span class="cover-cloth-title">{{.Title}}</span></span>{{end}}
 
 {{define "pager"}}
 {{- if or .PrevHref .NextHref}}
@@ -57,7 +59,7 @@
 
 {{define "check"}}
 <section class="check-result tone-{{.Tone}}" aria-live="polite">
-  <p class="check-label">{{if eq .Tone "ok"}}<span class="ok-mark" aria-hidden="true">✓</span>{{end}}{{.Label}}</p>
+  <p class="check-label">{{if eq .Tone "ok"}}{{template "icon-check"}}{{else}}{{template "icon-alert"}}{{end}}{{.Label}}</p>
   {{- with .Books}}
   <ul class="book-list">
     {{- range .}}<li>{{template "book-row" .}}</li>{{end}}

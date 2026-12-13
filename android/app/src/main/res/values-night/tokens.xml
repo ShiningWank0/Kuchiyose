@@ -2,16 +2,16 @@
 <!-- 作ったファイル。手で直さない。
      元: design/tokens.json  作り直し: go run ./cmd/gentokens -->
 <resources>
-    <color name="primary">#8FB0E6</color>
-    <color name="on_primary">#121417</color>
-    <color name="danger">#F2867D</color>
-    <color name="on_danger">#121417</color>
-    <color name="success">#7CCB9B</color>
-    <color name="on_success">#121417</color>
-    <color name="text">#E8EAED</color>
-    <color name="text_muted">#A9AFB9</color>
-    <color name="text_disabled">#6B717B</color>
-    <color name="border">#2C3036</color>
-    <color name="background">#121417</color>
-    <color name="surface">#1B1E23</color>
+    <color name="primary">#F0846D</color>
+    <color name="on_primary">#17181F</color>
+    <color name="danger">#F49A9A</color>
+    <color name="on_danger">#17181F</color>
+    <color name="success">#8CC79C</color>
+    <color name="on_success">#17181F</color>
+    <color name="text">#F1EADB</color>
+    <color name="text_muted">#B3AA98</color>
+    <color name="text_disabled">#6F685C</color>
+    <color name="border">#33343F</color>
+    <color name="background">#17181F</color>
+    <color name="surface">#22232D</color>
 </resources>

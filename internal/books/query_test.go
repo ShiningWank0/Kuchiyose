@@ -344,3 +344,18 @@ func TestCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestCountByOwnership(t *testing.T) {
+	s := newStore(t)
+	got, err := s.CountByOwnership(t.Context())
+	if err != nil || got[Owned] != 0 || got[Wanted] != 0 || got[Released] != 0 {
+		t.Fatalf("empty: %v %v", got, err)
+	}
+	mustAdd(t, s, Input{Title: "一"})
+	mustAdd(t, s, Input{Title: "二"})
+	mustAdd(t, s, Input{Title: "三", Ownership: Wanted})
+	got, err = s.CountByOwnership(t.Context())
+	if err != nil || got[Owned] != 2 || got[Wanted] != 1 || got[Released] != 0 {
+		t.Fatalf("got %v %v", got, err)
+	}
+}

@@ -3,10 +3,13 @@ package server
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"kuchiyose/internal/books"
 	"kuchiyose/internal/web"
@@ -138,14 +141,44 @@ type tagOption struct {
 
 type bookRow struct {
 	ID, Href, Title, Series, Volume, EditionName string
-	// 表紙の URL。無ければ空(タイトルの文字で作った無地の表紙を出す)。
+	// 表紙の URL。無ければ空(布装の無地の表紙に題名を出す)。
 	Cover string
+	// Cloth は、表紙が無いときの布装の色("ai"・"shu"・"cha"・"moe"・"kin")。本の ID で決まる。
+	Cloth string
+	// Lang は、題名が日本語でないときの言語(lang の属性に入れる)。日本語なら空で、明朝・縦組みにする。
+	Lang  string
 	Marks []string
+}
+
+// clothColors は、表紙の無い本の布装の色(DESIGN.md の 4)。
+var clothColors = []string{"ai", "shu", "cha", "moe", "kin"}
+
+// clothOf は、本の ID から布装の色を 1 つ決める(同じ本はいつも同じ色)。
+func clothOf(id string) string {
+	h := fnv.New32a()
+	h.Write([]byte(id))
+	return clothColors[h.Sum32()%uint32(len(clothColors))]
+}
+
+var langRE = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`)
+
+// foreignLang は、言語が日本語でなければ、その言語を返す(lang の属性の形でなければ "und")。
+// 言語が空か日本語なら空。
+func foreignLang(lang string) string {
+	l := strings.ToLower(strings.TrimSpace(lang))
+	switch {
+	case l == "", l == "ja", l == "jpn", strings.HasPrefix(l, "ja-"):
+		return ""
+	case langRE.MatchString(l):
+		return l
+	default:
+		return "und"
+	}
 }
 
 func rowOf(b *books.Book) bookRow {
 	r := bookRow{ID: b.ID, Href: bookHref(b.ID, ""), Title: b.Title, Series: b.Series, Volume: b.Volume,
-		EditionName: b.EditionName, Cover: books.CoverURL(b)}
+		EditionName: b.EditionName, Cover: books.CoverURL(b), Cloth: clothOf(b.ID), Lang: foreignLang(b.Language)}
 	if r.Title == "" {
 		r.Title = "(タイトルなし)"
 	}
@@ -172,6 +205,8 @@ type listData struct {
 	Empty              *emptyState
 	Sorts              []option
 	Filtered           bool
+	// SortLine は、検索欄の下に出す今の並べ方と絞り込み(「タイトルの順 ・ 紙」など)。
+	SortLine string
 }
 
 type option struct{ Value, Label string }
@@ -213,6 +248,11 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, "list tags", err)
 		return
 	}
+	counts, err := s.books.CountByOwnership(r.Context())
+	if err != nil {
+		s.serverError(w, "count books", err)
+		return
+	}
 
 	d := listData{Q: lq, Ownership: string(lq.Ownership), Total: page.Total, Sorts: sortOptions, Filtered: lq.filtered()}
 	for _, t := range tags {
@@ -240,7 +280,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	for i, t := range ownershipTabs {
 		tq := lq
 		tq.Ownership, tq.Page = t.value, 1
-		tabs[i] = web.Tab{Label: ownershipLabels[t.value], Href: tq.href(), Current: t.value == lq.Ownership}
+		tabs[i] = web.Tab{Label: ownershipLabels[t.value], Href: tq.href(), Current: t.value == lq.Ownership, Count: counts[t.value]}
 		if t.value == lq.Ownership && page.Total == 0 {
 			e := t.empty
 			if d.Filtered {
@@ -250,7 +290,39 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			d.Empty = &e
 		}
 	}
-	s.render(w, r, http.StatusOK, "home", web.Page{Nav: "books", Tabs: tabs, Notice: noticeOf(r), Data: d})
+	d.SortLine = sortLine(lq)
+	s.render(w, r, http.StatusOK, "home", web.Page{Nav: "books", Heading: "本棚", HeadingNote: fmt.Sprintf("%d 冊", page.Total),
+		Tabs: tabs, Notice: noticeOf(r), Data: d})
+}
+
+// sortLine は、今の並べ方と絞り込みを短い 1 行にする。
+func sortLine(lq listQuery) string {
+	label := sortOptions[0].Label
+	for _, o := range sortOptions {
+		if o.Value == string(lq.Sort) {
+			label = o.Label
+		}
+	}
+	parts := []string{label + "の順"}
+	if lq.Desc {
+		parts[0] += "(逆)"
+	}
+	switch lq.Format {
+	case books.FormatPaper:
+		parts = append(parts, "紙")
+	case books.FormatEbook:
+		parts = append(parts, "電子")
+	}
+	switch lq.Read {
+	case "0":
+		parts = append(parts, "まだ読んでいない")
+	case "1":
+		parts = append(parts, "読んだ")
+	}
+	for _, t := range lq.Tags {
+		parts = append(parts, "タグ「"+t+"」")
+	}
+	return strings.Join(parts, " ・ ")
 }
 
 // render は、画面を返す。描けなければ 500。

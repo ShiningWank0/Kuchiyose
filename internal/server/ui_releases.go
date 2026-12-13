@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -118,11 +119,17 @@ func (s *Server) handleReleases(w http.ResponseWriter, r *http.Request) {
 				Text: "毎日の引き直しのついでに、持っているシリーズの、持っている最大の巻より後の巻を探します。"}
 		}
 	}
+	unanswered, err := s.books.UnansweredReleases(r.Context())
+	if err != nil {
+		s.serverError(w, "count new releases", err)
+		return
+	}
 	tabs := []web.Tab{
-		{Label: "まだ答えていない", Href: "/releases", Current: !answered},
+		{Label: "まだ答えていない", Href: "/releases", Current: !answered, Count: unanswered},
 		{Label: "答えた新刊", Href: "/releases?answered=1", Current: answered},
 	}
-	s.render(w, r, http.StatusOK, "releases", web.Page{Title: "新刊", Nav: "releases", Notice: noticeOf(r), Tabs: tabs, TabsLabel: "新刊", Data: d})
+	s.render(w, r, http.StatusOK, "releases", web.Page{Title: "新刊", Nav: "releases", Heading: "新刊",
+		HeadingNote: fmt.Sprintf("%d 件", list.Total), Notice: noticeOf(r), Tabs: tabs, TabsLabel: "新刊", Data: d})
 }
 
 // handleReleaseAnswer は、新刊の「買う予定に入れる」「入れない」(§15)。

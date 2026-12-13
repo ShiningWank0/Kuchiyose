@@ -233,6 +233,8 @@ type Tab struct {
 	Label   string
 	Href    string
 	Current bool
+	// Count は、タブの横に出す件数。0 なら出さない。
+	Count int
 }
 
 // Page は、共通の枠に渡すもの。Data は、それぞれの画面のもの。
@@ -244,6 +246,10 @@ type Page struct {
 	NewReleases int
 	// Notice は、上に出す短い知らせ(保存した、など)。
 	Notice string
+	// Heading は、タブの上に出す大きな見出し(明朝)。空なら出さない(画面が自分で見出しを書く)。
+	Heading string
+	// HeadingNote は、大きな見出しの横の短い補足(「9 冊」など)。
+	HeadingNote string
 	// Tabs が空なら、タブを出さない。
 	Tabs []Tab
 	// TabsLabel は、タブの並びの名前(読み上げ用)。空なら「持ち方」。
