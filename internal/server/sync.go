@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -102,4 +104,48 @@ func (s *Server) handleSyncOperation(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("sync operation", "kind", op.Kind, "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 	}
+}
+
+// seriesLatestResponse は、GET /api/sync/series の応答。
+type seriesLatestResponse struct {
+	// 持っている本のあるシリーズのうち、知っている最新の巻があるもの(series_norm の順)。
+	Series []books.SeriesLatest `json:"series"`
+}
+
+// handleSyncSeries は、シリーズごとの「知っている最新の巻」を返す(§12・§17.6)。
+// APK は写しの取り直しの後にこれを取り、オフラインの抜けた巻の計算(持っている最大の巻と、知っている最新の巻の
+// 大きいほうまで)に使う。値は Web のシリーズの画面と同じ(books.KnownLatestBySeries)。
+//
+//	GET /api/sync/series   (If-None-Match に前の ETag を付ければ、変わっていないとき 304)
+//
+// 中身は毎回まるごと(差分にしない)。シリーズ 1 つ 40 バイトほどなので、写しの本(1 冊 150 バイトほど)より
+// ずっと小さく、変わっていなければ 304 で本文を送らない。
+func (s *Server) handleSyncSeries(w http.ResponseWriter, r *http.Request) {
+	if r.URL.RawQuery != "" {
+		writeError(w, http.StatusBadRequest, "no query parameters")
+		return
+	}
+	ls, err := s.books.KnownLatestBySeries(r.Context())
+	if err != nil {
+		s.log.Error("sync series", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	body, err := json.Marshal(seriesLatestResponse{Series: ls})
+	if err != nil {
+		s.log.Error("sync series", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	body = append(body, '\n')
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(body)
 }

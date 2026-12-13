@@ -166,6 +166,44 @@ ORDER BY series_norm, updated_at, rowid`)
 	return out, nil
 }
 
+// SeriesLatest は、1 つのシリーズの「知っている最新の巻」(§12。APK の写しの抜けた巻の計算に使う)。
+type SeriesLatest struct {
+	// 整えたシリーズ名(books.series_norm。写しの本の series_norm と同じ形)。
+	Key string `json:"series_norm"`
+	// 新刊の一覧(new_releases)で知っている最新の巻(1 以上)。
+	KnownLatest int `json:"known_latest"`
+}
+
+// KnownLatestBySeries は、持っている本のあるシリーズのうち、知っている最新の巻があるものを、Key の順に返す。
+// 値は AllSeries・SeriesByKey の KnownLatest と同じ(同じ knownLatest から作る)。
+// 持っている本の無いシリーズは、Web のシリーズの一覧にも出ないので入れない。
+func (s *Store) KnownLatestBySeries(ctx context.Context) ([]SeriesLatest, error) {
+	latest, err := s.knownLatest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []SeriesLatest{}
+	if len(latest) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT series_norm FROM books
+WHERE series_norm <> '' AND ownership = 'owned' ORDER BY series_norm`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		if n := latest[key]; n > 0 {
+			out = append(out, SeriesLatest{Key: key, KnownLatest: n})
+		}
+	}
+	return out, rows.Err()
+}
+
 // sortVolumes は、数字の巻を番号の順に、数字でない巻をその後に表記の順に並べる。
 func sortVolumes(bs []*Book) {
 	slices.SortStableFunc(bs, func(x, y *Book) int {

@@ -112,6 +112,7 @@ func New(o Options) *Server {
 	mux.HandleFunc("POST /api/pair/complete", s.handlePairComplete)
 	// APK との送受信(sync.go)。
 	mux.HandleFunc("GET /api/sync/changes", s.handleSyncChanges)
+	mux.HandleFunc("GET /api/sync/series", s.handleSyncSeries)
 	mux.HandleFunc("POST /api/sync/operations", s.handleSyncOperation)
 	// 表紙を配る・受け取る(covers.go)。
 	mux.HandleFunc("GET /covers/{id}", s.handleCover)
