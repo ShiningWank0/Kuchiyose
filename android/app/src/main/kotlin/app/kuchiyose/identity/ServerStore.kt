@@ -23,17 +23,28 @@ class ServerStore(context: Context) {
         }
     }
 
-    /** 書き終えてから戻る。 */
-    fun save(registration: Registration) {
+    /**
+     * 書き終えてから戻る。新しく連携したときは [pairPending] を立て、ログインの後に
+     * POST /api/pair/complete で連携コードを使用済みにしてから下ろす。
+     */
+    fun save(registration: Registration, pairPending: Boolean) {
         prefs.edit()
             .putString(KEY_ORIGIN, registration.origin.value)
             .putString(KEY_PUBLIC_KEY, IdentityVerifier.encode(registration.publicKey))
+            .putBoolean(KEY_PAIR_PENDING, pairPending)
             .commit()
+    }
+
+    fun isPairPending(): Boolean = prefs.getBoolean(KEY_PAIR_PENDING, false)
+
+    fun clearPairPending() {
+        prefs.edit().putBoolean(KEY_PAIR_PENDING, false).commit()
     }
 
     private companion object {
         const val FILE = "server"
         const val KEY_ORIGIN = "origin"
         const val KEY_PUBLIC_KEY = "public_key"
+        const val KEY_PAIR_PENDING = "pair_pending"
     }
 }
