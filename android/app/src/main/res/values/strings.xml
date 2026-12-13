@@ -52,6 +52,8 @@
     <string name="book_scan_no_data">蔵書データが未同期のため、所持状況を表示できません。</string>
     <string name="check_owned_paper">所持しています（紙）</string>
     <string name="check_owned_ebook">所持しています（電子）</string>
+    <string name="check_other_edition">別の版を所持しています</string>
+    <string name="check_other_edition_named">別の版を所持しています（%1$s）</string>
     <string name="check_previously_owned">以前に所持していました</string>
     <string name="check_not_owned">未所持です</string>
     <string name="register_owned">所持として登録</string>

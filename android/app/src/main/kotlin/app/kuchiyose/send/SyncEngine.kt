@@ -81,6 +81,10 @@ class SyncEngine private constructor(private val context: Context) {
     var foreground = false
         private set
 
+    /** サーバーを確かめ、ログインが通っているか。画面の処理の上で読む。 */
+    val loggedIn: Boolean
+        get() = state.session == Login.LOGGED_IN
+
     fun addListener(l: Listener) {
         listeners.add(l)
         l.onState(state)
