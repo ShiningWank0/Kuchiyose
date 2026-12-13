@@ -1,0 +1,58 @@
+# APK の単体テストとビルド(署名しない)。android/ かこのファイルが変わったときだけ動く。
+# 署名の鍵には触れない(署名は v* のタグと Environment release の承認のときだけ行う)。
+# Action はコミットの 40 桁の SHA で指し、版をコメントに書く。版を上げるときは、
+# 公開から 7 日以上たった版を選び、SHA を `gh api` と `git ls-remote` の 2 つの経路で確かめる。
+name: apk
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+2'
+      - name: Check the Gradle wrapper jar against the official checksum
+        # Gradle 9.9.3 の公式の値(https://gradle.org/release-checksums/)。
+        run: echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+      - name: TEMPORARY write the dependency verification metadata
+        run: ./gradlew --no-daemon --stacktrace --write-verification-metadata sha256 testReleaseUnitTest assembleRelease
+      - name: TEMPORARY print the metadata
+        run: |
+          echo '-----BEGIN-METADATA-----'
+          cat gradle/verification-metadata.xml
+          echo '-----END-METADATA-----'
+      - name: TEMPORARY check the wrapper scripts match what Gradle 9.9.3 writes
+        run: |
+          ./gradlew --no-daemon wrapper --gradle-version 9.9.3 --distribution-type bin \
+            --gradle-distribution-sha256-sum 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+          git status --porcelain
+          git diff --stat
+          git diff -- gradlew gradlew.bat gradle/wrapper/ | head -100
+      - name: Show the APK size
+        run: ls -l app/build/outputs/apk/release/

@@ -1,0 +1,15 @@
+# 部品の版。版の範囲は使わない。版を上げるときは AGENTS.md の §4 に従う。
+# 中身のハッシュは gradle/verification-metadata.xml で確かめる。
+[versions]
+agp = "9.5.3"
+kotlin = "2.4.21"
+activity = "1.13.0"
+junit = "4.13.2"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
