@@ -6,3 +6,18 @@
 !/internal/web/thirdparty/manifest.json
 !/internal/web/thirdparty/thirdparty.go
 !/internal/web/thirdparty/thirdparty_test.go
+
+# 直下に置いただけの md と画像は入れない(メモ・下書き・試しの画像など)。使うものだけを下で許す。
+/*.md
+!/README.md
+!/AGENTS.md
+!/CLAUDE.md
+!/DESIGN.md
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+/*.heic
+!/icon.png
+!/icon.jpeg
