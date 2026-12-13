@@ -6,6 +6,7 @@ kotlin = "2.4.21"
 activity = "1.13.0"
 camera = "1.7.0"
 mlkit-barcode = "18.3.1"
+mlkit-document-scanner = "16.0.0"
 junit = "4.13.2"
 
 [libraries]
@@ -16,6 +17,7 @@ androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.r
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
 mlkit-barcode = { module = "com.google.android.gms:play-services-mlkit-barcode-scanning", version.ref = "mlkit-barcode" }
+mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkit-document-scanner" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

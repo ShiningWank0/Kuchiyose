@@ -69,6 +69,17 @@
     <string name="sync_failed">蔵書データを同期できませんでした。</string>
     <string name="server_changed">連携したサーバーとは異なるサーバーが応答しました。連携先を変更するまで通信を止めています。</string>
 
+    <!-- 表紙の撮影 -->
+    <string name="cover_open">表紙を撮影</string>
+    <string name="cover_starting">撮影の準備をしています…</string>
+    <string name="cover_saving">表紙を保存しています…</string>
+    <string name="cover_saved">表紙を保存しました。同期機能が有効になると、サーバーに送信されます。</string>
+    <string name="cover_failed">表紙を保存できませんでした。</string>
+    <string name="cover_unavailable">表紙の撮影を開始できませんでした。Google Play開発者サービスが使えるか確認してください。</string>
+    <string name="cover_preview">保存した表紙</string>
+    <string name="cover_again">続けて撮影</string>
+    <string name="cover_close">閉じる</string>
+
     <!-- 連携した後 -->
     <string name="registered_label">連携中のサーバー</string>
     <string name="registered_punycode">Punycode: %1$s</string>
