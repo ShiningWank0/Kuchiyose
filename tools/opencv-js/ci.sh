@@ -5,6 +5,8 @@
 #
 # 1. OpenCV の公式のソースを、コミットの SHA で取る(タグがその SHA を指すことも確かめる)。
 # 2. emsdk のコンテナ(ダイジェストで固定)の中で、ネットワークを切って 2 回作り、同じものが出ることを確かめる。
+#    1 回目は CPU 1 つ・emcc と wasm-opt の並列 1、2 回目は全部の CPU・並列 4 にして、並列の数や順に依らないことも見る。
+#    別の機械でも同じものが出ることは、mode: verify(manifest と比べる)で確かめる。
 # 3. 合成した写真で、四隅の検出の精度を確かめる。
 # 出したものは <作業のフォルダー>/out に置き、SHA-256 を <作業のフォルダー>/SHA256SUMS に書く。
 #
@@ -35,11 +37,16 @@ docker pull -q "${EMSDK_IMAGE}"
 echo "::endgroup::"
 
 for n in 1 2; do
-  echo "::group::build ${n}"
+  if [ "${n}" = 1 ]; then
+    cpus=(--cpuset-cpus 0) cores=1
+  else
+    cpus=() cores=4
+  fi
+  echo "::group::build ${n} (${cpus[*]:-all cpus}, cores ${cores})"
   rm -rf "${work}/out${n}" "${src}/build_js"
   mkdir -p "${work}/out${n}"
-  docker run --rm --network none -u "$(id -u):$(id -g)" \
-    -e SOURCE_DATE_EPOCH="${epoch}" -e PYTHONHASHSEED=0 \
+  docker run --rm --network none -u "$(id -u):$(id -g)" "${cpus[@]}" \
+    -e SOURCE_DATE_EPOCH="${epoch}" -e PYTHONHASHSEED=0 -e EMCC_CORES="${cores}" -e BINARYEN_CORES="${cores}" \
     -v "${src}:/src" -v "${repo}/tools/opencv-js:/tools:ro" -v "${work}/out${n}:/out" \
     -w /src "${EMSDK_IMAGE}" sh /tools/build.sh /out
   (cd "${work}/out${n}" && sha256sum opencv.js opencv_js.wasm LICENSE LICENSE-emscripten COPYRIGHT-musl) > "${work}/sums${n}"
@@ -53,6 +60,11 @@ if ! diff "${work}/sums1" "${work}/sums2"; then
     echo "--- ${f}: differing strings" >&2
     diff <(strings -n 8 "${work}/out1/${f}") <(strings -n 8 "${work}/out2/${f}") | head -20 >&2 || true
   done
+  exit 1
+fi
+# 作った機械に依る値(カーネルの版)が入っていないこと(別の機械で作っても同じものが出るように)。
+if strings -n 6 "${work}/out1/opencv_js.wasm" | grep -F "$(uname -r)"; then
+  echo "opencv_js.wasm contains the kernel version of this machine" >&2
   exit 1
 fi
 rm -rf "${work}/out"
