@@ -43,5 +43,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     // Google Play 開発者サービスから読み取りのモデルを読み込む版(APK に入れる版より小さい)。
     implementation(libs.mlkit.barcode)
+    // 表紙の撮影。撮影・四隅の検出・手での直し・歪みの補正の画面ごと Google Play 開発者サービスから読み込む。
+    implementation(libs.mlkit.document.scanner)
     testImplementation(libs.junit)
 }

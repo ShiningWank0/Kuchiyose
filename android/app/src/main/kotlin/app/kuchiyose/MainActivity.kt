@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         // 登録し直すときも、新しい確かめが通るまでは今の登録を残す。
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
+        findViewById<Button>(R.id.cover_capture).setOnClickListener { startActivity(Intent(this, CoverCaptureActivity::class.java)) }
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
         if (justPaired) {
             // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
