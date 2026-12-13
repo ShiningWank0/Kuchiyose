@@ -117,6 +117,15 @@ func New(o Options) *Server {
 	mux.HandleFunc("GET /covers/{id}", s.handleCover)
 	mux.HandleFunc("POST /api/books/{id}/cover", s.handleCoverUpload)
 	mux.HandleFunc("POST /api/sync/covers", s.handleSyncCover)
+	// APK がオンラインのときの JSON の API(api_online.go)。
+	mux.HandleFunc("GET /api/check", s.handleAPICheck)
+	mux.HandleFunc("GET /api/books/{id}", s.handleAPIBook)
+	mux.HandleFunc("GET /api/search", s.handleAPISearch)
+	mux.HandleFunc("POST /api/search/add", s.handleAPISearchAdd)
+	mux.HandleFunc("GET /api/releases", s.handleAPIReleases)
+	mux.HandleFunc("POST /api/releases/{id}/add", s.handleAPIReleaseAdd)
+	mux.HandleFunc("POST /api/releases/{id}/decline", s.handleAPIReleaseDecline)
+	mux.HandleFunc("GET /api/tags", s.handleAPITags)
 	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
 	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
 	mux.HandleFunc("GET /{$}", s.handleHome)
