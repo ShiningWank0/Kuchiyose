@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 要確認の 1 件。何の操作か、何が起きたか、両方の値、選ぶボタン(主・控えめ)。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_4"
+    android:background="@drawable/bg_card"
+    android:orientation="vertical"
+    android:padding="@dimen/space_4">
+
+    <TextView
+        android:id="@+id/what"
+        style="@style/Kuchiyose.Text.H2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/message"
+        style="@style/Kuchiyose.Text.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_1" />
+
+    <TextView
+        android:id="@+id/detail"
+        style="@style/Kuchiyose.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2" />
+
+    <Button
+        android:id="@+id/primary"
+        style="@style/Kuchiyose.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3" />
+
+    <Button
+        android:id="@+id/secondary"
+        style="@style/Kuchiyose.Button.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2" />
+</LinearLayout>

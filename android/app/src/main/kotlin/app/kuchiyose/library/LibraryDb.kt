@@ -89,6 +89,23 @@ class LibraryDb private constructor(context: Context) :
         }
     }
 
+    /**
+     * 送った操作の結果の本 1 冊を置き換える(§17.4。次の取り直しを待たずに写しを今の状態にする)。
+     * [origin] の写しでなければ何もしない。覚えた変更番号は変えない(次の取り直しで同じ本がまた来ても、置き換えるだけ)。
+     */
+    fun put(origin: String, book: CopyBook) {
+        val db = writableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return
+        db.insertWithOnConflict("books", null, values(book), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** 本 1 冊を写しから消す(削除した・買う予定にした本)。 */
+    fun remove(origin: String, id: String) {
+        val db = writableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return
+        db.delete("books", "id = ?", arrayOf(id))
+    }
+
     /** 全部を消す(別のサーバーと連携したとき)。 */
     fun clear() {
         val db = writableDatabase

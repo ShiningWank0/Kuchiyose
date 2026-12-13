@@ -19,6 +19,7 @@
          バックアップと端末の引っ越しで、端末内のデータ(連携したサーバー・蔵書データ・ログインの Cookie)を外へ出さない。
          Android 12 以上では allowBackup="false" だけでは端末の引っ越しが止まらないので、dataExtractionRules でも全部除く。 -->
     <application
+        android:name=".KuchiyoseApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -72,6 +73,10 @@
 
         <activity
             android:name=".SendSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReviewActivity"
             android:exported="false" />
 
         <!-- ML Kit が引き込む datatransport(Google へ記録を送るための部品)を外す。

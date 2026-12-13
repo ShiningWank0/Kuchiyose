@@ -25,7 +25,7 @@ class ChangesPage(
          */
         fun parse(body: String): ChangesPage? = try {
             val o = JSONObject(body)
-            val books = o.getJSONArray("books").let { a -> List(a.length()) { book(a.getJSONObject(it)) ?: return null } }
+            val books = o.getJSONArray("books").let { a -> List(a.length()) { parseBook(a.getJSONObject(it)) ?: return null } }
             val removed = o.getJSONArray("removed").let { a -> List(a.length()) { a.getString(it).takeIf(::isId) ?: return null } }
             val hasMore = o.getBoolean("has_more")
             val next = if (hasMore) o.getString("next").takeIf(::isCursor) ?: return null else null
@@ -35,7 +35,8 @@ class ChangesPage(
             null
         }
 
-        private fun book(o: JSONObject): CopyBook? {
+        /** 本 1 冊(写しの形)を読む。形が違う・買う予定の本なら null。 */
+        fun parseBook(o: JSONObject): CopyBook? {
             val id = o.getString("id").takeIf(::isId) ?: return null
             val isbn = o.getString("isbn")
             if (isbn.isNotEmpty() && (isbn.length != 13 || !isbn.all { it in '0'..'9' })) return null

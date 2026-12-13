@@ -13,8 +13,6 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import app.kuchiyose.api.ApiClient
-import app.kuchiyose.api.Session
 import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
@@ -24,9 +22,12 @@ import app.kuchiyose.identity.PairingCode
 import app.kuchiyose.identity.PairingCodeException
 import app.kuchiyose.identity.PairingQr
 import app.kuchiyose.identity.Registration
+import app.kuchiyose.identity.ServerCheck
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.library.LibraryDb
-import app.kuchiyose.library.LibrarySync
+import app.kuchiyose.send.DataKind
+import app.kuchiyose.send.SendPlan
+import app.kuchiyose.send.SyncEngine
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
 
     // ログインの画面の結果。ログインできたら、状態を問い合わせ直す(連携の仕上げもそこで行う)。
     private val login = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        store.load()?.let { refreshSession(it) }
+        SyncEngine.get(this).request()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,118 +106,125 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.shelf).setOnClickListener { startActivity(Intent(this, ShelfActivity::class.java)) }
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
         findViewById<Button>(R.id.send_settings).setOnClickListener { startActivity(Intent(this, SendSettingsActivity::class.java)) }
+        findViewById<Button>(R.id.review).setOnClickListener { startActivity(Intent(this, ReviewActivity::class.java)) }
         if (justPaired) {
             // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
             setSession(R.string.session_checking, error = false, canLogin = false)
             login.launch(Intent(this, LoginActivity::class.java))
         } else {
-            refreshSession(registration)
+            SyncEngine.get(this).request()
         }
     }
 
-    /** サーバーの確かめの結果(連携した後)。 */
-    private enum class Check { OK, CHANGED, UNREACHABLE }
+    // 送る手順の状態を、この画面に出す。
+    private val engineListener = SyncEngine.Listener { render(it) }
+    private var confirmDialog: AlertDialog? = null
 
-    /** 新しいナンスで問い合わせ、保存した公開鍵で署名を確かめる。画面の外の処理で呼ぶ。 */
-    private fun checkServer(registration: Registration): Check {
-        val nonce = IdentityVerifier.newNonce()
-        return when (val result = client.fetch(registration.origin, nonce)) {
-            is IdentityClient.Result.Ok ->
-                if (IdentityVerifier.verifyRegistered(registration.origin, nonce, registration.publicKey, result.response)) {
-                    Check.OK
-                } else {
-                    Check.CHANGED
-                }
-            // 確かめの道がない・形が違うものは、連携したサーバーではない。
-            is IdentityClient.Result.Status -> if (result.code == 404) Check.CHANGED else Check.UNREACHABLE
-            IdentityClient.Result.Malformed -> Check.CHANGED
-            is IdentityClient.Result.Failed -> Check.UNREACHABLE
-        }
+    override fun onStart() {
+        super.onStart()
+        SyncEngine.get(this).addListener(engineListener)
     }
 
-    private fun apiClient(registration: Registration) =
-        ApiClient(registration.origin, { CookieManager.getInstance().getCookie(it) })
-
-    /**
-     * ログインしているかを問い合わせる。先にサーバーを確かめ、通ったときだけ Cookie を付けて GET /api/session を呼ぶ。
-     * ログインできていて、連携の仕上げが残っていれば POST /api/pair/complete も呼ぶ。
-     * ログインできていれば、続けて端末内の蔵書データを取り直す(§17.6。サーバーの確かめは、この問い合わせの前に済んでいる)。
-     */
-    private fun refreshSession(registration: Registration) {
-        setSession(R.string.session_checking, error = false, canLogin = false)
-        worker.execute {
-            val state = when (checkServer(registration)) {
-                Check.CHANGED -> SessionState.CHANGED
-                Check.UNREACHABLE -> SessionState.UNREACHABLE
-                Check.OK -> {
-                    val api = apiClient(registration)
-                    val r = api.get(Session.PATH)
-                    when {
-                        r is ApiClient.Result.Failed -> SessionState.UNREACHABLE
-                        r is ApiClient.Result.Response && Session.isLoggedIn(r.code, r.contentType, r.body) -> {
-                            if (store.isPairPending()) {
-                                val done = api.post(Session.PAIR_COMPLETE_PATH)
-                                // 204 は使用済みにできた、409 は有効なコードがもうない(切れた・使用済み)。どちらも仕上げは終わり。
-                                if (done is ApiClient.Result.Response && (done.code == 204 || done.code == 409)) {
-                                    store.clearPairPending()
-                                }
-                            }
-                            SessionState.LOGGED_IN
-                        }
-                        else -> SessionState.LOGGED_OUT
-                    }
-                }
-            }
-            mainExecutor.execute {
-                if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
-                when (state) {
-                    SessionState.LOGGED_IN -> {
-                        setSession(R.string.session_ok, error = false, canLogin = false)
-                        setSync(R.string.sync_running, error = false)
-                    }
-                    SessionState.LOGGED_OUT -> setSession(R.string.session_needed, error = false, canLogin = true)
-                    SessionState.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
-                    SessionState.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
-                }
-            }
-            if (state != SessionState.LOGGED_IN) return@execute
-            val sync = LibrarySync(LibraryDb.get(this), apiClient(registration), registration.origin.value).run()
-            mainExecutor.execute {
-                if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
-                when (sync) {
-                    LibrarySync.Result.DONE -> setSync(null, error = false)
-                    LibrarySync.Result.FAILED -> setSync(R.string.sync_failed, error = true)
-                    LibrarySync.Result.LOGGED_OUT -> {
-                        setSync(null, error = false)
-                        setSession(R.string.session_needed, error = false, canLogin = true)
-                    }
-                }
-            }
-        }
+    override fun onStop() {
+        SyncEngine.get(this).removeListener(engineListener)
+        confirmDialog?.dismiss()
+        confirmDialog = null
+        super.onStop()
     }
 
-    /** 蔵書データの取り直しの状態。[message] が null なら出さない。 */
-    private fun setSync(message: Int?, error: Boolean) {
+    /** 送る手順の状態を出す。連携した後の画面でなければ何もしない。 */
+    private fun render(state: SyncEngine.State) {
+        if (findViewById<View>(R.id.session) == null) return
+        when (state.session) {
+            SyncEngine.Login.CHECKING -> setSession(R.string.session_checking, error = false, canLogin = false)
+            SyncEngine.Login.LOGGED_IN -> setSession(R.string.session_ok, error = false, canLogin = false)
+            SyncEngine.Login.LOGGED_OUT -> setSession(R.string.session_needed, error = false, canLogin = true)
+            SyncEngine.Login.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
+            SyncEngine.Login.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
+        }
         findViewById<TextView>(R.id.sync).apply {
+            val message = when {
+                state.sending -> R.string.send_running
+                state.syncing -> R.string.sync_running
+                state.sendFailed -> R.string.send_failed
+                state.syncFailed -> R.string.sync_failed
+                else -> null
+            }
             visibility = if (message == null) View.GONE else View.VISIBLE
             if (message != null) setText(message)
+            val error = !state.sending && !state.syncing && (state.sendFailed || state.syncFailed)
             setTextColor(getColor(if (error) R.color.danger else R.color.text_muted))
+        }
+        val count = state.pending.text.count + state.pending.image.count
+        findViewById<TextView>(R.id.pending).apply {
+            visibility = if (count > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.send_pending, count)
+        }
+        findViewById<Button>(R.id.send_now).apply {
+            visibility = if (count > 0 && state.session != SyncEngine.Login.CHANGED) View.VISIBLE else View.GONE
+            isEnabled = !state.sending
+            setOnClickListener { confirmSendNow(state.pending) }
+        }
+        findViewById<Button>(R.id.review).apply {
+            visibility = if (state.review > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.review_open, state.review)
+        }
+        val confirm = state.confirm
+        if (confirm == null) {
+            confirmDialog?.dismiss()
+            confirmDialog = null
+        } else if (confirmDialog == null) {
+            // 確かめてから送る設定の回線(§17.3)。件数とおおよその容量を出して聞く。
+            confirmDialog = AlertDialog.Builder(this)
+                .setTitle(R.string.send_confirm_title)
+                .setMessage(
+                    getString(R.string.send_confirm_network, getString(SendSettingsActivity.networkLabel(confirm.network))) +
+                        "\n" + amounts(confirm.summary, confirm.kinds),
+                )
+                .setPositiveButton(R.string.send_confirm_ok) { _, _ -> SyncEngine.get(this).confirm(confirm.kinds) }
+                .setNegativeButton(R.string.send_confirm_later) { _, _ -> SyncEngine.get(this).decline(confirm.network) }
+                .setOnDismissListener { confirmDialog = null }
+                .setCancelable(false)
+                .show()
         }
     }
 
-    private enum class SessionState { LOGGED_IN, LOGGED_OUT, UNREACHABLE, CHANGED }
+    /** 「今すぐ送信」(§17.3): 設定にかかわらず送る。件数とおおよその容量を出して確かめる。 */
+    private fun confirmSendNow(summary: SendPlan.Summary) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.send_now)
+            .setMessage(getString(R.string.send_now_message) + "\n" + amounts(summary, DataKind.entries.toSet()))
+            .setPositiveButton(R.string.send_confirm_ok) { _, _ -> SyncEngine.get(this).request(force = true) }
+            .setNegativeButton(R.string.send_settings_cancel, null)
+            .show()
+    }
+
+    private fun amounts(summary: SendPlan.Summary, kinds: Set<DataKind>): String = buildList {
+        if (DataKind.TEXT in kinds && summary.text.count > 0) {
+            add(getString(R.string.send_amount_text, summary.text.count, size(summary.text.bytes)))
+        }
+        if (DataKind.IMAGE in kinds && summary.image.count > 0) {
+            add(getString(R.string.send_amount_image, summary.image.count, size(summary.image.bytes)))
+        }
+    }.joinToString("\n")
+
+    /** おおよその容量(KB・MB)。 */
+    private fun size(bytes: Long): String {
+        val kb = maxOf(1, (bytes + 1023) / 1024)
+        return if (kb < 1024) "${kb}KB" else String.format(Locale.ROOT, "%.1fMB", kb / 1024.0)
+    }
 
     /** ログインの画面を開く前に、サーバーを確かめ直す。 */
     private fun openLogin(registration: Registration) {
         setSession(R.string.session_checking, error = false, canLogin = false)
         worker.execute {
-            val check = checkServer(registration)
+            val check = ServerCheck.check(client, registration)
             mainExecutor.execute {
                 if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
                 when (check) {
-                    Check.OK -> login.launch(Intent(this, LoginActivity::class.java))
-                    Check.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
-                    Check.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
+                    ServerCheck.Result.OK -> login.launch(Intent(this, LoginActivity::class.java))
+                    ServerCheck.Result.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
+                    ServerCheck.Result.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
                 }
             }
         }
