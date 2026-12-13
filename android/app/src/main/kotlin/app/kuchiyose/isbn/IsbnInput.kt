@@ -10,7 +10,7 @@ object IsbnInput {
         val c = clean(s)
         return when (c.length) {
             10 -> toIsbn13(c)
-            13 -> c.takeIf { it.all(Char::isDigit09) && (it.startsWith("978") || it.startsWith("979")) && Isbn.checkDigitOk(it) }
+            13 -> c.takeIf { it.all(::isDigit09) && (it.startsWith("978") || it.startsWith("979")) && Isbn.checkDigitOk(it) }
             else -> null
         }
     }
@@ -31,9 +31,9 @@ object IsbnInput {
     private const val SEPARATORS = "- \t\n\r ‐‑‒–—−ー－　"
 
     private fun toIsbn13(s: String): String? {
-        if (!s.substring(0, 9).all(Char::isDigit09)) return null
+        if (!s.substring(0, 9).all(::isDigit09)) return null
         val last = s[9]
-        if (last != 'X' && !last.isDigit09()) return null
+        if (last != 'X' && !isDigit09(last)) return null
         var sum = 0
         for (i in 0 until 9) sum += (s[i] - '0') * (10 - i)
         val c = (11 - sum % 11) % 11
@@ -43,6 +43,6 @@ object IsbnInput {
         for (i in 0 until 12) e += (d12[i] - '0') * (if (i % 2 == 0) 1 else 3)
         return d12 + ((10 - e % 10) % 10)
     }
-
-    private fun Char.isDigit09(): Boolean = this in '0'..'9'
 }
+
+private fun isDigit09(c: Char): Boolean = c in '0'..'9'
