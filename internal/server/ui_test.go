@@ -569,6 +569,23 @@ func TestForeignTitles(t *testing.T) {
 	mustContain(t, f.do(req{target: "/books/" + en.ID}).Body.String(), `<h1 class="book-title" lang="en">Pride and Prejudice</h1>`)
 }
 
+// 本の画面の「言語」は、符号ではなく言語の名前で出す。表に無い符号はそのまま。
+func TestLanguageNames(t *testing.T) {
+	for in, want := range map[string]string{"ja": "日本語", "jpn": "日本語", "ja-JP": "日本語", " EN ": "英語", "eng": "英語",
+		"zh-Hant": "中国語", "kor": "韓国語", "fre": "フランス語", "xx": "xx", "": ""} {
+		if got := languageName(in); got != want {
+			t.Errorf("languageName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	f := newFixture(t, origin)
+	ja := f.add(t, books.Input{Title: "吾輩は猫である", Language: "ja"})
+	html := f.do(req{target: "/books/" + ja.ID}).Body.String()
+	mustContain(t, html, "<dd>日本語</dd>")
+	if strings.Contains(html, "<dd>ja</dd>") {
+		t.Error("raw language code on the book page")
+	}
+}
+
 // 一覧の検索欄に「探す」ボタンは無く、絞り込みと並べ替えはアイコンのボタンの <details> から開く。
 func TestListSearchControls(t *testing.T) {
 	f := newFixture(t, origin)
