@@ -25,6 +25,7 @@ import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.library.CopyBook
 import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.text.LanguageName
 import app.kuchiyose.text.Normalize
 import app.kuchiyose.ui.BookText
 import app.kuchiyose.ui.ClothCoverView
@@ -182,7 +183,8 @@ class BookActivity : ComponentActivity() {
         val tags = d?.tags ?: b!!.tags
         if (d != null && d.titleReading.isNotEmpty()) addInfo(info, R.string.book_reading, d.titleReading, mono = false)
         if (edition.isNotEmpty()) addInfo(info, R.string.book_edition, edition, mono = false)
-        if (d != null && d.language.isNotEmpty()) addInfo(info, R.string.book_language, d.language, mono = false)
+        val language = d?.let { LanguageName.of(it.language) }.orEmpty()
+        if (language.isNotEmpty()) addInfo(info, R.string.book_language, language, mono = false)
         if (isbn.isNotEmpty()) addInfo(info, R.string.book_isbn, isbn, mono = true)
         if (tags.isNotEmpty()) addInfo(info, R.string.book_tags, tags.joinToString("、"), mono = false)
         info.visibility = if (info.childCount == 0) View.GONE else View.VISIBLE

@@ -61,7 +61,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
       - name: Show the APK size
         run: ls -l app/build/outputs/apk/release/
-      - name: Check the release APK manifest (no datatransport, only the expected permissions)
+      - name: Check the release APK manifest (no datatransport, only the expected permissions, every screen registered)
         # ML Kit が引き込む datatransport(Google へ記録を送る部品)は AndroidManifest.xml の tools:node="remove" で外してある。
         # 部品の版を上げたときに別の名前で戻ってこないよう、できあがった APK のマニフェストを毎回確かめる。
         # 権限は INTERNET・CAMERA・ACCESS_NETWORK_STATE(回線の種類の見分け)と、AndroidX(core)が足す動的なレシーバーの権限だけを許す。
@@ -89,5 +89,19 @@ jobs:
             "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u > "$RUNNER_TEMP/allowed.txt"
           if ! diff -u "$RUNNER_TEMP/allowed.txt" "$RUNNER_TEMP/actual.txt"; then
             echo "::error::the release APK permissions differ from the allowed list"
+            exit 1
+          fi
+          # 画面の登録の取りこぼし(開きタグの抜けなど)を止める。このアプリのパッケージの activity の一覧と、
+          # kotlin の中で ComponentActivity を継ぐ class の一覧が同じかを比べる(部品が足す activity は比べない)。
+          awk '/^ *E: /{on=($2=="activity")} on && /:name\(0x01010003\)="/{sub(/.*:name\(0x01010003\)="/,""); sub(/".*/,""); print; on=0}' \
+            "$RUNNER_TEMP/manifest.txt" | grep "^$package\." | sort -u > "$RUNNER_TEMP/activities_manifest.txt"
+          grep -rlE ':[[:space:]]*ComponentActivity\(\)' app/src/main/kotlin | while read -r f; do
+            pkg=$(sed -nE 's/^package[[:space:]]+([A-Za-z0-9_.]+).*/\1/p' "$f" | head -n 1)
+            sed -nE 's/^[[:space:]]*(internal[[:space:]]+|open[[:space:]]+)*class[[:space:]]+([A-Za-z0-9_]+).*:[[:space:]]*ComponentActivity\(\).*/\2/p' "$f" |
+              sed "s/^/$pkg./"
+          done | sort -u > "$RUNNER_TEMP/activities_kotlin.txt"
+          cat "$RUNNER_TEMP/activities_manifest.txt"
+          if [ ! -s "$RUNNER_TEMP/activities_kotlin.txt" ] || ! diff -u "$RUNNER_TEMP/activities_kotlin.txt" "$RUNNER_TEMP/activities_manifest.txt"; then
+            echo "::error::the activities in the release manifest differ from the ComponentActivity classes in the source"
             exit 1
           fi
