@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
         findViewById<Button>(R.id.shelf).setOnClickListener { startActivity(Intent(this, ShelfActivity::class.java)) }
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
+        findViewById<Button>(R.id.send_settings).setOnClickListener { startActivity(Intent(this, SendSettingsActivity::class.java)) }
         if (justPaired) {
             // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
             setSession(R.string.session_checking, error = false, canLogin = false)

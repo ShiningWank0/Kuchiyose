@@ -67,6 +67,23 @@
     <string name="session_login">ログイン</string>
     <string name="sync_running">蔵書データを同期しています…</string>
     <string name="sync_failed">蔵書データを同期できませんでした。</string>
+    <!-- 送信設定 -->
+    <string name="send_settings_open">送信設定</string>
+    <string name="send_settings_title">送信設定</string>
+    <string name="send_settings_help">回線の種類ごとに、端末で行った操作をサーバーへ送信するかを選びます。文字データは画像より先に送信します。</string>
+    <string name="send_settings_reset">既定に戻す</string>
+    <string name="send_settings_close">閉じる</string>
+    <string name="send_settings_cancel">キャンセル</string>
+    <string name="network_unmetered">Wi-Fi・有線（従量制なし）</string>
+    <string name="network_metered_wifi">従量制のWi-Fi（テザリングなど）</string>
+    <string name="network_mobile">モバイルデータ</string>
+    <string name="network_roaming">ローミング中</string>
+    <string name="data_text">文字データ</string>
+    <string name="data_image">画像（表紙）</string>
+    <string name="send_mode_auto">自動で送信</string>
+    <string name="send_mode_confirm">確認してから送信</string>
+    <string name="send_mode_never">送信しない</string>
+
     <string name="server_changed">連携したサーバーとは異なるサーバーが応答しました。連携先を変更するまで通信を止めています。</string>
 
     <!-- 表紙の撮影 -->

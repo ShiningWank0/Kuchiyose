@@ -11,12 +11,9 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
-    <!-- ML Kit が引き込む datatransport(Google へ記録を送るための部品)を外す。
-         送り先の見つけ方(TransportBackendDiscovery)がなければ、記録は保存も送る予約もされずに捨てられる。
-         ACCESS_NETWORK_STATE は datatransport と、使っていない media3 が求めるもので、読み取りには要らない。 -->
-    <uses-permission
-        android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove" />
+    <!-- 回線の種類の見分け(§17.2・§17.3: Wi-Fi・従量制・モバイルデータ・ローミング)と、
+         回線が変わったときに送り直すために、ConnectivityManager で今の回線を読む。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。
          バックアップと端末の引っ越しで、端末内のデータ(連携したサーバー・蔵書データ・ログインの Cookie)を外へ出さない。
@@ -73,6 +70,12 @@
             android:name=".BookActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".SendSettingsActivity"
+            android:exported="false" />
+
+        <!-- ML Kit が引き込む datatransport(Google へ記録を送るための部品)を外す。
+             送り先の見つけ方(TransportBackendDiscovery)がなければ、記録は保存も送る予約もされずに捨てられる。 -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />
