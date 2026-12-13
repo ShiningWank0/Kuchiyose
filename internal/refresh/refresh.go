@@ -135,6 +135,9 @@ type Report struct {
 	Series       int
 	SeriesFailed int
 	NewReleases  int
+	// 消した、送られた操作の記録と消した本の印の数(§17.6: 180 日たったもの)。
+	PurgedOperations int
+	PurgedTombstones int
 	// ctx が終わって途中で止まったとき true。
 	Stopped bool
 }
@@ -155,6 +158,16 @@ func (r *Refresher) RunOnce(ctx context.Context) (*Report, error) {
 		r.log.Warn("refresh: sweep covers", "err", err)
 	} else if n > 0 {
 		r.log.Info("refresh: removed unused cover files", "files", n)
+	}
+
+	// 180 日たった送受信の記録を消す(§17.6)。1 回に消す数には上限があり、残りは次の回に消す。
+	if pr, err := r.store.PurgeSyncRecords(ctx, rep.Started); err != nil {
+		r.log.Warn("refresh: purge sync records", "err", err)
+	} else {
+		rep.PurgedOperations, rep.PurgedTombstones = pr.Operations, pr.Tombstones
+		if pr.Operations > 0 || pr.Tombstones > 0 {
+			r.log.Info("refresh: purged old sync records", "operations", pr.Operations, "tombstones", pr.Tombstones, "more", pr.More)
+		}
 	}
 
 	targets, err := r.store.RefreshTargets(ctx, rep.Started,

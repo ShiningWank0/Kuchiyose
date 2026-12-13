@@ -94,6 +94,11 @@ func ParseCursor(s string) (Cursor, error) {
 
 // Changes は、写しの取り直しの 1 回分。
 type Changes struct {
+	// Reset が true なら、APK は手元の写しを空にしてから、この応答の Books を入れる(§17.6)。
+	// 渡された変更番号(since か、取り直しの途中の cursor)が、サーバーが消した本の印の範囲にかかり、
+	// その間に消えた本を Removed で返せないときに true になる。このときの応答は、最初の 1 回(全部)の 1 回目と同じ中身で、
+	// 続きは Next でふつうに取る(続きの応答では false)。
+	Reset bool `json:"reset"`
 	// 足すか置き換える本。
 	Books []CopyBook `json:"books"`
 	// 写しから消す本の ID。消した本と、買う予定に変わった本(写しに持たないため)。
@@ -107,9 +112,25 @@ type Changes struct {
 
 // Changes は、位置 from より後の変更を、変更番号・ID の順に最大 limit 件返す。
 // 件数は、消した本の分も含めて数える。limit が 1 から MaxChangesLimit の外なら既定の数にする。
+// from が消した本の印の範囲にかかれば、全部の取り直しに切り替え、Reset を true にする(§17.6)。
 func (s *Store) Changes(ctx context.Context, from Cursor, limit int) (*Changes, error) {
 	if limit < 1 || limit > MaxChangesLimit {
 		limit = DefaultChangesLimit
+	}
+	// 消した印の範囲と、変更の読み出しを、同じ読み取りの取引で見る(間に印を消されても食い違わない)。
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	purged, err := purgedSeq(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	reset := false
+	// 変更番号 purged までの印は消した。from.Seq がそれより前なら、from.Seq より後・purged まで に消えた本を返せない。
+	if !from.Full && from.Seq < purged {
+		from, reset = Cursor{Full: true}, true
 	}
 	// 本の表と消した印の表を合わせ、位置より後を順に読む。1 件多く読んで、続きがあるかを知る。
 	// 消した本(b.id が NULL)と買う予定の本は、消す本として扱う。
@@ -118,7 +139,7 @@ func (s *Store) Changes(ctx context.Context, from Cursor, limit int) (*Changes, 
 		after, args = `change_seq >= ? AND (change_seq > ? OR id > ?)`, []any{from.Seq, from.Seq, from.ID}
 	}
 	args = append(append(args, args...), limit+1)
-	rows, err := s.db.QueryContext(ctx, `SELECT u.change_seq, u.id,
+	rows, err := tx.QueryContext(ctx, `SELECT u.change_seq, u.id,
     b.id IS NULL OR b.ownership = 'wanted',
     COALESCE(b.isbn, ''), COALESCE(b.title_norm, ''), COALESCE(b.series_norm, ''),
     COALESCE(b.volume, ''), COALESCE(b.edition_name, ''), COALESCE(b.ownership, ''),
@@ -135,7 +156,7 @@ LIMIT ?`, args...)
 	}
 	defer rows.Close()
 
-	out := &Changes{Books: []CopyBook{}, Removed: []string{}}
+	out := &Changes{Reset: reset, Books: []CopyBook{}, Removed: []string{}}
 	pos := from
 	n := 0
 	for rows.Next() {
@@ -172,13 +193,15 @@ LIMIT ?`, args...)
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	if err := attachCopyTags(ctx, s.db, out.Books); err != nil {
+	if err := attachCopyTags(ctx, tx, out.Books); err != nil {
 		return nil, err
 	}
 	if out.HasMore {
 		out.Next = pos.String()
 	} else {
-		seq := pos.Seq
+		// 印を消した範囲の番号(purged)までは、残っている本を全部返し終えているので、そこまで進めてよい。
+		// こうしないと、最後の変更が消した印だけだったとき、返す番号が purged より前になり、次もまた Reset になる。
+		seq := max(pos.Seq, purged)
 		out.ChangeSeq = &seq
 	}
 	return out, nil
