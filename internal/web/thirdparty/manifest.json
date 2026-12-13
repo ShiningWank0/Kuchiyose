@@ -1,5 +1,5 @@
 {
-  "_comment": "Web の外の部品(§21.3)。ビルドのときに go run ./cmd/fetchassets で url から取ってきて sha256 を確かめ、このフォルダーに置く(合わなければ止める)。取ってきたファイルはリポジトリに入れない。版を上げるときは AGENTS.md の 4 のとおり。",
+  "_comment": "Web の外の部品(§21.3)。ビルドのときに go run ./cmd/fetchassets で url から取ってきて(release: はこのリポジトリの GitHub のリリース。tools/opencv-js で作る) sha256 を確かめ、このフォルダーに置く(合わなければ止める)。取ってきたファイルはリポジトリに入れない。版を上げるときは AGENTS.md の 4 のとおり。",
   "packages": [
     {
       "name": "zxing-wasm",
@@ -32,6 +32,60 @@
           "url": "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/LICENSE",
           "sha256": "fb506e4ade12d7a9efa67c9d76a9a28c8e15d347ca49a69e48e29b40b34ad2ab",
           "size": 1068
+        }
+      ]
+    },
+    {
+      "name": "opencv-js",
+      "version": "4.14.0",
+      "published": "2026-12-13",
+      "license": "Apache-2.0",
+      "homepage": "https://opencv.org",
+      "purpose": "表紙の四隅の自動検出",
+      "files": [
+        {
+          "path": "opencv.js",
+          "url": "release:opencv-js-4.14.0-2/opencv.js",
+          "sha256": "efd7db2b16658ea25d403b3997b16767ba121b65821e90285c8311c8e0fbc47b",
+          "size": 123394
+        },
+        {
+          "path": "opencv_js.wasm",
+          "url": "release:opencv-js-4.14.0-2/opencv_js.wasm",
+          "sha256": "5d173cced07fab4f742657682978842602f3ced923766c1932f0d3bb4085e528",
+          "size": 1273957
+        },
+        {
+          "path": "LICENSE",
+          "url": "release:opencv-js-4.14.0-2/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        {
+          "path": "LICENSE-emscripten",
+          "url": "release:opencv-js-4.14.0-2/LICENSE-emscripten",
+          "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+          "size": 5093
+        },
+        {
+          "path": "COPYRIGHT-musl",
+          "url": "release:opencv-js-4.14.0-2/COPYRIGHT-musl",
+          "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b",
+          "size": 6196
+        }
+      ],
+      "includes": [
+        {
+          "name": "Emscripten",
+          "license": "MIT",
+          "homepage": "https://emscripten.org",
+          "path": "LICENSE-emscripten"
+        },
+        {
+          "name": "musl libc",
+          "license": "MIT",
+          "homepage": "https://musl.libc.org",
+          "path": "COPYRIGHT-musl"
         }
       ]
     }
