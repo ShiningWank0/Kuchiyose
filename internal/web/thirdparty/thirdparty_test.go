@@ -39,3 +39,28 @@ func TestParseRejects(t *testing.T) {
 		}
 	}
 }
+
+// GitHub のリリースのファイルは、タグが <名前>-<版>-<番号> のときだけ受け付ける。
+func TestParseReleaseURL(t *testing.T) {
+	sha := strings.Repeat("b", 64)
+	manifest := func(url string) string {
+		return `{"packages":[{"name":"opencv-js","version":"4.14.0","published":"2026-12-01","license":"Apache-2.0","homepage":"","purpose":"",
+"files":[{"path":"opencv.js","url":"` + url + `","sha256":"` + sha + `","size":5}]}]}`
+	}
+	for url, ok := range map[string]bool{
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js":   true,
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-12/opencv.js":  true,
+		"https://github.com/alice/books/releases/download/opencv-js-4.13.0-1/opencv.js":   false,
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0/opencv.js":     false,
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-x/opencv.js":   false,
+		"https://github.com/alice/books/releases/download/other-4.14.0-1/opencv.js":       false,
+		"https://github.com/alice/books/releases/latest/download/opencv.js":               false,
+		"https://example.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js":  false,
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/a/opencv.js": false,
+	} {
+		_, err := Parse([]byte(manifest(url)))
+		if (err == nil) != ok {
+			t.Errorf("%s: err = %v, want ok = %v", url, err, ok)
+		}
+	}
+}

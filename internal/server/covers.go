@@ -155,6 +155,8 @@ func (s *Server) handleSyncCover(w http.ResponseWriter, r *http.Request) {
 
 type cropData struct {
 	ID, Title, Back string
+	// OpenCV は、四隅の自動検出に使う OpenCV.js の URL。ビルドに入っていなければ空(手で合わせるだけ)。
+	OpenCV string
 }
 
 // handleCropPage は、表紙の切り取りの画面(§9)。切り取りは画面の中(js/crop.js)で行い、
@@ -164,6 +166,9 @@ func (s *Server) handleCropPage(w http.ResponseWriter, r *http.Request) {
 	if b == nil {
 		return
 	}
-	s.render(w, r, http.StatusOK, "crop", web.Page{Title: "表紙を設定", Nav: "books", Scripts: []string{"js/crop.js"},
-		Data: cropData{ID: b.ID, Title: b.Title, Back: bookHref(b.ID, "")}})
+	d := cropData{ID: b.ID, Title: b.Title, Back: bookHref(b.ID, "")}
+	if vp, ok := s.ui.Vendor("opencv-js"); ok && vp.Available {
+		d.OpenCV = vp.URL("opencv.js")
+	}
+	s.render(w, r, http.StatusOK, "crop", web.Page{Title: "表紙を設定", Nav: "books", Scripts: []string{"js/crop.js"}, Data: d})
 }

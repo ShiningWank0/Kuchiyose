@@ -53,9 +53,26 @@ var (
 	versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 	shaRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	dateRE    = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+	// GitHub のリリースのファイル(このリポジトリの CI で作った OpenCV.js など)。タグの名前は <名前>-<版>-<作り直しの番号>。
+	releaseRE = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases/download/([a-z0-9._-]+)/[A-Za-z0-9._-]+$`)
 )
 
-// Parse は、manifest.json を読んで確かめる。版は範囲でなく 1 つに固定し、URL は https で、その版を指すこと。
+// urlNamesVersion は、url が版 p.Version のファイルを指すか。npm の CDN の形(<名前>@<版>/…)か、
+// GitHub のリリースの形(タグが <名前>-<版>-<番号>)のどちらか。
+func urlNamesVersion(p Package, url string) bool {
+	if strings.Contains(url, "@"+p.Version+"/") {
+		return true
+	}
+	m := releaseRE.FindStringSubmatch(url)
+	if m == nil {
+		return false
+	}
+	rest, ok := strings.CutPrefix(m[1], p.Name+"-"+p.Version+"-")
+	return ok && rest != "" && strings.Trim(rest, "0123456789") == ""
+}
+
+// Parse は、manifest.json を読んで確かめる。版は範囲でなく 1 つに固定し、URL は https で、その版を指すこと
+// (urlNamesVersion)。
 func Parse(data []byte) (*Manifest, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -86,7 +103,7 @@ func Parse(data []byte) (*Manifest, error) {
 				return nil, fmt.Errorf("manifest: %s: bad path %q", p.Name, f.Path)
 			}
 			paths[clean] = true
-			if !strings.HasPrefix(f.URL, "https://") || !strings.Contains(f.URL, "@"+p.Version+"/") {
+			if !strings.HasPrefix(f.URL, "https://") || !urlNamesVersion(p, f.URL) {
 				return nil, fmt.Errorf("manifest: %s: url must be https and name the version: %q", p.Name, f.URL)
 			}
 			if !shaRE.MatchString(f.SHA256) || f.Size <= 0 {

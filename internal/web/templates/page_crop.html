@@ -2,8 +2,12 @@
 {{define "content"}}
 <div class="topbar"><a class="topbar-back" href="{{.Back}}">{{template "icon-back"}}{{.Title}}</a></div>
 <h1 class="page-title">表紙を設定</h1>
-<div class="crop" id="crop" data-book="{{.ID}}" data-back="{{.Back}}">
+<div class="crop" id="crop" data-book="{{.ID}}" data-back="{{.Back}}"{{with .OpenCV}} data-opencv="{{.}}"{{end}}>
+  {{- if .OpenCV}}
+  <p class="caption">表紙を撮影するか、画像を選択してください。表紙の角を自動で見つけて、歪みを補正して切り抜きます。元の写真は保存しません。</p>
+  {{- else}}
   <p class="caption">表紙を撮影するか、画像を選択してください。四隅の点を表紙の角に合わせると、歪みを補正して切り抜きます。元の写真は保存しません。</p>
+  {{- end}}
   <div class="actions-row">
     <label class="btn btn-primary crop-pick">カメラで撮影<input class="crop-file visually-hidden" type="file" accept="image/*" capture="environment"></label>
     <label class="btn btn-secondary crop-pick">画像を選択<input class="crop-file visually-hidden" type="file" accept="image/*"></label>
@@ -17,7 +21,7 @@
     <button class="crop-handle" type="button" aria-label="右下の角（矢印キーで移動）"></button>
     <button class="crop-handle" type="button" aria-label="左下の角（矢印キーで移動）"></button>
   </div>
-  <p class="crop-hint">{{template "icon-check"}}<span>四隅の点を、指やマウスで表紙の角まで動かしてください。点を選んで矢印キーでも移動できます（Shiftで大きく移動）。</span></p>
+  <p class="crop-hint">{{template "icon-check"}}<span>{{if .OpenCV}}角がずれていれば、点を指やマウスで動かして直せます。{{else}}四隅の点を、指やマウスで表紙の角まで動かしてください。{{end}}点を選んで矢印キーでも移動できます（Shiftで大きく移動）。</span></p>
 
   <p class="crop-status" id="crop-status" role="status" aria-live="polite"></p>
   <div class="actions-row crop-actions">

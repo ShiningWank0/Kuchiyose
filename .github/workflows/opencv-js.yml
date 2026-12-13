@@ -1,0 +1,119 @@
+# OpenCV.js(表紙の四隅の自動検出 §9)を、OpenCV の公式のソースから作る。
+#
+# - 手で動かす(workflow_dispatch)。mode:
+#   - build:   作って確かめるだけ。
+#   - release: 作って、GitHub のリリース(opencv-js-<版>-<作り直しの番号>)に置く。main でだけ動く。
+#              置いたら internal/web/thirdparty/manifest.json に URL と SHA-256 を書く(別の PR)。
+#   - verify:  作って、manifest.json の SHA-256 と同じものが出ることを確かめる。
+# - 作り方を変える PR(この workflow・tools/opencv-js・検出の JS)では、build と同じことをする。
+# - 作るのは tools/opencv-js/ci.sh。ソースは OpenCV のタグのコミットの SHA、emsdk はコンテナのダイジェストで固定し、
+#   ネットワークを切ったコンテナの中で 2 回作って、同じものが出ることを確かめる。
+# - 版を上げるときは AGENTS.md の 4 のとおり(公開から 7 日以上、SHA を 2 つの経路で確かめる)。
+#   OPENCV_COMMIT は `gh api repos/opencv/opencv/git/tags/<タグの SHA>` と
+#   `git ls-remote https://github.com/opencv/opencv.git 'refs/tags/<版>^{}'`、
+#   EMSDK_IMAGE のダイジェストは Docker Hub の API と registry-1.docker.io の manifest で確かめる。
+#   一覧の関数や作り方を変えたら BUILD_REVISION を 1 つ上げる。
+name: opencv-js
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'build / release / verify'
+        type: choice
+        options: [build, release, verify]
+        default: build
+  pull_request:
+    paths:
+      - '.github/workflows/opencv-js.yml'
+      - 'tools/opencv-js/**'
+      - 'internal/web/static/js/crop-detect.js'
+      - 'internal/web/static/js/crop-math.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencv-js-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # OpenCV 4.14.0(タグ 2026-07-18)
+  OPENCV_VERSION: '4.14.0'
+  OPENCV_COMMIT: 0654a42e19215ef25b1d367d822f3c630447e7c7
+  # emscripten/emsdk:6.0.9(2026-09-01)
+  EMSDK_IMAGE: emscripten/emsdk:6.0.9@sha256:96617f27fe16421588241def73908fd348a7f9d260440ed0d00b36dcf7a063cc
+  BUILD_REVISION: '1'
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || inputs.mode != 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build twice, compare, and test the detection
+        run: bash tools/opencv-js/ci.sh "${RUNNER_TEMP}/opencv-js"
+      - name: Compare with manifest.json
+        if: inputs.mode == 'verify'
+        run: |
+          cd "${RUNNER_TEMP}/opencv-js"
+          jq -r '.packages[] | select(.name == "opencv-js") | .files[] | "\(.sha256)  \(.path)"' \
+            "${GITHUB_WORKSPACE}/internal/web/thirdparty/manifest.json" | sort -k2 > want
+          test -s want || { echo "opencv-js is not in manifest.json" >&2; exit 1; }
+          sort -k2 SHA256SUMS > got
+          diff want got
+      - name: Summary
+        if: always()
+        run: |
+          w="${RUNNER_TEMP}/opencv-js"
+          {
+            echo "## OpenCV.js ${OPENCV_VERSION} (build ${BUILD_REVISION})"
+            echo "- OpenCV: \`${OPENCV_COMMIT}\`"
+            echo "- emsdk: \`${EMSDK_IMAGE}\`"
+            echo '```'
+            cat "${w}/SHA256SUMS" 2>/dev/null || true
+            ls -l "${w}/out" 2>/dev/null || true
+            echo '```'
+            cat "${w}/detect.txt" 2>/dev/null || true
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build twice, compare, and test the detection
+        run: bash tools/opencv-js/ci.sh "${RUNNER_TEMP}/opencv-js"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          w="${RUNNER_TEMP}/opencv-js"
+          tag="opencv-js-${OPENCV_VERSION}-${BUILD_REVISION}"
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            echo "${tag} already exists; raise BUILD_REVISION" >&2
+            exit 1
+          fi
+          {
+            echo "OpenCV.js ${OPENCV_VERSION}(表紙の四隅の自動検出に要る関数だけ)。tools/opencv-js/ci.sh で作った。"
+            echo
+            echo "- OpenCV: https://github.com/opencv/opencv/commit/${OPENCV_COMMIT}"
+            echo "- emsdk: ${EMSDK_IMAGE}"
+            echo "- 作った workflow の実行: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- 同じものが出ることは、opencv-js の workflow を mode: verify で動かして確かめられる。"
+            echo
+            echo '```'
+            cat "${w}/SHA256SUMS"
+            echo '```'
+          } > "${w}/notes.md"
+          gh release create "${tag}" --target "${GITHUB_SHA}" --title "OpenCV.js ${OPENCV_VERSION} (build ${BUILD_REVISION})" \
+            --notes-file "${w}/notes.md" "${w}/out/opencv.js" "${w}/out/opencv_js.wasm" "${w}/out/LICENSE"
