@@ -4,7 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** サーバーの internal/identity/identity_test.go と同じテストのベクトルで確かめる。 */
+/**
+ * バイト列の並び(長さ 4 バイト + 中身)を確かめる。公開鍵の欄は中身を問わないので、32 バイトの値で並びだけを見る。
+ * サーバーの ECDSA のテストのベクトルが出たら、その値に替える。
+ */
 class IdentityProtocolTest {
     private val origin = "https://kuchiyose.example.com"
     private val nonce = hex("404142434445464748494a4b4c4d4e4f")

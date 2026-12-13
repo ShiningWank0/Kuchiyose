@@ -31,7 +31,6 @@
     <string name="pairing_status">サーバーが答えませんでした(HTTP %1$d)。</string>
     <string name="pairing_tls">サーバーの証明書を確かめられませんでした。</string>
     <string name="pairing_network">サーバーにつながりませんでした。</string>
-    <string name="pairing_no_ed25519">この端末では、サーバーの署名(Ed25519)を確かめられません。</string>
 
     <!-- 登録した後 -->
     <string name="registered_label">登録したサーバー</string>

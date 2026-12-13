@@ -9,7 +9,6 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
-import app.kuchiyose.identity.Ed25519UnavailableException
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
 import app.kuchiyose.identity.Origin
@@ -158,11 +157,7 @@ class MainActivity : ComponentActivity() {
         val nonce = IdentityVerifier.newNonce()
         val error = when (val result = client.fetch(origin, nonce)) {
             is IdentityClient.Result.Ok -> {
-                val publicKey = try {
-                    IdentityVerifier.verifyPairing(origin, nonce, code, result.response)
-                } catch (e: Ed25519UnavailableException) {
-                    return Outcome.Error(getString(R.string.pairing_no_ed25519))
-                }
+                val publicKey = IdentityVerifier.verifyPairing(origin, nonce, code, result.response)
                 if (publicKey != null) return Outcome.Paired(Registration(origin, publicKey))
                 getString(R.string.pairing_not_this_server)
             }

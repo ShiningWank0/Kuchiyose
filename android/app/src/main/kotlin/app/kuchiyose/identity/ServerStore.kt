@@ -3,7 +3,7 @@ package app.kuchiyose.identity
 import android.content.Context
 import java.util.Base64
 
-/** 登録したサーバー(アドレスと公開鍵)。 */
+/** 登録したサーバー(アドレスと、公開鍵の X.509 SubjectPublicKeyInfo の DER)。 */
 class Registration(val origin: Origin, val publicKey: ByteArray)
 
 /**
