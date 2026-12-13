@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 検索の結果の 1 冊: 題名・副題・著者など・持っているかの確認・「購入予定に追加」。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:descendantFocusability="blocksDescendants"
+    android:orientation="vertical"
+    android:paddingTop="@dimen/space_3"
+    android:paddingBottom="@dimen/space_3">
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/Kuchiyose.Text.H3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/subtitle"
+        style="@style/Kuchiyose.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/line"
+        style="@style/Kuchiyose.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_1" />
+
+    <TextView
+        android:id="@+id/check"
+        style="@style/Kuchiyose.Text.Small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_1" />
+
+    <Button
+        android:id="@+id/add"
+        style="@style/Kuchiyose.Button.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
+        android:focusable="false"
+        android:text="@string/search_add" />
+</LinearLayout>
