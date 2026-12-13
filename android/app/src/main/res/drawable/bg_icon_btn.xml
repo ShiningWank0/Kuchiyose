@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- アイコンのボタン(絞り込み)。墨の 6% の薄い面。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/border">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_control" />
+            <solid android:color="@color/ink_6" />
+        </shape>
+    </item>
+</ripple>

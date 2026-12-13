@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 下線のタブの文字。今のタブは墨、ほかは補足の文字の色(DESIGN.md の 4)。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/text" android:state_selected="true" />
+    <item android:color="@color/text_muted" />
+</selector>

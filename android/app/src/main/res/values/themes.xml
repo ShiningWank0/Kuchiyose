@@ -46,6 +46,68 @@
         <item name="android:textColor">?android:attr/textColorPrimary</item>
     </style>
 
+    <!-- 大きな見出し(本棚・シリーズ など)。明朝(DESIGN.md の 3.1)。 -->
+    <style name="Kuchiyose.Text.Title" parent="">
+        <item name="android:textSize">@dimen/text_title_size</item>
+        <item name="android:lineHeight">@dimen/text_title_line</item>
+        <item name="android:letterSpacing">@dimen/text_title_tracking</item>
+        <item name="android:textFontWeight">@integer/text_title_weight</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:fontFamily">serif</item>
+    </style>
+
+    <!-- 本の画面の書名(H1)。明朝。 -->
+    <style name="Kuchiyose.Text.BookTitle" parent="Kuchiyose.Text.H1">
+        <item name="android:fontFamily">serif</item>
+    </style>
+
+    <style name="Kuchiyose.Text.H3" parent="">
+        <item name="android:textSize">@dimen/text_h3_size</item>
+        <item name="android:lineHeight">@dimen/text_h3_line</item>
+        <item name="android:letterSpacing">@dimen/text_h3_tracking</item>
+        <item name="android:textFontWeight">@integer/text_h3_weight</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Kuchiyose.Text.Small" parent="">
+        <item name="android:textSize">@dimen/text_small_size</item>
+        <item name="android:lineHeight">@dimen/text_small_line</item>
+        <item name="android:letterSpacing">@dimen/text_small_tracking</item>
+        <item name="android:textFontWeight">@integer/text_small_weight</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <!-- 本のカードの題名。補足の大きさで 2 行まで。日本語の題名は明朝にする(画面の処理で替える)。 -->
+    <style name="Kuchiyose.Text.CardTitle" parent="Kuchiyose.Text.Caption">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!-- 下線のタブ。今のタブは墨の太字に朱の下線、ほかは補足の文字の色。 -->
+    <style name="Kuchiyose.Tab" parent="">
+        <item name="android:background">@drawable/bg_tab</item>
+        <item name="android:minHeight">@dimen/size_touch</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/tab_text</item>
+    </style>
+
+    <!-- 検索欄。墨の 6% の面に虫めがね。押すボタンは置かず、打つたびに絞り込む。 -->
+    <style name="Kuchiyose.Search" parent="">
+        <item name="android:background">@drawable/bg_search</item>
+        <item name="android:minHeight">@dimen/size_touch</item>
+        <item name="android:paddingStart">@dimen/space_3</item>
+        <item name="android:paddingEnd">@dimen/space_3</item>
+        <item name="android:drawableStart">@drawable/ic_search</item>
+        <item name="android:drawablePadding">@dimen/space_2</item>
+        <item name="android:textSize">@dimen/text_body_size</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_muted</item>
+    </style>
+
     <!-- ボタン(DESIGN.md の 4)。Material Components は使わず、標準の Button に Drawable で形を付ける。 -->
     <style name="Kuchiyose.Button" parent="">
         <item name="android:minHeight">@dimen/size_control</item>
@@ -69,6 +131,15 @@
         <item name="android:background">@drawable/bg_btn_secondary</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textFontWeight">@integer/text_body_weight</item>
+    </style>
+
+    <!-- 文字だけ: 朱の文字。目立たせない動き(シリーズを開く など)。 -->
+    <style name="Kuchiyose.Button.Text">
+        <item name="android:background">@drawable/bg_text_btn</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="android:textFontWeight">@integer/text_body_weight</item>
+        <item name="android:paddingStart">@dimen/space_2</item>
+        <item name="android:paddingEnd">@dimen/space_2</item>
     </style>
 
     <!-- 入力欄。 -->

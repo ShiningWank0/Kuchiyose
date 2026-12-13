@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 虫めがね(Web の icon-search と同じ形)。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,11a7,7 0,1 0,14 0a7,7 0,1 0,-14 0M20,20l-3.5,-3.5"
+        android:strokeWidth="2"
+        android:strokeColor="@color/text_muted"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

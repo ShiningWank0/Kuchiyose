@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 注意の面(未所持の巻)。面の色に金を 22% 重ねる。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_surface" />
+            <solid android:color="@color/surface" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_surface" />
+            <solid android:color="@color/warning_tint" />
+        </shape>
+    </item>
+</layer-list>

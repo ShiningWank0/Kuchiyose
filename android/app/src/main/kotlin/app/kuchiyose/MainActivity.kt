@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import app.kuchiyose.api.ApiClient
 import app.kuchiyose.api.Session
+import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
 import app.kuchiyose.identity.Origin
@@ -101,7 +102,7 @@ class MainActivity : ComponentActivity() {
         // 登録し直すときも、新しい確かめが通るまでは今の登録を残す。
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
-        findViewById<Button>(R.id.cover_capture).setOnClickListener { startActivity(Intent(this, CoverCaptureActivity::class.java)) }
+        findViewById<Button>(R.id.shelf).setOnClickListener { startActivity(Intent(this, ShelfActivity::class.java)) }
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
         if (justPaired) {
             // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
@@ -293,7 +294,11 @@ class MainActivity : ComponentActivity() {
         worker.execute {
             val outcome = verifyServer(origin, code)
             // 連携できたら、前のサーバーの蔵書データを消す(取り直しは、ログインの後に新しいサーバーから行う)。
-            if (outcome is Outcome.Paired) LibraryDb.get(this).clear()
+            // 送信待ちの表紙も、前のサーバーの本に結び付いているので消す。
+            if (outcome is Outcome.Paired) {
+                LibraryDb.get(this).clear()
+                CoverStore.forApp(this).clear()
+            }
             mainExecutor.execute {
                 if (isDestroyed) return@execute
                 when (outcome) {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 墨の 6% の薄い面(検索欄・アイコンのボタン)。Web の color-mix(text 6%, transparent) と同じ。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.06" android:color="@color/text" />
+</selector>

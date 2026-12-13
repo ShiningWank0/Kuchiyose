@@ -88,14 +88,13 @@
             android:layout_marginTop="@dimen/space_5"
             android:text="@string/book_scan_open" />
 
-        <!-- 表紙の撮影の仮の入口。本の画面ができたら、そこへ移す。 -->
         <Button
-            android:id="@+id/cover_capture"
+            android:id="@+id/shelf"
             style="@style/Kuchiyose.Button.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
-            android:text="@string/cover_open" />
+            android:text="@string/shelf_open" />
 
         <Button
             android:id="@+id/pair_again"

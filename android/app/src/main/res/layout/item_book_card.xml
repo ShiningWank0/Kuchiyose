@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 本のカード: 表紙(布装)を大きく出し、下に題名(2 行まで)と巻・版。枠は付けない。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_text_btn"
+    android:orientation="vertical">
+
+    <app.kuchiyose.ui.ClothCoverView
+        android:id="@+id/cover"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:elevation="@dimen/elevation_1" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/Kuchiyose.Text.CardTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" />
+
+    <TextView
+        android:id="@+id/volume"
+        style="@style/Kuchiyose.Text.Small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end" />
+</LinearLayout>
