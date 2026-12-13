@@ -20,6 +20,11 @@ import app.kuchiyose.isbn.ConsecutiveMatch
 import app.kuchiyose.isbn.Isbn
 import app.kuchiyose.library.LibraryDb
 import app.kuchiyose.library.OwnershipStatus
+import app.kuchiyose.outbox.NewBook
+import app.kuchiyose.outbox.OutboxDb
+import app.kuchiyose.outbox.PendingOverlay
+import app.kuchiyose.outbox.TargetOwnership
+import app.kuchiyose.send.SyncEngine
 import app.kuchiyose.scan.BarcodeAnalyzer
 import app.kuchiyose.scan.CameraScanner
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -30,7 +35,8 @@ import java.util.concurrent.Executors
 /**
  * 本のバーコードを読む画面。今は「確認だけ」のモードだけで、読んでも登録しない。
  * 続けて何冊も読めるよう、読んだ後も閉じずに読み続ける。
- * 所持状況は、端末内の蔵書データ(§17.6)と照らして出す。通信はしないので、オフラインでも出せる。
+ * 所持状況は、端末内の蔵書データ(§17.6)に、まだ送っていない操作を重ねて出す。通信はしないので、オフラインでも出せる。
+ * 読んだ本は、ボタンで「所持として登録」「購入予定に追加」できる(Web の確認の画面と同じ)。登録は操作として貯め、後で送る。
  */
 class BookScanActivity : ComponentActivity() {
     private var scanner: CameraScanner? = null
@@ -100,15 +106,68 @@ class BookScanActivity : ComponentActivity() {
 
     private fun showResult(isbn: String) {
         val origin = ServerStore(this).load()?.origin?.value
-        val db = LibraryDb.get(this)
         worker.execute {
-            val status = if (origin != null && db.isReady(origin)) OwnershipStatus.of(db.findByIsbn(origin, isbn)) else null
+            val status = origin?.let { statusOf(it, isbn) }
             mainExecutor.execute {
                 if (isDestroyed) return@execute
                 findViewById<TextView>(R.id.message).visibility = View.GONE
                 findViewById<View>(R.id.result).visibility = View.VISIBLE
                 findViewById<TextView>(R.id.isbn).text = isbn
                 showStatus(status)
+                showRegister(origin, isbn, status)
+            }
+        }
+    }
+
+    /** 端末内の蔵書データに、まだ送っていない操作を重ねた所持状況。蔵書データがまだ無ければ null。画面の外で呼ぶ。 */
+    private fun statusOf(origin: String, isbn: String): OwnershipStatus? {
+        val db = LibraryDb.get(this)
+        if (!db.isReady(origin)) return null
+        val books = PendingOverlay.apply(db.findByIsbn(origin, isbn), OutboxDb.get(this).all(origin))
+        return OwnershipStatus.of(books.filter { it.isbn == isbn })
+    }
+
+    /**
+     * 登録のボタン。持っていない(か分からない)本は「所持として登録」(主)、持っている・手放した本は
+     * 「このまま登録する」(控えめ。2 冊目として登録する)。どちらの本にも「購入予定に追加」(控えめ)を出す。
+     */
+    private fun showRegister(origin: String?, isbn: String, status: OwnershipStatus?) {
+        val owned = findViewById<Button>(R.id.register_owned)
+        val again = findViewById<Button>(R.id.register_again)
+        val wanted = findViewById<Button>(R.id.register_wanted)
+        findViewById<TextView>(R.id.register_done).visibility = View.GONE
+        if (origin == null) {
+            listOf(owned, again, wanted).forEach { it.visibility = View.GONE }
+            return
+        }
+        val known = status != null && status != OwnershipStatus.NOT_OWNED
+        owned.visibility = if (known) View.GONE else View.VISIBLE
+        again.visibility = if (known) View.VISIBLE else View.GONE
+        wanted.visibility = View.VISIBLE
+        listOf(owned, again, wanted).forEach { it.isEnabled = true }
+        owned.setOnClickListener { register(origin, isbn, TargetOwnership.OWNED, allowDuplicate = false) }
+        again.setOnClickListener { register(origin, isbn, TargetOwnership.OWNED, allowDuplicate = true) }
+        wanted.setOnClickListener { register(origin, isbn, TargetOwnership.WANTED, allowDuplicate = false) }
+    }
+
+    /** 登録を操作として貯め、送る手順に知らせる。所持状況を出し直す。 */
+    private fun register(origin: String, isbn: String, ownership: TargetOwnership, allowDuplicate: Boolean) {
+        val buttons = listOf(R.id.register_owned, R.id.register_again, R.id.register_wanted).map { findViewById<Button>(it) }
+        buttons.forEach { it.isEnabled = false }
+        worker.execute {
+            OutboxDb.get(this).addIsbn(origin, NewBook(isbn = isbn, ownership = ownership), allowDuplicate)
+            val status = statusOf(origin, isbn)
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                SyncEngine.get(this).request()
+                // 別の本を読んでいれば、出し直さない。
+                if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
+                showStatus(status)
+                buttons.forEach { it.visibility = View.GONE }
+                findViewById<TextView>(R.id.register_done).apply {
+                    setText(if (ownership == TargetOwnership.WANTED) R.string.register_wanted_done else R.string.register_owned_done)
+                    visibility = View.VISIBLE
+                }
             }
         }
     }

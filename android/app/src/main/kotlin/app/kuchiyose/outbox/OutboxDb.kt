@@ -56,17 +56,20 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
         throw IllegalStateException("no migration from $oldVersion to $newVersion")
     }
 
-    /** ISBN だけで追加する(§17.1)。仮の本の ID を返す。 */
-    fun addIsbn(origin: String, book: NewBook): String {
+    /**
+     * ISBN だけで追加する(§17.1)。仮の本の ID を返す。
+     * [allowDuplicate] は、持っている本だと分かったうえで「このまま登録する」を選んだとき。
+     */
+    fun addIsbn(origin: String, book: NewBook, allowDuplicate: Boolean = false): String {
         require(book.isbn.length == 13 && book.isbn.all { it in '0'..'9' }) { "isbn must be ISBN-13" }
         require(!book.hasBibliography) { "add_isbn must not have bibliographic fields" }
-        return insertAdd(origin, OpKind.ADD_ISBN, book)
+        return insertAdd(origin, OpKind.ADD_ISBN, book, allowDuplicate)
     }
 
     /** 手入力で追加する(§17.1)。仮の本の ID を返す。 */
     fun addManual(origin: String, book: NewBook): String {
         require(book.title.isNotBlank() || book.isbn.isNotEmpty()) { "add_manual needs a title or an isbn" }
-        return insertAdd(origin, OpKind.ADD_MANUAL, book)
+        return insertAdd(origin, OpKind.ADD_MANUAL, book, allowDuplicate = false)
     }
 
     /** 持ち方を変える。[baseVersion] は端末内の蔵書データの版(仮の ID の本なら無視する)。 */
@@ -261,13 +264,14 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
     /** 表紙のファイル。 */
     fun coverFileOf(op: PendingOp): File? = op.coverFile?.let { File(coverDir, it) }
 
-    private fun insertAdd(origin: String, kind: OpKind, book: NewBook): String {
+    private fun insertAdd(origin: String, kind: OpKind, book: NewBook, allowDuplicate: Boolean): String {
         val json = book.toJson()
         require(json.length < OpRequest.MAX_BODY_CHARS - 512) { "book is too large" }
         val id = Uuid.random()
         val s = book.summary()
         insert(origin, kind, id, provisional = true, baseVersion = null) {
             put("book_json", json)
+            put("allow_duplicate", if (allowDuplicate) 1 else 0)
             put("add_isbn", s.isbn)
             put("add_title", s.title)
             put("add_volume", s.volume)

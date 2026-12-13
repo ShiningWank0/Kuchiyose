@@ -100,6 +100,43 @@
                     android:textIsSelectable="true" />
             </LinearLayout>
 
+            <!-- 登録のボタン(Web の確認の画面と同じ)。持っていない本は「所持として登録」が主、持っている本は「このまま登録する」が控えめ。 -->
+            <Button
+                android:id="@+id/register_owned"
+                style="@style/Kuchiyose.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/register_owned"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/register_again"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/register_again"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/register_wanted"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:text="@string/register_wanted"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/register_done"
+                style="@style/Kuchiyose.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/message"
                 style="@style/Kuchiyose.Text.Body"

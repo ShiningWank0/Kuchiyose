@@ -45,7 +45,7 @@
 
     <!-- 本のバーコードの読み取り -->
     <string name="book_scan_open">所持チェック（バーコード）</string>
-    <string name="book_scan_mode_check">確認モード（登録は行いません）</string>
+    <string name="book_scan_mode_check">確認モード（読み取っただけでは登録しません）</string>
     <string name="book_scan_hint">本の上段バーコード（978 / 979始まり）を枠内に合わせてください。</string>
     <string name="book_scan_second_row">下段のバーコードです。上段（978 / 979始まり）を読み取ってください。</string>
     <string name="book_scan_read">読み取ったISBN</string>
@@ -54,6 +54,11 @@
     <string name="check_owned_ebook">所持しています（電子）</string>
     <string name="check_previously_owned">以前に所持していました</string>
     <string name="check_not_owned">未所持です</string>
+    <string name="register_owned">所持として登録</string>
+    <string name="register_again">このまま登録する</string>
+    <string name="register_wanted">購入予定に追加</string>
+    <string name="register_owned_done">登録しました。</string>
+    <string name="register_wanted_done">購入予定に追加しました。</string>
     <string name="book_scan_close">閉じる</string>
     <string name="book_scan_no_permission">カメラを使えません。端末の設定でカメラを許可してください。</string>
     <string name="book_scan_no_camera">カメラを起動できませんでした。</string>
