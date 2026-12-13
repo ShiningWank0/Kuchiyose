@@ -176,6 +176,43 @@ func foreignLang(lang string) string {
 	}
 }
 
+// languageNames は、言語の符号(ISO 639-1 と 639-2)から、画面に出す言語の名前への表。
+var languageNames = map[string]string{
+	"ja": "日本語", "jpn": "日本語",
+	"en": "英語", "eng": "英語",
+	"zh": "中国語", "zho": "中国語", "chi": "中国語",
+	"ko": "韓国語", "kor": "韓国語",
+	"fr": "フランス語", "fra": "フランス語", "fre": "フランス語",
+	"de": "ドイツ語", "deu": "ドイツ語", "ger": "ドイツ語",
+	"es": "スペイン語", "spa": "スペイン語",
+	"it": "イタリア語", "ita": "イタリア語",
+	"pt": "ポルトガル語", "por": "ポルトガル語",
+	"ru": "ロシア語", "rus": "ロシア語",
+	"nl": "オランダ語", "nld": "オランダ語", "dut": "オランダ語",
+	"la": "ラテン語", "lat": "ラテン語",
+	"ar": "アラビア語", "ara": "アラビア語",
+	"th": "タイ語", "tha": "タイ語",
+	"vi": "ベトナム語", "vie": "ベトナム語",
+	"id": "インドネシア語", "ind": "インドネシア語",
+	"mul": "多言語", "zxx": "言語なし",
+}
+
+// languageName は、言語の符号を言語の名前にする(「ja」「jpn」「ja-JP」は「日本語」)。
+// 表に無い符号は、そのまま返す。
+func languageName(code string) string {
+	c := strings.TrimSpace(code)
+	l := strings.ToLower(c)
+	if n, ok := languageNames[l]; ok {
+		return n
+	}
+	if i := strings.IndexByte(l, '-'); i > 0 {
+		if n, ok := languageNames[l[:i]]; ok {
+			return n
+		}
+	}
+	return c
+}
+
 func rowOf(b *books.Book) bookRow {
 	r := bookRow{ID: b.ID, Href: bookHref(b.ID, ""), Title: b.Title, Series: b.Series, Volume: b.Volume,
 		EditionName: b.EditionName, Cover: books.CoverURL(b), Cloth: clothOf(b.ID), Lang: foreignLang(b.Language)}

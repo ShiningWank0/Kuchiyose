@@ -213,7 +213,7 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 	add("シリーズ", b.Series, "series", false, d.SeriesHref)
 	add("巻", b.Volume, "volume", false, "")
 	add("版", b.EditionName, "edition_name", false, "")
-	add("言語", b.Language, "language", false, "")
+	add("言語", languageName(b.Language), "language", false, "")
 	add("ISBN", b.ISBN, "isbn", true, "")
 	for _, e := range eds {
 		d.Editions = append(d.Editions, rowOf(e))
@@ -308,7 +308,7 @@ func diffValues(mine, now bookValues) []field {
 		{"ISBN", mine.ISBN, now.ISBN}, {"タイトル", mine.Title, now.Title}, {"読み", mine.TitleReading, now.TitleReading},
 		{"サブタイトル", mine.Subtitle, now.Subtitle}, {"シリーズ", mine.Series, now.Series}, {"巻", mine.Volume, now.Volume},
 		{"版", mine.EditionName, now.EditionName}, {"著者", formatAuthors(parseAuthors(mine.Authors), "、"), formatAuthors(parseAuthors(now.Authors), "、")},
-		{"出版社", mine.Publisher, now.Publisher}, {"発売日", mine.ReleaseDate, now.ReleaseDate}, {"言語", mine.Language, now.Language},
+		{"出版社", mine.Publisher, now.Publisher}, {"発売日", mine.ReleaseDate, now.ReleaseDate}, {"言語", languageName(mine.Language), languageName(now.Language)},
 		{"状態", ownershipLabels[books.Ownership(mine.Ownership)], ownershipLabels[books.Ownership(now.Ownership)]},
 		{"紙", yesNo(mine.FormatPaper), yesNo(now.FormatPaper)}, {"電子", yesNo(mine.FormatEbook), yesNo(now.FormatEbook)},
 		{"既読", yesNo(mine.IsRead), yesNo(now.IsRead)}, {"冊数", mine.Copies, now.Copies},
