@@ -43,6 +43,26 @@ class SeriesShelfTest {
     }
 
     @Test
+    fun missingVolumesUpToTheKnownLatestWhenItIsLarger() {
+        val latest = mapOf("onepiece" to 7, "あずまんが大王" to 2)
+        val s = SeriesShelf.byKey(books, "onepiece", latest)!!
+        assertEquals(listOf(2, 4, 6, 7), s.missing)
+        // 所持している最大の巻は所持している本だけで数える(知っている最新の巻では変わらない)。
+        assertEquals(5, s.ownedMax)
+        // 数字の巻を持っていないシリーズも、知っている最新の巻までを数える。
+        assertEquals(listOf(1, 2), SeriesShelf.byKey(books, "あずまんが大王", latest)!!.missing)
+        // all でも同じ。
+        assertEquals(listOf(2, 4, 6, 7), SeriesShelf.all(books, latest).first { it.key == "onepiece" }.missing)
+    }
+
+    @Test
+    fun knownLatestBelowTheOwnedMaxChangesNothing() {
+        assertEquals(listOf(2, 4), SeriesShelf.byKey(books, "onepiece", mapOf("onepiece" to 3))!!.missing)
+        // 知っている最新の巻の無いシリーズは 0 として扱う。
+        assertEquals(emptyList<Int>(), SeriesShelf.byKey(books, "noraがみ", mapOf("onepiece" to 9))!!.missing)
+    }
+
+    @Test
     fun nonNumericVolumesAreListedButNotCounted() {
         val s = SeriesShelf.byKey(books, "あずまんが大王")!!
         assertEquals(0, s.ownedMax)

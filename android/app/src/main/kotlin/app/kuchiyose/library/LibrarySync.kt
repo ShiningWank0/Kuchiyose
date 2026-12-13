@@ -26,7 +26,11 @@ class LibrarySync(private val db: LibraryDb, private val api: ApiClient, private
             // 同じ位置をくり返す答えは、先へ進まないので止める。
             if (page.next != null && page.next == cursor) return Result.FAILED
             db.apply(origin, page)
-            if (page.next == null) return Result.DONE
+            if (page.next == null) {
+                // 取り直しの後に、知っている最新の巻(§12)も取る。失敗しても取り直しは終えたものとする。
+                SeriesLatestSync(db, api, origin).run()
+                return Result.DONE
+            }
             cursor = page.next
         }
         return Result.FAILED

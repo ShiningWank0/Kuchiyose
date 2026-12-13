@@ -12,7 +12,7 @@ class SeriesSummary(
     val books: List<CopyBook>,
     /** 所持している最大の巻。数字の巻が無ければ 0。 */
     val ownedMax: Int,
-    /** 1 巻から [ownedMax] までの、所持していない巻。小さい順に [SeriesShelf.MAX_MISSING] 個まで。 */
+    /** 1 巻から [ownedMax] と知っている最新の巻の大きいほうまでの、所持していない巻。小さい順に [SeriesShelf.MAX_MISSING] 個まで。 */
     val missing: List<Int>,
     /** [missing] に入れきれなかった、所持していない巻の数。 */
     val missingMore: Int,
@@ -20,31 +20,35 @@ class SeriesSummary(
 
 /**
  * 端末内の蔵書データから、シリーズと未所持の巻を作る(§12 の APK。オフラインでも見られる)。
- * サーバーの internal/books/series.go と同じ数え方。ただし、新刊の一覧(知っている最新の巻)は
- * 端末に無いので、未所持の巻は 1 巻から「所持している最大の巻」までで数える。
+ * サーバーの internal/books/series.go と同じ数え方。未所持の巻は、1 巻から「所持している最大の巻」と
+ * 「知っている最新の巻」(新刊の一覧で見つけた巻。端末に置いたもの。LibraryDb.seriesLatest)の大きいほうまでで数える。
+ * 所持している最大の巻は、所持している(owned)本だけで数える。
  */
 object SeriesShelf {
     /** サーバーの MaxMissing と同じ。 */
     const val MAX_MISSING = 300
 
-    /** 所持している本のあるシリーズを、表に出す名前(探す用の形)の順に返す(サーバーの AllSeries と同じ)。 */
-    fun all(books: List<CopyBook>): List<SeriesSummary> =
+    /**
+     * 所持している本のあるシリーズを、表に出す名前(探す用の形)の順に返す(サーバーの AllSeries と同じ)。
+     * [latest] は知っている最新の巻(整えたシリーズ名 → 巻)。無いシリーズは 0。
+     */
+    fun all(books: List<CopyBook>, latest: Map<String, Int> = emptyMap()): List<SeriesSummary> =
         books.filter { it.ownership == Ownership.OWNED && it.seriesNorm.isNotEmpty() }
             .groupBy { it.seriesNorm }
-            .map { (key, bs) -> summary(key, bs) }
+            .map { (key, bs) -> summary(key, bs, latest[key] ?: 0) }
             .sortedWith(compareBy<SeriesSummary> { Normalize.search(it.name) }.thenBy { it.key })
 
     /** シリーズ [key] を返す。所持している本が無ければ null。 */
-    fun byKey(books: List<CopyBook>, key: String): SeriesSummary? {
+    fun byKey(books: List<CopyBook>, key: String, latest: Map<String, Int> = emptyMap()): SeriesSummary? {
         if (key.isEmpty()) return null
         val bs = books.filter { it.ownership == Ownership.OWNED && it.seriesNorm == key }
-        return if (bs.isEmpty()) null else summary(key, bs)
+        return if (bs.isEmpty()) null else summary(key, bs, latest[key] ?: 0)
     }
 
-    private fun summary(key: String, bs: List<CopyBook>): SeriesSummary {
+    private fun summary(key: String, bs: List<CopyBook>, knownLatest: Int): SeriesSummary {
         val numbers = bs.mapNotNull { Normalize.volumeNumber(it.volume) }.toSet()
         val ownedMax = numbers.maxOrNull() ?: 0
-        val (missing, more) = missingVolumes(numbers, ownedMax)
+        val (missing, more) = missingVolumes(numbers, maxOf(ownedMax, knownLatest))
         val sorted = sortVolumes(bs)
         return SeriesSummary(key, nameOf(key, sorted), sorted, ownedMax, missing, more)
     }

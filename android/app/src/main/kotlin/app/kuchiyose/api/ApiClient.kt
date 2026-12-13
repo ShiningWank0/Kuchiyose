@@ -20,11 +20,11 @@ class ApiClient(
     private val timeoutMillis: Int = 15_000,
 ) {
     sealed interface Result {
-        /** 答えが来た。[body] は 2xx のときだけ読む(それ以外は空)。 */
-        data class Response(val code: Int, val contentType: String?, val body: String) : Result
+        /** 答えが来た。[body] は 2xx のときだけ読む(それ以外は空)。[etag] は答えの ETag の見出し(無ければ null)。 */
+        data class Response(val code: Int, val contentType: String?, val body: String, val etag: String? = null) : Result
 
         /** [getBytes] の答え。[body] は 2xx のときだけ読む(それ以外は空)。 */
-        class Bytes(val code: Int, val contentType: String?, val body: ByteArray) : Result
+        class Bytes(val code: Int, val contentType: String?, val body: ByteArray, val etag: String? = null) : Result
 
         /** 本文が [maxBodyBytes] を超えた。 */
         data object TooLarge : Result
@@ -34,6 +34,10 @@ class ApiClient(
     }
 
     fun get(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = text(request("GET", path, maxBodyBytes))
+
+    /** 前の答えの ETag([ifNoneMatch])を If-None-Match に付ける GET。変わっていなければ 304 が返る。 */
+    fun get(path: String, maxBodyBytes: Int, ifNoneMatch: String?): Result =
+        text(request("GET", path, maxBodyBytes, ifNoneMatch = ifNoneMatch))
 
     /** 本文のない POST。 */
     fun post(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = text(request("POST", path, maxBodyBytes))
@@ -46,7 +50,7 @@ class ApiClient(
     fun getBytes(path: String, maxBodyBytes: Int, accept: String): Result = request("GET", path, maxBodyBytes, accept = accept)
 
     private fun text(r: Result): Result =
-        if (r is Result.Bytes) Result.Response(r.code, r.contentType, r.body.toString(Charsets.UTF_8)) else r
+        if (r is Result.Bytes) Result.Response(r.code, r.contentType, r.body.toString(Charsets.UTF_8), r.etag) else r
 
     private fun request(
         method: String,
@@ -55,6 +59,7 @@ class ApiClient(
         contentType: String? = null,
         body: ByteArray = ByteArray(0),
         accept: String = JSON,
+        ifNoneMatch: String? = null,
     ): Result {
         val url = URL(urlFor(origin, path))
         val conn = url.openConnection() as HttpsURLConnection
@@ -65,6 +70,7 @@ class ApiClient(
             conn.readTimeout = timeoutMillis
             conn.useCaches = false
             conn.setRequestProperty("Accept", accept)
+            ifNoneMatch?.let { conn.setRequestProperty("If-None-Match", it) }
             cookieFor(origin.value + "/")?.takeIf { it.isNotEmpty() }?.let { conn.setRequestProperty("Cookie", it) }
             if (method == "POST") {
                 conn.doOutput = true
@@ -73,7 +79,8 @@ class ApiClient(
                 conn.outputStream.use { it.write(body) }
             }
             val code = conn.responseCode
-            if (code !in 200..299) return Result.Bytes(code, conn.contentType, ByteArray(0))
+            val etag = conn.getHeaderField("ETag")
+            if (code !in 200..299) return Result.Bytes(code, conn.contentType, ByteArray(0), etag)
             val out = ByteArrayOutputStream()
             conn.inputStream.use { input ->
                 val buf = ByteArray(8192)
@@ -84,7 +91,7 @@ class ApiClient(
                     if (out.size() > maxBodyBytes) return Result.TooLarge
                 }
             }
-            Result.Bytes(code, conn.contentType, out.toByteArray())
+            Result.Bytes(code, conn.contentType, out.toByteArray(), etag)
         } catch (e: SSLException) {
             Result.Failed(tls = true)
         } catch (e: IOException) {

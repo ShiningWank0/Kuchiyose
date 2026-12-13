@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import app.kuchiyose.library.LibraryDb
 import app.kuchiyose.library.SeriesShelf
 import app.kuchiyose.library.SeriesSummary
 import app.kuchiyose.ui.BookCard
@@ -39,7 +40,9 @@ class SeriesActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         worker.execute {
-            val s = (Loaded.load(this) as? Loaded.Ready)?.let { SeriesShelf.byKey(it.books, key) }
+            val s = (Loaded.load(this) as? Loaded.Ready)?.let {
+                SeriesShelf.byKey(it.books, key, LibraryDb.get(this).seriesLatest(it.origin))
+            }
             mainExecutor.execute { if (!isDestroyed) render(s) }
         }
     }

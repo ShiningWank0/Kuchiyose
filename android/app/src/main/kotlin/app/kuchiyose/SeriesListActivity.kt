@@ -11,6 +11,7 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import app.kuchiyose.library.LibraryDb
 import app.kuchiyose.library.SeriesShelf
 import app.kuchiyose.library.SeriesSummary
 import app.kuchiyose.ui.BookText
@@ -44,7 +45,9 @@ class SeriesListActivity : ComponentActivity() {
         super.onResume()
         worker.execute {
             val l = Loaded.load(this)
-            val series = (l as? Loaded.Ready)?.let { SeriesShelf.all(it.books) }.orEmpty()
+            val series = (l as? Loaded.Ready)?.let {
+                SeriesShelf.all(it.books, LibraryDb.get(this).seriesLatest(it.origin))
+            }.orEmpty()
             mainExecutor.execute {
                 if (isDestroyed) return@execute
                 adapter.series = series
