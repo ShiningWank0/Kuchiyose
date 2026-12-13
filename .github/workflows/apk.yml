@@ -1,0 +1,47 @@
+# APK の単体テストとビルド(署名しない)。android/ かこのファイルが変わったときだけ動く。
+# 署名の鍵には触れない(署名は v* のタグと Environment release の承認のときだけ行う)。
+# Action はコミットの 40 桁の SHA で指し、版をコメントに書く。版を上げるときは、
+# 公開から 7 日以上たった版を選び、SHA を `gh api` と `git ls-remote` の 2 つの経路で確かめる。
+name: apk
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+2'
+      - name: Check the Gradle wrapper jar against the official checksum
+        # Gradle 9.9.3 の公式の値(https://gradle.org/release-checksums/)。
+        run: echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+      - name: Test and build the release APK (R8, not signed)
+        # 依存は gradle/verification-metadata.xml のハッシュで確かめる(合わなければ止まる)。
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
+      - name: Show the APK size
+        run: ls -l app/build/outputs/apk/release/

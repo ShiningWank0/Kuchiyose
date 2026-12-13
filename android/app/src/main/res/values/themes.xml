@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 端末標準のテーマ。ライトとダークは端末の設定に合わせる(DESIGN.md の 10)。 -->
+    <style name="Theme.Kuchiyose" parent="@android:style/Theme.DeviceDefault.DayNight" />
+</resources>
