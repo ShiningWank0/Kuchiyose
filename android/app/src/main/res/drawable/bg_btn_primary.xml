@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主のボタン(その画面でいちばん使う 1 つ)。朱で塗る。使えないときは線の色。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/on_primary">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/radius_control" />
+                    <solid android:color="@color/border" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/radius_control" />
+                    <solid android:color="@color/primary" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

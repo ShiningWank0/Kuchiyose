@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 登録の QR コードを読む画面。カメラのプレビューを端まで出し、下に案内と「やめる」を置く。 -->
+<!-- 連携の QR コードを読む画面。カメラのプレビューを端まで出し、真ん中に枠、下に案内と「キャンセル」を置く。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
@@ -11,13 +11,22 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/scan_preview" />
 
+    <!-- QR コードを合わせる枠。 -->
+    <View
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_scan_guide"
+        android:importantForAccessibility="no" />
+
     <!-- システムバーの分の余白は、この外側に画面の処理で付ける。 -->
     <FrameLayout
         android:id="@+id/panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@color/surface">
+        android:background="@drawable/bg_bottom_sheet"
+        android:elevation="@dimen/elevation_3">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -44,10 +53,10 @@
 
             <Button
                 android:id="@+id/cancel"
+                style="@style/Kuchiyose.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
-                android:minHeight="@dimen/size_control"
                 android:text="@string/scan_cancel" />
         </LinearLayout>
     </FrameLayout>

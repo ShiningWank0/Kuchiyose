@@ -19,7 +19,7 @@
         tools:node="remove" />
 
     <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。
-         バックアップと端末の引っ越しで、手元のデータ(登録したサーバー・写し・ログインの Cookie)を外へ出さない。
+         バックアップと端末の引っ越しで、端末内のデータ(連携したサーバー・蔵書データ・ログインの Cookie)を外へ出さない。
          Android 12 以上では allowBackup="false" だけでは端末の引っ越しが止まらないので、dataExtractionRules でも全部除く。 -->
     <application
         android:allowBackup="false"

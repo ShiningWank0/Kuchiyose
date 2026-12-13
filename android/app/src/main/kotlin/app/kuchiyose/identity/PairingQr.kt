@@ -1,7 +1,7 @@
 package app.kuchiyose.identity
 
 /**
- * Web の「APK を登録」に出る QR コードの中身を分ける。
+ * Web版の「Androidアプリ連携」に出る QR コードの中身を分ける。
  *
  * 中身は `kuchiyose-pair-v1 <オリジン> <区切りなしの登録コード>`(半角の空白 1 つで区切る)。
  * ここでは形だけを見る。アドレスとコードは、手で入れたときと同じ [Origin.parse] と
