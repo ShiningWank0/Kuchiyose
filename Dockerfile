@@ -6,8 +6,8 @@
 #   例: docker run --read-only -v <データのフォルダー>:/data -e KUCHIYOSE_TRUSTED_PROXIES=... ...
 # - 先頭に "# syntax=" は書かない(書くと、固定していないビルド用のイメージを取りにいくため)。
 
-# golang:1.27.4-trixie(go.mod の toolchain と同じ版)
-FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
+# golang:1.27.5-trixie(go.mod の toolchain と同じ版)
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 
 # GOTOOLCHAIN=local: イメージの Go の版が go.mod と違えば、別の版を取りにいかずに止める。
 ENV CGO_ENABLED=0 \
