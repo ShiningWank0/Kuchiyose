@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -255,5 +257,52 @@ func TestCropPage(t *testing.T) {
 	mustContain(t, html, "四隅の点を表紙の角に合わせると", "四隅の点を、指やマウスで表紙の角まで動かしてください。")
 	if w := f.do(req{target: "/vendor/opencv-js/4.14.0/opencv.js"}); w.Code != http.StatusNotFound {
 		t.Errorf("opencv.js without the build: %d", w.Code)
+	}
+}
+
+// Web で本を消す: 「…」のメニュー → 確かめる画面 → 消して本棚へ。表紙のファイルも消え、同期では removed で伝わる。
+func TestDeleteBook(t *testing.T) {
+	f, dir := coverFixture(t)
+	b := addBook(t, f)
+	keep := addBook(t, f)
+	if w := f.do(req{method: http.MethodPost, target: "/api/books/" + b.ID + "/cover", body: testPNG(t, 300, 400), headers: pngHeader}); w.Code != http.StatusOK {
+		t.Fatalf("upload: %d %s", w.Code, w.Body.String())
+	}
+	since := *decodeAs[books.Changes](t, f.do(req{target: "/api/sync/changes?since=0"}).Body.String()).ChangeSeq
+
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `href="/books/`+b.ID+`/delete">削除</a>`)
+	page := f.do(req{target: "/books/" + b.ID + "/delete"})
+	if page.Code != http.StatusOK {
+		t.Fatalf("confirm page: %d", page.Code)
+	}
+	mustContain(t, page.Body.String(), "この本を削除しますか？", "元に戻せません。",
+		`action="/books/`+b.ID+`/delete"`, `href="/books/`+b.ID+`">キャンセル</a>`)
+	assertNoInline(t, page.Body.String())
+
+	loc := location(t, f.post("/books/"+b.ID+"/delete", url.Values{}))
+	if loc != "/?n=deleted" {
+		t.Fatalf("location = %q", loc)
+	}
+	mustContain(t, f.do(req{target: loc}).Body.String(), "削除しました。")
+	if _, err := f.srv.books.Get(t.Context(), b.ID); !errors.Is(err, books.ErrNotFound) {
+		t.Fatalf("still there: %v", err)
+	}
+	if _, err := f.srv.books.Get(t.Context(), keep.ID); err != nil {
+		t.Fatalf("other book: %v", err)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 0 {
+		t.Fatalf("cover files left: %d", len(es))
+	}
+	ch := decodeAs[books.Changes](t, f.do(req{target: "/api/sync/changes?since=" + strconv.FormatInt(since, 10)}).Body.String())
+	if ch.Reset || len(ch.Removed) != 1 || ch.Removed[0] != b.ID || len(ch.Books) != 0 {
+		t.Fatalf("sync after delete: %+v", ch)
+	}
+
+	// もう無い本は 404。
+	if w := f.post("/books/"+b.ID+"/delete", url.Values{}); w.Code != http.StatusNotFound {
+		t.Fatalf("delete again: %d", w.Code)
+	}
+	if w := f.do(req{target: "/books/" + b.ID + "/delete"}); w.Code != http.StatusNotFound {
+		t.Fatalf("confirm page after delete: %d", w.Code)
 	}
 }

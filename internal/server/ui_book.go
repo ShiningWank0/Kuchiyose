@@ -372,6 +372,38 @@ func (s *Server) handleQuick(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type deleteData struct {
+	ID, Title, Back string
+}
+
+// handleDeleteConfirm は、本を消す前に確かめる画面。
+func (s *Server) handleDeleteConfirm(w http.ResponseWriter, r *http.Request) {
+	b := s.bookOr404(w, r)
+	if b == nil {
+		return
+	}
+	d := deleteData{ID: b.ID, Title: b.Title, Back: bookHref(b.ID, "")}
+	if d.Title == "" {
+		d.Title = "（タイトルなし）"
+	}
+	s.render(w, r, http.StatusOK, "delete", web.Page{Title: "本を削除", Nav: "books", Data: d})
+}
+
+// handleDelete は、本を消して本棚に戻る。表紙のファイルも消え、同期では消えた本(removed)として伝わる。
+func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	switch err := s.books.Delete(r.Context(), r.PathValue("id")); {
+	case err == nil:
+		http.Redirect(w, r, "/?n=deleted", http.StatusSeeOther)
+	case errors.Is(err, books.ErrNotFound):
+		s.notFound(w, r)
+	default:
+		s.serverError(w, "delete book", err)
+	}
+}
+
 // handleTag は、タグを付ける・外す(§16.4)。
 func (s *Server) handleTag(w http.ResponseWriter, r *http.Request) {
 	b := s.bookOr404(w, r)

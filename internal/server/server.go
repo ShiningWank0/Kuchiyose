@@ -138,6 +138,8 @@ func New(o Options) *Server {
 	mux.HandleFunc("GET /books/{id}/cover", s.handleCropPage)
 	mux.HandleFunc("POST /books/{id}/quick", s.handleQuick)
 	mux.HandleFunc("POST /books/{id}/tags", s.handleTag)
+	mux.HandleFunc("GET /books/{id}/delete", s.handleDeleteConfirm)
+	mux.HandleFunc("POST /books/{id}/delete", s.handleDelete)
 	mux.HandleFunc("GET /series", s.handleSeries)
 	mux.HandleFunc("POST /books/{id}/refetch", s.handleRefetch)
 	mux.HandleFunc("GET /scan", s.handleScan)

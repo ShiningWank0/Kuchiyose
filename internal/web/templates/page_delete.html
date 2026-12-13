@@ -1,0 +1,10 @@
+{{/* 本の削除の確認: 確かめてから消す。消した本は、同期で端末にも消えたと伝わる(§17.5・§17.6)。 */}}
+{{define "content"}}
+<div class="topbar"><a class="topbar-back" href="{{.Back}}">{{template "icon-back"}}{{.Title}}</a></div>
+<h1 class="page-title">この本を削除しますか？</h1>
+<p class="caption">「{{.Title}}」を削除します。元に戻せません。</p>
+<form class="actions-row" method="post" action="/books/{{.ID}}/delete">
+  <button class="btn btn-danger" type="submit">削除</button>
+  <a class="btn btn-text" href="{{.Back}}">キャンセル</a>
+</form>
+{{end}}
