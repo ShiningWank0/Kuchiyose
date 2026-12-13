@@ -7,7 +7,8 @@ object OpRequest {
 
     fun body(op: PendingOp): String {
         require(op.kind != OpKind.COVER) { "covers are sent to /api/sync/covers" }
-        require(!op.provisional) { "the book has not been added yet" }
+        // 追加は仮の ID のまま送れる(本の ID はサーバーが作る)。仮の ID の本への変更は、追加が反映されるまで送れない。
+        require(op.kind.isAdd || !op.provisional) { "the book has not been added yet" }
         val j = JsonText().string("op_id", op.opId).string("kind", op.kind.wire)
         if (op.kind.isAdd) {
             if (op.allowDuplicate) j.bool("allow_duplicate", true)

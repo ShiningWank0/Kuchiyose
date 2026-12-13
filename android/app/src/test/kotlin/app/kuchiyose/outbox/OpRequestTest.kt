@@ -37,9 +37,10 @@ class OpRequestTest {
         val book = NewBook(isbn = "9784000000017")
         assertFalse(book.hasBibliography)
         assertEquals("""{"isbn":"9784000000017","ownership":"owned"}""", book.toJson())
+        // 追加は仮の ID(provisional)のままで送れる。book_id は送らない。
         assertEquals(
             """{"op_id":"$opId","kind":"add_isbn","book":{"isbn":"9784000000017","ownership":"owned"}}""",
-            OpRequest.body(op(OpKind.ADD_ISBN, bookJson = book.toJson())),
+            OpRequest.body(op(OpKind.ADD_ISBN, bookJson = book.toJson(), provisional = true)),
         )
     }
 

@@ -54,7 +54,7 @@ data class PendingOp(
     val kind: OpKind,
     /** 対象の本。追加では、端末で作った仮の ID。 */
     val bookId: String,
-    /** [bookId] が、まだ送っていない追加の仮の ID か。true の間は送れない(追加が先)。 */
+    /** [bookId] が、まだ反映されていない追加の仮の ID か。追加そのものは送れるが、その本への変更・表紙は追加が先。 */
     val provisional: Boolean,
     /** 変更・削除で、端末が知っていた版。仮の ID の間は null。 */
     val baseVersion: Int?,
