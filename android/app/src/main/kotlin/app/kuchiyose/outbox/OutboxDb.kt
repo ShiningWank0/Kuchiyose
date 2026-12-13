@@ -92,7 +92,14 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
             "SELECT 1 FROM operations WHERE origin = ? AND book_id = ? AND kind = ? AND cover_file = ? AND state = ? LIMIT 1",
             arrayOf(origin, bookId, OpKind.COVER.wire, file.name, OpState.PENDING.name),
         ).use { it.moveToFirst() }
-        if (queued) return
+        if (queued) {
+            // 送る量の見積もりだけ、新しい画像の大きさにする。
+            writableDatabase.execSQL(
+                "UPDATE operations SET bytes = ? WHERE origin = ? AND book_id = ? AND kind = ? AND cover_file = ? AND state = ?",
+                arrayOf<Any>(file.length(), origin, bookId, OpKind.COVER.wire, file.name, OpState.PENDING.name),
+            )
+            return
+        }
         insertChange(origin, OpKind.COVER, bookId, null) {
             put("cover_file", file.name)
             put("bytes", file.length())
@@ -139,6 +146,116 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** 送った結果が食い違った操作を「要確認」に入れる(§17.5)。[review] はサーバーの答えなど(JSON)。 */
+    fun toReview(op: PendingOp, review: String) {
+        writableDatabase.update(
+            "operations",
+            ContentValues().apply {
+                put("state", OpState.REVIEW.name)
+                put("review", review)
+            },
+            "seq = ?",
+            arrayOf(op.seq.toString()),
+        )
+    }
+
+    /**
+     * 要確認の操作を、新しい操作の ID で送り直す(§17.5)。
+     * - 「このまま登録する」: [allowDuplicate] を true にする。
+     * - 「端末側を採用」: [baseVersion] をサーバーの今の版にする。
+     */
+    fun resend(op: PendingOp, allowDuplicate: Boolean = op.allowDuplicate, baseVersion: Int? = op.baseVersion) {
+        writableDatabase.update(
+            "operations",
+            ContentValues().apply {
+                put("op_id", Uuid.random())
+                put("allow_duplicate", if (allowDuplicate) 1 else 0)
+                if (baseVersion != null) put("base_version", baseVersion) else putNull("base_version")
+                put("state", OpState.PENDING.name)
+                putNull("review")
+            },
+            "seq = ?",
+            arrayOf(op.seq.toString()),
+        )
+    }
+
+    /**
+     * 「登録し直す」(§17.5): Web で削除されていた本への変更を、追加に替える。
+     * 本の ID は仮の ID として残し、後に貯めた同じ本の操作も、追加が反映されるまで待たせる。
+     */
+    fun reRegister(op: PendingOp, kind: OpKind, book: NewBook) {
+        require(kind.isAdd)
+        val json = book.toJson()
+        val sum = book.summary()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.update(
+                "operations",
+                ContentValues().apply {
+                    put("op_id", Uuid.random())
+                    put("kind", kind.wire)
+                    put("provisional", 1)
+                    putNull("base_version")
+                    put("allow_duplicate", 1)
+                    put("book_json", json)
+                    put("add_isbn", sum.isbn)
+                    put("add_title", sum.title)
+                    put("add_volume", sum.volume)
+                    put("add_ownership", sum.ownership.wire)
+                    put("add_paper", if (sum.formatPaper) 1 else 0)
+                    put("add_ebook", if (sum.formatEbook) 1 else 0)
+                    put("add_read", if (sum.isRead) 1 else 0)
+                    putNull("ownership")
+                    putNull("is_read")
+                    put("bytes", json.length.toLong() + REQUEST_OVERHEAD)
+                    put("state", OpState.PENDING.name)
+                    putNull("review")
+                },
+                "seq = ?",
+                arrayOf(op.seq.toString()),
+            )
+            db.update(
+                "operations",
+                ContentValues().apply {
+                    put("provisional", 1)
+                    putNull("base_version")
+                },
+                "book_id = ? AND seq > ? AND origin = ?",
+                arrayOf(op.bookId, op.seq.toString(), op.origin),
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * 操作を取り消す(「取り消す」「サーバー側を採用」「破棄する」)。
+     * まだ反映されていない追加を取り消すときは、その本への後の操作(表紙も)も一緒に消す。
+     * 消した操作の表紙のファイルを返す(呼ぶ側が消す)。
+     */
+    fun cancel(op: PendingOp): List<File> {
+        val db = writableDatabase
+        val files = mutableListOf<File>()
+        db.beginTransaction()
+        try {
+            val targets = if (op.kind.isAdd && op.provisional) {
+                all(op.origin).filter { it.seq == op.seq || (it.bookId == op.bookId && it.provisional) }
+            } else {
+                listOf(op)
+            }
+            for (t in targets) {
+                coverFileOf(t)?.let { files.add(it) }
+                db.delete("operations", "seq = ?", arrayOf(t.seq.toString()))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return files
     }
 
     /** 表紙のファイル。 */

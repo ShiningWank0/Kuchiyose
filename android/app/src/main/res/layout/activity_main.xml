@@ -70,6 +70,32 @@
                 android:accessibilityLiveRegion="polite"
                 android:visibility="gone" />
 
+            <!-- 未送信の操作。あれば件数と「今すぐ送信」を出す。 -->
+            <TextView
+                android:id="@+id/pending"
+                style="@style/Kuchiyose.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/send_now"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:text="@string/send_now"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/review"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/login"
                 style="@style/Kuchiyose.Button.Secondary"

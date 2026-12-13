@@ -7,7 +7,7 @@ import java.io.IOException
 
 /**
  * 本ごとの送信待ちの表紙を置く、アプリ専用のフォルダー。1 冊に 1 枚で、撮り直したら新しいものに替える。
- * ファイルの名前は本の ID。送る作り(POST /api/sync/covers)は、送信の仕組みに載せるときに足す。
+ * ファイルの名前は本の ID。送るのは送る手順(SyncEngine)で、送り終えたら消す。
  */
 class CoverStore(private val dir: File) {
     /** 本 [bookId] の表紙として JPEG を保存する。書き終えてから名前を付け替えるので、途中のファイルは .jpg にならない。 */

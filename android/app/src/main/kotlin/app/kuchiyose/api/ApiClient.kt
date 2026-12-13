@@ -35,7 +35,17 @@ class ApiClient(
     /** 本文のない POST。 */
     fun post(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = request("POST", path, maxBodyBytes)
 
-    private fun request(method: String, path: String, maxBodyBytes: Int): Result {
+    /** 本文のある POST([contentType] の [body])。 */
+    fun post(path: String, contentType: String, body: ByteArray, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result =
+        request("POST", path, maxBodyBytes, contentType, body)
+
+    private fun request(
+        method: String,
+        path: String,
+        maxBodyBytes: Int,
+        contentType: String? = null,
+        body: ByteArray = ByteArray(0),
+    ): Result {
         val url = URL(urlFor(origin, path))
         val conn = url.openConnection() as HttpsURLConnection
         return try {
@@ -48,8 +58,9 @@ class ApiClient(
             cookieFor(origin.value + "/")?.takeIf { it.isNotEmpty() }?.let { conn.setRequestProperty("Cookie", it) }
             if (method == "POST") {
                 conn.doOutput = true
-                conn.setFixedLengthStreamingMode(0)
-                conn.outputStream.close()
+                contentType?.let { conn.setRequestProperty("Content-Type", it) }
+                conn.setFixedLengthStreamingMode(body.size)
+                conn.outputStream.use { it.write(body) }
             }
             val code = conn.responseCode
             if (code !in 200..299) return Result.Response(code, conn.contentType, "")

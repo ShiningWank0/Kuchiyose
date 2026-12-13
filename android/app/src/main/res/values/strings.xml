@@ -84,6 +84,50 @@
     <string name="send_mode_confirm">確認してから送信</string>
     <string name="send_mode_never">送信しない</string>
 
+    <!-- 送信 -->
+    <string name="send_pending">未送信：%1$d件</string>
+    <string name="send_now">今すぐ送信</string>
+    <string name="send_now_message">未送信の操作を、回線の設定にかかわらず送信します。</string>
+    <string name="send_running">操作を送信しています…</string>
+    <string name="send_failed">送信できませんでした。次に条件がそろったときに再送信します。</string>
+    <string name="send_confirm_title">送信の確認</string>
+    <string name="send_confirm_network">%1$sで送信しますか？</string>
+    <string name="send_amount_text">文字データ：%1$d件（約%2$s）</string>
+    <string name="send_amount_image">画像：%1$d件（約%2$s）</string>
+    <string name="send_confirm_ok">送信</string>
+    <string name="send_confirm_later">後で</string>
+
+    <!-- 要確認 -->
+    <string name="review_open">要確認（%1$d件）</string>
+    <string name="review_title">要確認</string>
+    <string name="review_help">送信した操作が、Web版での変更と食い違いました。それぞれ、どちらを残すかを選んでください。</string>
+    <string name="review_empty">要確認の操作はありません。</string>
+    <string name="review_what">%1$s：%2$s</string>
+    <string name="review_kind_add">追加</string>
+    <string name="review_kind_ownership">状態の変更</string>
+    <string name="review_kind_read">既読の変更</string>
+    <string name="review_kind_delete">削除</string>
+    <string name="review_kind_cover">表紙</string>
+    <string name="review_duplicate">この本はすでに登録されています。</string>
+    <string name="review_existing">登録済み：%1$d冊</string>
+    <string name="review_changed">送信前にWeb版で変更されていました。</string>
+    <string name="review_device_value">端末：%1$s</string>
+    <string name="review_server_value">サーバー：%1$s</string>
+    <string name="review_deleted">送信前にWeb版で削除されていました。</string>
+    <string name="review_rejected">サーバーが受け付けませんでした。</string>
+    <string name="review_add_anyway">このまま登録する</string>
+    <string name="review_keep_device">端末側を採用</string>
+    <string name="review_keep_server">サーバー側を採用</string>
+    <string name="review_register_again">登録し直す</string>
+    <string name="review_cancel">取り消す</string>
+    <string name="review_discard">破棄する</string>
+    <string name="review_read">既読</string>
+    <string name="review_unread">未読</string>
+    <string name="ownership_owned">所持</string>
+    <string name="ownership_wanted">購入予定</string>
+    <string name="ownership_released">手放した</string>
+    <string name="ownership_unknown">不明</string>
+
     <string name="server_changed">連携したサーバーとは異なるサーバーが応答しました。連携先を変更するまで通信を止めています。</string>
 
     <!-- 表紙の撮影 -->
