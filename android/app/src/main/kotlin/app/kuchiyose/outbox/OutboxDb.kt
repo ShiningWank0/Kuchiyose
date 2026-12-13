@@ -79,12 +79,20 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
     fun delete(origin: String, bookId: String, baseVersion: Int) =
         insertChange(origin, OpKind.DELETE, bookId, baseVersion) {}
 
-    /** 表紙を送る操作を貯める。[file] は [coverDir] の中の JPEG。 */
+    /**
+     * 表紙を送る操作を貯める。[file] は [coverDir] の中の JPEG。
+     * 撮り直して同じファイルを置き換えたときは、まだ送っていない同じファイルの操作があれば足さない(送るときに新しい画像を読む)。
+     */
     fun addCover(origin: String, bookId: String, file: File) {
         require(file.canonicalFile.parentFile == coverDir.canonicalFile && file.name.endsWith(".jpg")) {
             "cover must be a .jpg in the cover folder"
         }
         require(file.isFile) { "cover file is missing" }
+        val queued = readableDatabase.rawQuery(
+            "SELECT 1 FROM operations WHERE origin = ? AND book_id = ? AND kind = ? AND cover_file = ? AND state = ? LIMIT 1",
+            arrayOf(origin, bookId, OpKind.COVER.wire, file.name, OpState.PENDING.name),
+        ).use { it.moveToFirst() }
+        if (queued) return
         insertChange(origin, OpKind.COVER, bookId, null) {
             put("cover_file", file.name)
             put("bytes", file.length())
