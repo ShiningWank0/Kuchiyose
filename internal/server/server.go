@@ -126,7 +126,7 @@ func New(o Options) *Server {
 	mux.HandleFunc("POST /api/releases/{id}/add", s.handleAPIReleaseAdd)
 	mux.HandleFunc("POST /api/releases/{id}/decline", s.handleAPIReleaseDecline)
 	mux.HandleFunc("GET /api/tags", s.handleAPITags)
-	mux.HandleFunc("GET /api/wanted", s.handleAPIWanted)
+	mux.HandleFunc("GET /api/books", s.handleAPIBooks)
 	// Web の画面(ui.go)。静的ファイルも認証の内側で配る。
 	mux.HandleFunc("GET "+web.StaticPrefix, ui.ServeStatic)
 	mux.HandleFunc("GET /{$}", s.handleHome)

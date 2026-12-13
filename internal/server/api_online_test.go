@@ -243,18 +243,18 @@ func TestAPIOnlineNeedsUser(t *testing.T) {
 	}
 }
 
-func TestAPIWanted(t *testing.T) {
+func TestAPIBooks(t *testing.T) {
 	f := newFixture(t, origin)
-	if body := wantStatus(t, f.do(req{target: "/api/wanted"}), http.StatusOK); body != "{\"total\":0,\"books\":[],\"next_offset\":null}\n" {
+	if body := wantStatus(t, f.do(req{target: "/api/books?ownership=wanted"}), http.StatusOK); body != "{\"total\":0,\"books\":[],\"next_offset\":null}\n" {
 		t.Fatalf("empty = %q", body)
 	}
-	c := f.add(t, books.Input{Title: "ちいさな本", TitleReading: "チイサナホン", Ownership: books.Wanted, ReleaseDate: "2027-03",
+	c := f.add(t, books.Input{Title: "ちいさな本", TitleReading: "チイサナホン", Ownership: books.Wanted, ReleaseDate: "2027-03", Publisher: "見本社",
 		Authors: []books.Author{{Name: "山田花子", Role: "著"}}, Tags: []string{"あとで"}})
 	a := f.add(t, books.Input{Title: "あおい本", TitleReading: "アオイホン", Ownership: books.Wanted, FormatEbook: true})
 	b := f.add(t, books.Input{Title: "いろの本", TitleReading: "イロノホン", Ownership: books.Wanted, ReleaseDate: "2026-12"})
 	f.add(t, books.Input{Title: "持っている本", TitleReading: "アアア"}) // 持っている本は入らない
 
-	ids := func(r apiWantedResponse) []string {
+	ids := func(r apiListResponse) []string {
 		var out []string
 		for _, b := range r.Books {
 			out = append(out, b.ID)
@@ -262,34 +262,41 @@ func TestAPIWanted(t *testing.T) {
 		return out
 	}
 	// 既定はタイトルの読みの順(画面と同じ)。
-	got := decodeAs[apiWantedResponse](t, wantStatus(t, f.do(req{target: "/api/wanted"}), http.StatusOK))
+	got := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: "/api/books?ownership=wanted"}), http.StatusOK))
 	if got.Total != 3 || !slices.Equal(ids(got), []string{a.ID, b.ID, c.ID}) || got.NextOffset != nil {
 		t.Fatalf("list = %+v", got)
 	}
 	w := got.Books[2]
 	if w.Ownership != books.Wanted || w.ReleaseDate != "2027-03" || len(w.Authors) != 1 || w.Authors[0].Name != "山田花子" ||
-		w.Title != "ちいさな本" || w.CoverURL != "" {
+		w.Title != "ちいさな本" || w.CoverURL != "" || w.Version != c.Version || !w.FormatPaper || w.Publisher != "見本社" {
 		t.Fatalf("item = %+v", w)
 	}
+	// ownership を省くと持っている本。手放した本も選べる。
+	if got := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: "/api/books"}), http.StatusOK)); got.Total != 1 || got.Books[0].Ownership != books.Owned {
+		t.Fatalf("owned = %+v", got)
+	}
+	if got := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: "/api/books?ownership=released"}), http.StatusOK)); got.Total != 0 {
+		t.Fatalf("released = %+v", got)
+	}
 	// ページ分け。
-	p1 := decodeAs[apiWantedResponse](t, wantStatus(t, f.do(req{target: "/api/wanted?limit=2"}), http.StatusOK))
+	p1 := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: "/api/books?ownership=wanted&limit=2"}), http.StatusOK))
 	if len(p1.Books) != 2 || p1.NextOffset == nil || *p1.NextOffset != 2 {
 		t.Fatalf("page 1 = %+v", p1)
 	}
-	p2 := decodeAs[apiWantedResponse](t, wantStatus(t, f.do(req{target: "/api/wanted?limit=2&offset=2"}), http.StatusOK))
+	p2 := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: "/api/books?ownership=wanted&limit=2&offset=2"}), http.StatusOK))
 	if !slices.Equal(ids(p2), []string{c.ID}) || p2.NextOffset != nil {
 		t.Fatalf("page 2 = %+v", p2)
 	}
 	// 絞り込みと並べ方。
 	for target, want := range map[string][]string{
-		"/api/wanted?sort=released":                        {b.ID, c.ID, a.ID}, // 発売日の分からない本は最後
-		"/api/wanted?sort=title&desc=1":                    {c.ID, b.ID, a.ID},
-		"/api/wanted?format=ebook":                         {a.ID},
-		"/api/wanted?tag=" + "%E3%81%82%E3%81%A8%E3%81%A7": {c.ID}, // あとで
-		"/api/wanted?q=%E3%81%84%E3%82%8D":                 {b.ID}, // いろ
-		"/api/wanted?read=1":                               nil,
+		"/api/books?ownership=wanted&sort=released":                        {b.ID, c.ID, a.ID}, // 発売日の分からない本は最後
+		"/api/books?ownership=wanted&sort=title&desc=1":                    {c.ID, b.ID, a.ID},
+		"/api/books?ownership=wanted&format=ebook":                         {a.ID},
+		"/api/books?ownership=wanted&tag=" + "%E3%81%82%E3%81%A8%E3%81%A7": {c.ID}, // あとで
+		"/api/books?ownership=wanted&q=%E3%81%84%E3%82%8D":                 {b.ID}, // いろ
+		"/api/books?ownership=wanted&read=1":                               nil,
 	} {
-		if got := decodeAs[apiWantedResponse](t, wantStatus(t, f.do(req{target: target}), http.StatusOK)); !slices.Equal(ids(got), want) {
+		if got := decodeAs[apiListResponse](t, wantStatus(t, f.do(req{target: target}), http.StatusOK)); !slices.Equal(ids(got), want) {
 			t.Errorf("%s = %v, want %v", target, ids(got), want)
 		}
 	}
@@ -298,10 +305,14 @@ func TestAPIWanted(t *testing.T) {
 		tooMany += "&tag=t" + strconv.Itoa(i)
 	}
 	for _, q := range []string{"format=x", "read=2", "sort=price", "desc=yes", "limit=0", "limit=" + strconv.Itoa(books.MaxLimit+1),
-		"offset=-1", "ownership=owned", "q=" + strings.Repeat("a", maxTitleQuery+1), tooMany[1:]} {
-		wantStatus(t, f.do(req{target: "/api/wanted?" + q}), http.StatusBadRequest)
+		"offset=-1", "ownership=all", "price=1", "q=" + strings.Repeat("a", maxTitleQuery+1), tooMany[1:]} {
+		wantStatus(t, f.do(req{target: "/api/books?ownership=wanted&" + q}), http.StatusBadRequest)
 	}
-	if w := f.do(req{target: "/api/wanted", noUser: true}); w.Code != http.StatusForbidden {
+	// ownership のほかの値・同じ引数を 2 回は 400。
+	for _, target := range []string{"/api/books?ownership=all", "/api/books?limit=1&limit=2"} {
+		wantStatus(t, f.do(req{target: target}), http.StatusBadRequest)
+	}
+	if w := f.do(req{target: "/api/books?ownership=wanted", noUser: true}); w.Code != http.StatusForbidden {
 		t.Errorf("no user: %d", w.Code)
 	}
 }
