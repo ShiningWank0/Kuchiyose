@@ -2,9 +2,15 @@ package identity
 
 import (
 	"bytes"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,38 +18,57 @@ import (
 	"testing"
 )
 
-// テストのベクトル。APK の側で同じ中身・署名・登録の証明を作れるかを確かめるのに使う。
-// 期待する値は、この実装とは別に、OpenSSL(Ed25519 の署名)と Python の hmac・struct で計算したもの。
+// テストのベクトル。APK の側で、同じ中身・登録の証明を作れるか、署名を確かめられるかを試すのに使う。
+//
+// 鍵は、この実装とは別に OpenSSL で作った P-256 の鍵で、テストのためだけのもの。
+// 署名は OpenSSL(`openssl pkeyutl -sign -digest sha256 -rawin`)で作り、OpenSSL で確かめたもの。
+// ECDSA の署名は作るたびに変わるので、この署名は「確かめると通る」1 組として使う(同じ値を作れるかは試さない)。
+// 中身・登録の証明・指紋は、Python の struct・hmac・hashlib で計算したもの。
 var vector = struct {
-	seed      string // Ed25519 の秘密鍵の種(32 バイト)
-	origin    string
-	nonce     string // クエリに書く形(base64url、パディングなし)
-	nonceHex  string
-	code      string
-	publicKey string
-	idMsg     string
-	signature string
-	pairMsg   string
-	pairProof string
-	finger    string
+	privateKeyPEM string // PKCS #8 の PEM(テスト用の鍵)
+	privateScalar string // 秘密鍵の d(32 バイト)
+	publicKeyDER  string // SubjectPublicKeyInfo の DER(91 バイト)
+	publicKeyB64  string // 応答の public_key(base64url、パディングなし)
+	origin        string
+	nonce         string // クエリに書く形(base64url、パディングなし)
+	nonceHex      string
+	code          string
+	idMsg         string
+	signature     string // ASN.1 DER(70 バイト)
+	signatureB64  string // 応答の signature
+	pairMsg       string
+	pairProof     string
+	finger        string
 }{
-	seed:      "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-	origin:    "https://kuchiyose.example.com",
-	nonce:     "QEFCQ0RFRkdISUpLTE1OTw",
-	nonceHex:  "404142434445464748494a4b4c4d4e4f",
-	code:      "0123456789ABCDEFGHJK",
-	publicKey: "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+	privateKeyPEM: `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgyd+/sIlJpAYuj7vG
+ALbWsLiq9icSlp9U5jmI/RM+BR6hRANCAARrtefRJ531p7I5Zzqq3a9oN7kiKulX
+ClfN0wfLzk6LIvhO94IKW0kMvLOMOfjrXt2Ug7SdidtAW/uM4g7ft/yb
+-----END PRIVATE KEY-----
+`,
+	privateScalar: "c9dfbfb08949a4062e8fbbc600b6d6b0b8aaf62712969f54e63988fd133e051e",
+	publicKeyDER: "3059301306072a8648ce3d020106082a8648ce3d03010703420004" +
+		"6bb5e7d1279df5a7b239673aaaddaf6837b9222ae9570a57cdd307cbce4e8b22" +
+		"f84ef7820a5b490cbcb38c39f8eb5edd9483b49d89db405bfb8ce20edfb7fc9b",
+	publicKeyB64: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa7Xn0Sed9aeyOWc6qt2vaDe5IirpVwpXzdMHy85OiyL4TveCCltJDLyzjDn4617dlIO0nYnbQFv7jOIO37f8mw",
+	origin:       "https://kuchiyose.example.com",
+	nonce:        "QEFCQ0RFRkdISUpLTE1OTw",
+	nonceHex:     "404142434445464748494a4b4c4d4e4f",
+	code:         "0123456789ABCDEFGHJK",
 	idMsg: "00000015" + hex.EncodeToString([]byte("kuchiyose-identity-v1")) +
 		"0000001d" + hex.EncodeToString([]byte("https://kuchiyose.example.com")) +
 		"00000010" + "404142434445464748494a4b4c4d4e4f",
-	signature: "1ba8da1ff0a3d874bcfafeeef834272ff759ceeafcfcc82deac9f5b6a5f03617" +
-		"650826691cbd1877830123e974c9fb69ed63d8ea9cbcbc390131a6e0e664a100",
+	signature: "30440220332690dafec1e4a9515dea125aefd0c064ff7a94f4089113d43cd0114dc7b851" +
+		"02201540e523d73f653d12d38bedcdff7da75245d1f473f49fd9f65a9271d9eed07c",
+	signatureB64: "MEQCIDMmkNr-weSpUV3qElrv0MBk_3qU9AiRE9Q80BFNx7hRAiAVQOUj1z9lPRLTi-3N_32nUkXR9HP0n9n2WpJx2e7QfA",
 	pairMsg: "00000011" + hex.EncodeToString([]byte("kuchiyose-pair-v1")) +
 		"0000001d" + hex.EncodeToString([]byte("https://kuchiyose.example.com")) +
 		"00000010" + "404142434445464748494a4b4c4d4e4f" +
-		"00000020" + "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-	pairProof: "44cc4a41c16c88c334ffcd0def38faba1962871b4b718af6b66eba866812158d",
-	finger:    "SHA256:Vkdap1RjR0wChd9dvyvKtz2mUTWIOem3dIGy6rEHcIw",
+		"0000005b" + "3059301306072a8648ce3d020106082a8648ce3d03010703420004" +
+		"6bb5e7d1279df5a7b239673aaaddaf6837b9222ae9570a57cdd307cbce4e8b22" +
+		"f84ef7820a5b490cbcb38c39f8eb5edd9483b49d89db405bfb8ce20edfb7fc9b",
+	pairProof: "635eacc0d3edc01f8eff41aa2d48507cccfcd6248bee1b980f81c09aec9924c3",
+	finger:    "SHA256:kQ3R7gL3fnmS2OYFugLMiNq5pxSmlxet9h2ZQhyzFCI",
 }
 
 func mustHex(t *testing.T, s string) []byte {
@@ -55,11 +80,29 @@ func mustHex(t *testing.T, s string) []byte {
 	return b
 }
 
+func vectorKey(t *testing.T) *ecdsa.PrivateKey {
+	t.Helper()
+	key, err := parseKey([]byte(vector.privateKeyPEM))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
 func TestVector(t *testing.T) {
-	priv := ed25519.NewKeyFromSeed(mustHex(t, vector.seed))
-	pub := priv.Public().(ed25519.PublicKey)
-	if got := hex.EncodeToString(pub); got != vector.publicKey {
-		t.Fatalf("public key = %s, want %s", got, vector.publicKey)
+	priv := vectorKey(t)
+	if got := hex.EncodeToString(priv.D.FillBytes(make([]byte, 32))); got != vector.privateScalar {
+		t.Fatalf("private scalar = %s", got)
+	}
+	pub, err := PublicKeyDER(&priv.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hex.EncodeToString(pub); got != vector.publicKeyDER {
+		t.Fatalf("public key DER\n got %s\nwant %s", got, vector.publicKeyDER)
+	}
+	if got := Encoding.EncodeToString(pub); got != vector.publicKeyB64 {
+		t.Fatalf("public key base64url = %s", got)
 	}
 
 	nonce, err := ParseNonce(vector.nonce)
@@ -69,16 +112,25 @@ func TestVector(t *testing.T) {
 	if !bytes.Equal(nonce, mustHex(t, vector.nonceHex)) {
 		t.Fatalf("nonce = %x", nonce)
 	}
-
 	if got := hex.EncodeToString(IdentityMessage(vector.origin, nonce)); got != vector.idMsg {
 		t.Errorf("identity message\n got %s\nwant %s", got, vector.idMsg)
 	}
-	sig := Sign(priv, vector.origin, nonce)
-	if got := hex.EncodeToString(sig); got != vector.signature {
-		t.Errorf("signature\n got %s\nwant %s", got, vector.signature)
+
+	// OpenSSL で作った署名を確かめられる。
+	sig := mustHex(t, vector.signature)
+	if got := Encoding.EncodeToString(sig); got != vector.signatureB64 {
+		t.Errorf("signature base64url = %s", got)
 	}
-	if !ed25519.Verify(pub, IdentityMessage(vector.origin, nonce), sig) {
-		t.Error("signature does not verify")
+	if !Verify(pub, vector.origin, nonce, sig) {
+		t.Error("vector signature does not verify")
+	}
+	// この実装で作った署名も確かめられる(値は毎回変わる)。
+	mine, err := Sign(priv, vector.origin, nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Verify(pub, vector.origin, nonce, mine) {
+		t.Error("own signature does not verify")
 	}
 
 	if got := hex.EncodeToString(PairMessage(vector.origin, nonce, pub)); got != vector.pairMsg {
@@ -93,22 +145,34 @@ func TestVector(t *testing.T) {
 }
 
 func TestSignatureBindsOriginAndNonce(t *testing.T) {
-	priv := ed25519.NewKeyFromSeed(mustHex(t, vector.seed))
-	pub := priv.Public().(ed25519.PublicKey)
+	pub := mustHex(t, vector.publicKeyDER)
 	nonce := mustHex(t, vector.nonceHex)
-	sig := Sign(priv, vector.origin, nonce)
+	sig := mustHex(t, vector.signature)
 
 	other := bytes.Clone(nonce)
 	other[0] ^= 1
-	if ed25519.Verify(pub, IdentityMessage("https://evil.example.com", nonce), sig) {
+	if Verify(pub, "https://evil.example.com", nonce, sig) {
 		t.Error("signature verified for another origin")
 	}
-	if ed25519.Verify(pub, IdentityMessage(vector.origin, other), sig) {
+	if Verify(pub, vector.origin, other, sig) {
 		t.Error("signature verified for another nonce")
 	}
-	// 用途の違う中身(登録の証明の中身)では通らない。
-	if ed25519.Verify(pub, PairMessage(vector.origin, nonce, pub), sig) {
+	broken := bytes.Clone(sig)
+	broken[len(broken)-1] ^= 1
+	if Verify(pub, vector.origin, nonce, broken) {
+		t.Error("altered signature verified")
+	}
+	// 用途の違う中身(登録の証明の中身)への署名としては通らない。
+	h := sha256.Sum256(PairMessage(vector.origin, nonce, pub))
+	parsed, _ := x509.ParsePKIXPublicKey(pub)
+	if ecdsa.VerifyASN1(parsed.(*ecdsa.PublicKey), h[:], sig) {
 		t.Error("signature verified for the pair message")
+	}
+	// 別の鍵では通らない。
+	otherKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	otherPub, _ := PublicKeyDER(&otherKey.PublicKey)
+	if Verify(otherPub, vector.origin, nonce, sig) {
+		t.Error("signature verified with another key")
 	}
 
 	proof := PairProof(vector.code, vector.origin, nonce, pub)
@@ -118,9 +182,32 @@ func TestSignatureBindsOriginAndNonce(t *testing.T) {
 	if hmac.Equal(proof, PairProof(vector.code, vector.origin, other, pub)) {
 		t.Error("proof equal for another nonce")
 	}
+	if hmac.Equal(proof, PairProof(vector.code, vector.origin, nonce, otherPub)) {
+		t.Error("proof equal for another public key")
+	}
 }
 
-// 長さを前に付けるので、境目を動かした組み合わせが同じ中身にならない。
+// P-256 でない公開鍵は確かめに使わない。
+func TestVerifyRejectsOtherKeyTypes(t *testing.T) {
+	nonce := mustHex(t, vector.nonceHex)
+	edPub, edPriv, _ := ed25519.GenerateKey(rand.Reader)
+	edDER, err := x509.MarshalPKIXPublicKey(edPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edSig := ed25519.Sign(edPriv, IdentityMessage(vector.origin, nonce))
+	if Verify(edDER, vector.origin, nonce, edSig) {
+		t.Error("Ed25519 key accepted")
+	}
+	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if _, err := PublicKeyDER(&p384.PublicKey); err == nil {
+		t.Error("P-384 key accepted by PublicKeyDER")
+	}
+	if Verify([]byte("not a key"), vector.origin, nonce, mustHex(t, vector.signature)) {
+		t.Error("garbage key accepted")
+	}
+}
+
 func TestMessageIsUnambiguous(t *testing.T) {
 	a := IdentityMessage("https://a.example", []byte("bc"))
 	b := IdentityMessage("https://a.exampleb", []byte("c"))
@@ -236,7 +323,7 @@ func TestLoadOrCreateKey(t *testing.T) {
 	if err != nil || created {
 		t.Fatalf("second load: created=%v err=%v", created, err)
 	}
-	if !key1.Equal(key2) {
+	if !key1.Equal(key2) || key1.Curve != elliptic.P256() {
 		t.Error("reloaded key differs")
 	}
 
@@ -266,5 +353,45 @@ func TestLoadOrCreateKeyRejectsBrokenFile(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if string(data) != "not a key" {
 		t.Fatal("broken key file was overwritten")
+	}
+}
+
+func TestLoadOrCreateKeyRejectsOtherKeyTypes(t *testing.T) {
+	_, edPriv, _ := ed25519.GenerateKey(rand.Reader)
+	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	for name, key := range map[string]any{"ed25519": edPriv, "p384": p384} {
+		dir := t.TempDir()
+		der, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
+		if err := os.WriteFile(filepath.Join(dir, KeyFileName), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadOrCreateKey(dir); err == nil {
+			t.Errorf("%s key accepted", name)
+		}
+	}
+}
+
+// 前の方式の鍵のファイルは読まず、消さず、新しい鍵を別の名前で作る。
+func TestLegacyKeyIsIgnored(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, LegacyKeyFileName)
+	if err := os.WriteFile(legacy, []byte("old key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !LegacyKeyExists(dir) {
+		t.Fatal("legacy key not detected")
+	}
+	if _, created, err := LoadOrCreateKey(dir); err != nil || !created {
+		t.Fatalf("created=%v err=%v", created, err)
+	}
+	if data, err := os.ReadFile(legacy); err != nil || string(data) != "old key" {
+		t.Fatalf("legacy key changed: %q %v", data, err)
+	}
+	if LegacyKeyExists(t.TempDir()) {
+		t.Fatal("legacy key detected in an empty folder")
 	}
 }

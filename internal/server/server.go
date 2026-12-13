@@ -2,7 +2,7 @@
 package server
 
 import (
-	"crypto/ed25519"
+	"crypto/ecdsa"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -30,8 +30,9 @@ const (
 
 // Options は、New に渡すもの。
 type Options struct {
-	DB  *sql.DB
-	Key ed25519.PrivateKey
+	DB *sql.DB
+	// Key は、サーバーの鍵(ECDSA P-256)。
+	Key *ecdsa.PrivateKey
 	// PublicOrigin は、正規化した公開のオリジン。空なら確かめと登録を止める。
 	PublicOrigin string
 	Auth         auth.Config
@@ -53,8 +54,8 @@ type Options struct {
 
 // Server は、kuchiyose の HTTP の処理。
 type Server struct {
-	key     ed25519.PrivateKey
-	pub     ed25519.PublicKey
+	key     *ecdsa.PrivateKey
+	pub     []byte // 公開鍵の SubjectPublicKeyInfo の DER
 	origin  string
 	pairing *identity.PairingStore
 	limiter *ratelimit.Limiter
@@ -82,9 +83,13 @@ func New(o Options) *Server {
 	if err != nil {
 		panic(err) // 埋め込んだファイルの誤りなので、テストで見つかる
 	}
+	pub, err := identity.PublicKeyDER(&o.Key.PublicKey)
+	if err != nil {
+		panic(err) // LoadOrCreateKey は P-256 の鍵しか返さない
+	}
 	s := &Server{
 		key:     o.Key,
-		pub:     o.Key.Public().(ed25519.PublicKey),
+		pub:     pub,
 		origin:  o.PublicOrigin,
 		pairing: &identity.PairingStore{DB: o.DB, Now: o.Now},
 		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
@@ -213,12 +218,18 @@ func (s *Server) handleIdentity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sig, err := identity.Sign(s.key, s.origin, nonce)
+	if err != nil {
+		s.log.Error("sign identity", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
 	resp := identityResponse{
 		App:       identity.AppName,
 		Protocol:  identity.ProtocolVersion,
 		Origin:    s.origin,
 		PublicKey: identity.Encoding.EncodeToString(s.pub),
-		Signature: identity.Encoding.EncodeToString(identity.Sign(s.key, s.origin, nonce)),
+		Signature: identity.Encoding.EncodeToString(sig),
 	}
 	code, ok, err := s.pairing.Active(r.Context())
 	if err != nil {
