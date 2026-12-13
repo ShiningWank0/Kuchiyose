@@ -158,6 +158,7 @@
     <string name="shelf_open">本棚を表示</string>
     <string name="search_open">書名から検索</string>
     <string name="releases_open">新刊</string>
+    <string name="wanted_open">購入予定を表示</string>
     <string name="shelf_title">本棚</string>
     <string name="shelf_count">%1$d冊</string>
     <string name="shelf_tab_owned">所持</string>
@@ -266,4 +267,10 @@
     <string name="releases_empty_answered_title">確認済みの新刊はありません</string>
     <string name="releases_empty_answered_text">「購入予定に追加」か「見送る」を押した新刊が、ここに並びます。</string>
     <string name="list_more">続きを表示</string>
+
+    <!-- 購入予定 -->
+    <string name="wanted_title">購入予定</string>
+    <string name="wanted_count">%1$d冊</string>
+    <string name="wanted_empty">購入予定の本はありません。</string>
+    <string name="wanted_search">書名から検索して購入予定に追加</string>
 </resources>
