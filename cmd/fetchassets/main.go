@@ -1,7 +1,11 @@
 // fetchassets は、Web の外の部品(internal/web/thirdparty/manifest.json)を取ってきて、SHA-256 を確かめて置く。
 // 1 つでも合わなければ、何も残さずに止まる(AGENTS.md の 3)。コンテナのビルドで go build の前に流す。
 //
-//	go run ./cmd/fetchassets
+//	go run ./cmd/fetchassets [-release-repo <持ち主>/<名前>]
+//
+// 一覧の url が release:<タグ>/<ファイル> のものは、このリポジトリの GitHub のリリースから取る。
+// リポジトリは -release-repo か、環境変数 GITHUB_REPOSITORY(GitHub Actions が入れる)で渡す。
+// どちらも無ければ止まる(一覧にリポジトリの名前は書かない)。どこから取っても、中身は SHA-256 で確かめる。
 //
 // 既に置いてあるファイルは、ハッシュが合えば取り直さない。合わなければ取り直す。
 //
@@ -26,6 +30,9 @@ import (
 	"kuchiyose/internal/web/thirdparty"
 )
 
+// releaseBase は、release: の url を取りにいく先(テストでは偽のサーバーにする)。
+var releaseBase = "https://github.com"
+
 // 1 つのファイルの大きさの上限(OpenCV.js の WebAssembly を足しても収まる大きさ)。
 const maxFileBytes = 32 << 20
 
@@ -43,17 +50,22 @@ func (e retryableError) Unwrap() error { return e.err }
 func main() {
 	manifest := flag.String("manifest", "internal/web/thirdparty/manifest.json", "the list of files")
 	dir := flag.String("dir", "internal/web/thirdparty", "where to put the files")
+	releaseRepo := flag.String("release-repo", "", "the repository (owner/name) whose releases hold the release: files (default $GITHUB_REPOSITORY)")
 	flag.Parse()
+	repo := *releaseRepo
+	if repo == "" {
+		repo = os.Getenv("GITHUB_REPOSITORY")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	client := &http.Client{Timeout: 2 * time.Minute}
-	if err := run(ctx, client, *manifest, *dir, os.Stdout); err != nil {
+	if err := run(ctx, client, *manifest, *dir, repo, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "fetchassets:", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, client *http.Client, manifestPath, dir string, log io.Writer) error {
+func run(ctx context.Context, client *http.Client, manifestPath, dir, repo string, log io.Writer) error {
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return err
@@ -62,19 +74,31 @@ func run(ctx context.Context, client *http.Client, manifestPath, dir string, log
 	if err != nil {
 		return err
 	}
+	// 取りにいく前に、全部の url を直しておく(リポジトリが無いときに、途中まで取ってから止まらないように)。
+	urls := map[string]string{}
 	for _, p := range m.Packages {
 		for _, f := range p.Files {
+			u, err := thirdparty.ResolveURL(f.URL, repo, releaseBase)
+			if err != nil {
+				return fmt.Errorf("%s: %w", p.Name, err)
+			}
+			urls[p.Dest(f)] = u
+		}
+	}
+	for _, p := range m.Packages {
+		for _, f := range p.Files {
+			url := urls[p.Dest(f)]
 			dest := filepath.Join(dir, filepath.FromSlash(p.Dest(f)))
 			if have, err := os.ReadFile(dest); err == nil && sum(have) == f.SHA256 {
 				fmt.Fprintf(log, "ok    %s@%s %s\n", p.Name, p.Version, f.Path)
 				continue
 			}
-			body, err := fetchWithRetry(ctx, client, f.URL, log)
+			body, err := fetchWithRetry(ctx, client, url, log)
 			if err != nil {
-				return fmt.Errorf("%s: %w", f.URL, err)
+				return fmt.Errorf("%s: %w", url, err)
 			}
 			if got := sum(body); got != f.SHA256 {
-				return fmt.Errorf("%s: sha256 mismatch: got %s, want %s", f.URL, got, f.SHA256)
+				return fmt.Errorf("%s: sha256 mismatch: got %s, want %s", url, got, f.SHA256)
 			}
 			if err := writeFile(dest, body); err != nil {
 				return err

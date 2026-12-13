@@ -55,7 +55,7 @@ func TestFetchVerifiesAndSkips(t *testing.T) {
 	m := writeManifest(t, dir, srv.URL+"/npm/demo@1.2.3/dist/a.js", hexSum("hello"))
 	out := filepath.Join(dir, "out")
 	var log strings.Builder
-	if err := run(context.Background(), srv.Client(), m, out, &log); err != nil {
+	if err := run(context.Background(), srv.Client(), m, out, "", &log); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(out, "demo", "dist", "a.js"))
@@ -63,12 +63,12 @@ func TestFetchVerifiesAndSkips(t *testing.T) {
 		t.Fatalf("file = %q, %v", got, err)
 	}
 	// 2 回目は、置いてあるファイルのハッシュが合うので取りにいかない。
-	if err := run(context.Background(), srv.Client(), m, out, &log); err != nil || hits != 1 {
+	if err := run(context.Background(), srv.Client(), m, out, "", &log); err != nil || hits != 1 {
 		t.Fatalf("hits = %d, err = %v", hits, err)
 	}
 	// 置いてあるファイルが違えば取り直す。
 	os.WriteFile(filepath.Join(out, "demo", "dist", "a.js"), []byte("tampered"), 0o644)
-	if err := run(context.Background(), srv.Client(), m, out, &log); err != nil || hits != 2 {
+	if err := run(context.Background(), srv.Client(), m, out, "", &log); err != nil || hits != 2 {
 		t.Fatalf("hits = %d, err = %v", hits, err)
 	}
 }
@@ -79,7 +79,7 @@ func TestFetchStopsOnMismatch(t *testing.T) {
 	dir := t.TempDir()
 	m := writeManifest(t, dir, srv.URL+"/npm/demo@1.2.3/dist/a.js", hexSum("hello"))
 	out := filepath.Join(dir, "out")
-	err := run(context.Background(), srv.Client(), m, out, io.Discard)
+	err := run(context.Background(), srv.Client(), m, out, "", io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "sha256 mismatch") {
 		t.Fatalf("err = %v", err)
 	}
@@ -97,7 +97,7 @@ func TestFetchStopsOnHTTPError(t *testing.T) {
 	srv := server(t, "hello", &hits)
 	dir := t.TempDir()
 	m := writeManifest(t, dir, srv.URL+"/npm/demo@1.2.3/dist/missing.js", hexSum("hello"))
-	if err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), io.Discard); err == nil {
+	if err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), "", io.Discard); err == nil {
 		t.Fatal("404 accepted")
 	}
 	// 4xx は問い合わせ直さない。
@@ -136,7 +136,7 @@ func TestFetchRetriesOn5xx(t *testing.T) {
 	dir := t.TempDir()
 	m := writeManifest(t, dir, srv.URL+"/npm/demo@1.2.3/dist/a.js", hexSum("hello"))
 	var log strings.Builder
-	if err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), &log); err != nil {
+	if err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), "", &log); err != nil {
 		t.Fatal(err)
 	}
 	if hits != 2 || !strings.Contains(log.String(), "retry ") {
@@ -150,7 +150,7 @@ func TestFetchGivesUpAfterRetries(t *testing.T) {
 	srv := flaky(t, 100, http.StatusBadGateway, "hello", &hits)
 	dir := t.TempDir()
 	m := writeManifest(t, dir, srv.URL+"/npm/demo@1.2.3/dist/a.js", hexSum("hello"))
-	err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), io.Discard)
+	err := run(context.Background(), srv.Client(), m, filepath.Join(dir, "out"), "", io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "status 502") {
 		t.Fatalf("err = %v", err)
 	}
@@ -169,11 +169,46 @@ func TestFetchRetriesWhenUnreachable(t *testing.T) {
 	dir := t.TempDir()
 	m := writeManifest(t, dir, url, hexSum("hello"))
 	var log strings.Builder
-	if err := run(context.Background(), client, m, filepath.Join(dir, "out"), &log); err == nil {
+	if err := run(context.Background(), client, m, filepath.Join(dir, "out"), "", &log); err == nil {
 		t.Fatal("unreachable server accepted")
 	}
 	if n := strings.Count(log.String(), "retry "); n != len(retryWaits) {
 		t.Errorf("retries = %d, want %d\n%s", n, len(retryWaits), log.String())
+	}
+}
+
+// release:<タグ>/<ファイル> は、渡したリポジトリのリリースから取り、中身は SHA-256 で確かめる。
+// リポジトリを渡さなければ、何も取らずに止まる。
+func TestFetchFromRelease(t *testing.T) {
+	var paths []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path != "/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js" {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, "cv!")
+	}))
+	t.Cleanup(srv.Close)
+	old := releaseBase
+	releaseBase = srv.URL
+	t.Cleanup(func() { releaseBase = old })
+
+	dir := t.TempDir()
+	m := filepath.Join(dir, "manifest.json")
+	os.WriteFile(m, []byte(`{"packages":[{"name":"opencv-js","version":"4.14.0","published":"2026-12-01","license":"Apache-2.0",
+"homepage":"","purpose":"","files":[{"path":"opencv.js","url":"release:opencv-js-4.14.0-1/opencv.js","sha256":"`+hexSum("cv!")+`","size":3}]}]}`), 0o644)
+	out := filepath.Join(dir, "out")
+
+	err := run(context.Background(), srv.Client(), m, out, "", io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-release-repo") || len(paths) != 0 {
+		t.Fatalf("without a repository: err = %v, requests = %v", err, paths)
+	}
+	if err := run(context.Background(), srv.Client(), m, out, "alice/books", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(out, "opencv-js", "opencv.js")); err != nil || string(got) != "cv!" {
+		t.Fatalf("file = %q, %v", got, err)
 	}
 }
 

@@ -3,7 +3,8 @@
 # - 手で動かす(workflow_dispatch)。mode:
 #   - build:   作って確かめるだけ。
 #   - release: 作って、GitHub のリリース(opencv-js-<版>-<作り直しの番号>)に置く。main でだけ動く。
-#              置いたら internal/web/thirdparty/manifest.json に URL と SHA-256 を書く(別の PR)。
+#              置いたら internal/web/thirdparty/manifest.json に、url を release:<タグ>/<ファイル> の形で、
+#              SHA-256 と一緒に書く(別の PR。リポジトリの名前は書かない)。
 #   - verify:  作って、manifest.json の SHA-256 と同じものが出ることを確かめる。
 # - 作り方を変える PR(この workflow・tools/opencv-js・検出の JS)では、build と同じことをする。
 # - 作るのは tools/opencv-js/ci.sh。ソースは OpenCV のタグのコミットの SHA、emsdk はコンテナのダイジェストで固定し、
@@ -106,6 +107,9 @@ jobs:
           {
             echo "OpenCV.js ${OPENCV_VERSION}(表紙の四隅の自動検出に要る関数だけ)。tools/opencv-js/ci.sh で作った。"
             echo
+            echo "ライセンス: OpenCV は Apache-2.0(LICENSE)。opencv.js・opencv_js.wasm には Emscripten の出力"
+            echo "(MIT/NCSA、LICENSE-emscripten)と musl libc(MIT、COPYRIGHT-musl)が入る。"
+            echo
             echo "- OpenCV: https://github.com/opencv/opencv/commit/${OPENCV_COMMIT}"
             echo "- emsdk: ${EMSDK_IMAGE}"
             echo "- 作った workflow の実行: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -116,4 +120,5 @@ jobs:
             echo '```'
           } > "${w}/notes.md"
           gh release create "${tag}" --target "${GITHUB_SHA}" --title "OpenCV.js ${OPENCV_VERSION} (build ${BUILD_REVISION})" \
-            --notes-file "${w}/notes.md" "${w}/out/opencv.js" "${w}/out/opencv_js.wasm" "${w}/out/LICENSE"
+            --notes-file "${w}/notes.md" "${w}/out/opencv.js" "${w}/out/opencv_js.wasm" \
+            "${w}/out/LICENSE" "${w}/out/LICENSE-emscripten" "${w}/out/COPYRIGHT-musl"

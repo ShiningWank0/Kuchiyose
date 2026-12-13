@@ -28,6 +28,8 @@ type VendorPackage struct {
 	Name, Version, Published, License, Homepage, Purpose string
 	// Available は、ファイルが全部そろって埋め込まれていること。go test やコンテナの外のビルドでは false。
 	Available bool
+	// Includes は、この部品の中に入っている別の OSS(著作権表示のファイルは Path)。
+	Includes []thirdparty.Include
 }
 
 // URL は、部品の中のパス p を配る URL を返す。
@@ -54,7 +56,7 @@ func loadVendorFrom(m *thirdparty.Manifest, fsys fs.FS) (*vendorSet, error) {
 	vs := &vendorSet{files: map[string]*asset{}}
 	for _, p := range m.Packages {
 		vp := VendorPackage{Name: p.Name, Version: p.Version, Published: p.Published, License: p.License,
-			Homepage: p.Homepage, Purpose: p.Purpose, Available: true}
+			Homepage: p.Homepage, Purpose: p.Purpose, Available: true, Includes: p.Includes}
 		found := map[string]*asset{}
 		for _, f := range p.Files {
 			body, err := fs.ReadFile(fsys, p.Dest(f))

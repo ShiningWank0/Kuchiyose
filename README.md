@@ -25,6 +25,14 @@ flowchart LR
 - ログイン: kuchiyose はパスワードを持たず、前段の認証プロキシ(Pangolin、Authelia、oauth2-proxy など)のログインを使う。
 - Android アプリ: Android 15 以上。Web の画面を包まず、軽いネイティブアプリとして作る。
 
+## コンテナを作る
+
+```sh
+docker build --build-arg RELEASE_REPO=<持ち主>/<リポジトリ> --tag kuchiyose .
+```
+
+Web の外の部品は、ビルドのときに取ってきて SHA-256 を確かめます。このリポジトリの CI で作った部品(OpenCV.js)は GitHub のリリースに置いてあり、`RELEASE_REPO` にそのリリースのあるリポジトリを渡す必要があります。
+
 ## 文書
 
 | 文書 | 中身 |

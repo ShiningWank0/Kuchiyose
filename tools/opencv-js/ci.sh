@@ -42,7 +42,7 @@ for n in 1 2; do
     -e SOURCE_DATE_EPOCH="${epoch}" -e PYTHONHASHSEED=0 \
     -v "${src}:/src" -v "${repo}/tools/opencv-js:/tools:ro" -v "${work}/out${n}:/out" \
     -w /src "${EMSDK_IMAGE}" sh /tools/build.sh /out
-  (cd "${work}/out${n}" && sha256sum opencv.js opencv_js.wasm LICENSE) > "${work}/sums${n}"
+  (cd "${work}/out${n}" && sha256sum opencv.js opencv_js.wasm LICENSE LICENSE-emscripten COPYRIGHT-musl) > "${work}/sums${n}"
   echo "::endgroup::"
 done
 cat "${work}/sums1"

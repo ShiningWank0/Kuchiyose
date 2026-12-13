@@ -22,6 +22,14 @@
       <td>{{.Purpose}}{{if not .Available}}（このビルドには含まれていません）{{end}}</td>
       <td>{{if .Available}}<a href="{{.URL "LICENSE"}}">{{.License}}</a>{{else}}{{.License}}{{end}}</td>
     </tr>
+    {{- if .Available}}{{$p := .}}{{range .Includes}}
+    <tr>
+      <td>{{if .Homepage}}<a href="{{.Homepage}}" rel="noreferrer">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+      <td class="num"></td>
+      <td>{{$p.Name}}に含まれる</td>
+      <td><a href="{{$p.URL .Path}}">{{.License}}</a></td>
+    </tr>
+    {{- end}}{{end}}
     {{- end}}
     {{- range .Modules}}
     <tr><td>{{.Path}}</td><td class="num">{{.Version}}</td><td>サーバー</td><td></td></tr>

@@ -3,7 +3,9 @@
 #
 #   sh build.sh <出す先のフォルダー>
 #
-# 出すもの: opencv.js(UMD の JS)と opencv_js.wasm(WebAssembly。別のファイル)。
+# 出すもの: opencv.js(UMD の JS)と opencv_js.wasm(WebAssembly。別のファイル)と、一緒に配る著作権表示:
+#   LICENSE(OpenCV、Apache-2.0)、LICENSE-emscripten(JS の糸と wasm に入る Emscripten の部分、MIT/NCSA)、
+#   COPYRIGHT-musl(wasm に入る musl libc、MIT)。後の 2 つはコンテナの中の emscripten から写す。
 # - --disable_single_file: WebAssembly を JS に埋め込まない(CSP の 'wasm-unsafe-eval' だけで読めるように)。
 # - DYNAMIC_EXECUTION=0: embind が new Function・eval を使わない形にする(CSP に 'unsafe-eval' を足さない)。
 # - Emscripten 4.0.20 からの embind は C++17 が要る(OpenCV の modules/js/CMakeLists.txt が確かめる)。
@@ -32,6 +34,9 @@ emcmake python3 ./platforms/js/build_js.py "${build}" \
 mkdir -p "${out}"
 cp "${build}/bin/opencv.js" "${build}/bin/opencv_js.wasm" "${out}/"
 cp ./LICENSE "${out}/LICENSE"
+emscripten="$(dirname "$(command -v emcc)")"
+cp "${emscripten}/LICENSE" "${out}/LICENSE-emscripten"
+cp "${emscripten}/system/lib/libc/musl/COPYRIGHT" "${out}/COPYRIGHT-musl"
 # CSP で止まる書き方が残っていないこと。
 if grep -nE 'new Function\(|[^A-Za-z_.]eval\(' "${out}/opencv.js"; then
   echo "opencv.js uses new Function or eval" >&2

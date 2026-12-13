@@ -20,7 +20,10 @@ RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY internal ./internal
 # Web の外の部品(internal/web/thirdparty/manifest.json)を取ってきて、SHA-256 を確かめる。合わなければここで止まる。
-RUN go run ./cmd/fetchassets
+# 一覧の release: のファイル(このリポジトリの CI で作った OpenCV.js)は、RELEASE_REPO(<持ち主>/<名前>)の
+# GitHub のリリースから取る。一覧に release: のファイルがあるのに渡さなければ、ここで止まる。
+ARG RELEASE_REPO=
+RUN go run ./cmd/fetchassets -release-repo="${RELEASE_REPO}"
 # アプリの版(「このアプリについて」と、情報源に名乗る User-Agent に入る)。
 ARG VERSION=dev
 RUN go build -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/kuchiyose ./cmd/kuchiyose \

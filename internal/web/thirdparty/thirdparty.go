@@ -34,6 +34,18 @@ type Package struct {
 	Homepage  string `json:"homepage"`
 	Purpose   string `json:"purpose"`
 	Files     []File `json:"files"`
+	// Includes は、この部品の中に入っている別の OSS(OpenCV.js の中の Emscripten・musl など)。
+	// 著作権表示のファイルは、この部品のファイルとして一緒に配る。
+	Includes []Include `json:"includes,omitempty"`
+}
+
+// Include は、部品の中に入っている別の OSS の 1 つ。
+type Include struct {
+	Name     string `json:"name"`
+	License  string `json:"license"`
+	Homepage string `json:"homepage"`
+	// 著作権表示のファイルの、部品の中のパス(Files のどれか)。
+	Path string `json:"path"`
 }
 
 // File は、部品の 1 つのファイル。
@@ -53,15 +65,20 @@ var (
 	versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 	shaRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	dateRE    = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
-	// GitHub のリリースのファイル(このリポジトリの CI で作った OpenCV.js など)。タグの名前は <名前>-<版>-<作り直しの番号>。
-	releaseRE = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases/download/([a-z0-9._-]+)/[A-Za-z0-9._-]+$`)
+	// このリポジトリの GitHub のリリースのファイル(CI で作った OpenCV.js など)。release:<タグ>/<ファイル> と書き、
+	// リポジトリの名前は書かない(取るときに ResolveURL で補う)。タグの名前は <名前>-<版>-<作り直しの番号>。
+	releaseRE = regexp.MustCompile(`^` + ReleasePrefix + `([a-z0-9._-]+)/([A-Za-z0-9._-]+)$`)
+	repoRE    = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
 )
 
-// urlNamesVersion は、url が版 p.Version のファイルを指すか。npm の CDN の形(<名前>@<版>/…)か、
-// GitHub のリリースの形(タグが <名前>-<版>-<番号>)のどちらか。
+// ReleasePrefix は、このリポジトリのリリースを指す url の頭。
+const ReleasePrefix = "release:"
+
+// urlNamesVersion は、url が版 p.Version のファイルを指すか。https の npm の CDN の形(<名前>@<版>/…)か、
+// このリポジトリのリリースの形(release:<名前>-<版>-<番号>/<ファイル>)のどちらか。
 func urlNamesVersion(p Package, url string) bool {
-	if strings.Contains(url, "@"+p.Version+"/") {
-		return true
+	if strings.HasPrefix(url, "https://") {
+		return strings.Contains(url, "@"+p.Version+"/")
 	}
 	m := releaseRE.FindStringSubmatch(url)
 	if m == nil {
@@ -69,6 +86,23 @@ func urlNamesVersion(p Package, url string) bool {
 	}
 	rest, ok := strings.CutPrefix(m[1], p.Name+"-"+p.Version+"-")
 	return ok && rest != "" && strings.Trim(rest, "0123456789") == ""
+}
+
+// ResolveURL は、一覧の url を取りにいく URL にする。release:<タグ>/<ファイル> は、リポジトリ repo
+// (<持ち主>/<名前>)のリリースのファイルの URL(base/<repo>/releases/download/<タグ>/<ファイル>)にする。
+// base は普通は https://github.com。ほかの url はそのまま返す。
+func ResolveURL(url, repo, base string) (string, error) {
+	m := releaseRE.FindStringSubmatch(url)
+	if m == nil {
+		return url, nil
+	}
+	if repo == "" {
+		return "", fmt.Errorf("%s is a release of this repository: pass the repository (owner/name) with -release-repo or GITHUB_REPOSITORY", url)
+	}
+	if !repoRE.MatchString(repo) {
+		return "", fmt.Errorf("bad repository %q: want owner/name", repo)
+	}
+	return base + "/" + repo + "/releases/download/" + m[1] + "/" + m[2], nil
 }
 
 // Parse は、manifest.json を読んで確かめる。版は範囲でなく 1 つに固定し、URL は https で、その版を指すこと
@@ -103,11 +137,16 @@ func Parse(data []byte) (*Manifest, error) {
 				return nil, fmt.Errorf("manifest: %s: bad path %q", p.Name, f.Path)
 			}
 			paths[clean] = true
-			if !strings.HasPrefix(f.URL, "https://") || !urlNamesVersion(p, f.URL) {
-				return nil, fmt.Errorf("manifest: %s: url must be https and name the version: %q", p.Name, f.URL)
+			if !urlNamesVersion(p, f.URL) {
+				return nil, fmt.Errorf("manifest: %s: url must be https or %s, and name the version: %q", p.Name, ReleasePrefix, f.URL)
 			}
 			if !shaRE.MatchString(f.SHA256) || f.Size <= 0 {
 				return nil, fmt.Errorf("manifest: %s: bad sha256 or size for %s", p.Name, f.Path)
+			}
+		}
+		for _, in := range p.Includes {
+			if in.Name == "" || in.License == "" || !paths[in.Path] {
+				return nil, fmt.Errorf("manifest: %s: include %q needs a name, a license and one of the files as its path", p.Name, in.Name)
 			}
 		}
 	}
