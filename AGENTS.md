@@ -1,6 +1,6 @@
 # AGENTS.md
 
-このリポジトリで作業するエージェント(と人)の決まり。仕様は [docs/spec.md](docs/spec.md)、見た目は [DESIGN.md](DESIGN.md) にある。
+このリポジトリで作業するエージェント(と人)の決まり。見た目は [DESIGN.md](DESIGN.md) にある。
 
 ## 1. 公開リポジトリであること
 
@@ -52,4 +52,4 @@
 ## 6. GitHub Actions
 
 - `pull_request_target`・`workflow_run`・`issue_comment` のきっかけは使わない。
-- PR やブランチの workflow は、APK の署名の鍵に触れない。署名は `v*` のタグと Environment `release` の承認のときだけ行う([docs/spec.md の §20](docs/spec.md#20-apk-の署名の鍵))。
+- PR やブランチの workflow は、APK の署名の鍵に触れない。署名は `v*` のタグと Environment `release` の承認のときだけ行う。
