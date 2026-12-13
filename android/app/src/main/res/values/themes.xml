@@ -13,7 +13,7 @@
     </style>
 
     <!-- 本文の文字(DESIGN.md の 3.4)。 -->
-    <style name="Kuchiyose.Text.Body">
+    <style name="Kuchiyose.Text.Body" parent="">
         <item name="android:textSize">@dimen/text_body_size</item>
         <item name="android:lineHeight">@dimen/text_body_line</item>
         <item name="android:letterSpacing">@dimen/text_body_tracking</item>
