@@ -221,3 +221,29 @@ func TestCoversOnPages(t *testing.T) {
 		`<img class="cover book-cover" src="/covers/`+b.ID+`?v=`, `alt="表紙のある本 の表紙"`)
 	mustContain(t, f.do(req{target: "/books/" + blank.ID}).Body.String(), `<div class="cover cover-blank book-cover" aria-hidden="true">表紙の無い本</div>`)
 }
+
+func TestCropPage(t *testing.T) {
+	f, _ := coverFixture(t)
+	b := addBook(t, f)
+	// 本の画面から入る。
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `<a class="btn btn-secondary" href="/books/`+b.ID+`/cover">表紙を撮る</a>`)
+
+	html := f.do(req{target: "/books/" + b.ID + "/cover"}).Body.String()
+	mustContain(t, html, `<h1 class="page-title">表紙を撮る</h1>`,
+		`id="crop" data-book="`+b.ID+`" data-back="/books/`+b.ID+`"`,
+		`accept="image/*" capture="environment"`, `<script type="module" src="/static/js/crop.js?v=`)
+	if n := strings.Count(html, `class="crop-handle"`); n != 4 {
+		t.Errorf("handles = %d", n)
+	}
+	assertNoInline(t, html)
+	if w := f.do(req{target: "/books/nope/cover"}); w.Code != http.StatusNotFound {
+		t.Errorf("unknown book: %d", w.Code)
+	}
+
+	// 切り取りの画面から送った後に戻る先の知らせ。
+	mustContain(t, f.do(req{target: "/books/" + b.ID + "?n=coversaved"}).Body.String(), "表紙を保存しました。")
+	// 計算の部品も配る(crop.js が読み込む)。
+	if w := f.do(req{target: "/static/js/crop-math.js"}); w.Code != http.StatusOK {
+		t.Errorf("crop-math.js: %d", w.Code)
+	}
+}

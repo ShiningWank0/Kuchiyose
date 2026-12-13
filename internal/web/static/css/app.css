@@ -1584,3 +1584,104 @@ img.cover {
   margin: var(--space-5) 0 var(--space-2);
   font-size: var(--text-h3-size);
 }
+
+/* ---------- 表紙の切り取り ---------- */
+
+.crop-pick {
+  position: relative;
+  cursor: pointer;
+}
+
+/* 選んだファイルの欄は隠し、ラベルをボタンに見せる。キーボードで選んだときはラベルに輪を出す。 */
+.crop-pick:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.crop-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-4) auto var(--space-2);
+  /* 点を動かすときに画面が動かないように。 */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.crop-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: var(--radius-cover);
+}
+
+.crop-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.crop-frame polygon {
+  fill: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  stroke: var(--color-primary);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 押せる所は 44px。見える点は真ん中の小さな丸。 */
+.crop-handle {
+  position: absolute;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.crop-handle::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: var(--shadow-2);
+}
+
+.crop-handle:active {
+  cursor: grabbing;
+}
+
+.crop-handle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 0;
+}
+
+.crop-hint,
+.crop-actions {
+  display: none;
+}
+
+.crop-ready .crop-hint {
+  display: block;
+}
+
+.crop-ready .crop-actions {
+  display: flex;
+}
+
+.crop-status:empty {
+  display: none;
+}
+
+.crop-error {
+  color: var(--color-danger);
+}
