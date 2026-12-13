@@ -582,3 +582,12 @@ func TestListSearchControls(t *testing.T) {
 	html = f.do(req{target: "/?format=ebook&read=0&sort=released&desc=1"}).Body.String()
 	mustContain(t, html, `<summary class="icon-btn is-on"`, `<p class="sort-line">発売日の順(逆) ・ 電子 ・ まだ読んでいない</p>`, `>条件を外す</a>`)
 }
+
+// 布装の表紙の縦組みの題名で、1〜2 桁の数字と「!」を縦中横にする。題名の文字(カード・本の画面の見出し)はそのまま。
+func TestClothTitleUpright(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "なりたい! 12 と 345"})
+	want := `<span class="cover-cloth-title">なりたい<span class="tcy">!</span> <span class="tcy">12</span> と 345</span>`
+	mustContain(t, f.do(req{target: "/"}).Body.String(), want, `<span class="book-card-title">なりたい! 12 と 345</span>`)
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), want, `<h1 class="book-title">なりたい! 12 と 345</h1>`)
+}

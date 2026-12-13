@@ -46,7 +46,10 @@
 {{- else}}{{template "cloth" .}}{{end}}
 {{- end}}
 
-{{define "cloth"}}<span class="cover cover-cloth cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true"><span class="cover-cloth-title">{{.Title}}</span></span>{{end}}
+{{define "cloth"}}<span class="cover cover-cloth cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true">{{template "cloth-title" .Title}}</span>{{end}}
+
+{{/* 縦組みで立てる所(1〜2 桁の数字・「!」「?」)を縦中横にする。洋書(lang つき)は横組みなので効かない。 */}}
+{{define "cloth-title"}}<span class="cover-cloth-title">{{range tate .}}{{if .Up}}<span class="tcy">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}</span>{{end}}
 
 {{define "pager"}}
 {{- if or .PrevHref .NextHref}}

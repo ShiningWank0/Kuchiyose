@@ -986,6 +986,12 @@ input[type="radio"] {
   overflow: hidden;
 }
 
+/* 縦組みの中の 1〜2 桁の数字と「!」「?」は、横に寝かせず 1 字分の幅に立てる(縦中横)。 */
+.cover-cloth:not([lang]) .tcy {
+  text-combine-upright: all;
+  letter-spacing: 0;
+}
+
 .cloth-ai {
   background: var(--color-cloth-ai);
 }

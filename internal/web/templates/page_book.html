@@ -19,7 +19,7 @@
     {{- if .Cover}}
     <img class="cover book-cover" src="{{.Cover}}" alt="{{.Title}} の表紙" width="400" height="600">
     {{- else}}
-    <span class="cover cover-cloth book-cover cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true"><span class="cover-cloth-title">{{.Title}}</span></span>
+    <span class="cover cover-cloth book-cover cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true">{{template "cloth-title" .Title}}</span>
     {{- end}}
     <div class="book-head-main">
       <h1 class="book-title"{{with .Lang}} lang="{{.}}"{{end}}>{{.Title}}</h1>
