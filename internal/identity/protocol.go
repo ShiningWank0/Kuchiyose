@@ -1,8 +1,13 @@
 // Package identity は、APK がサーバーを確かめるための仕組み(仕様書 §19)を持つ。
 //
+// # 鍵
+//
+// サーバーの鍵は ECDSA の P-256(secp256r1)。サーバー(Go の crypto/ecdsa)も
+// APK(Android の標準の SHA256withECDSA)も、標準の部品だけで作れて確かめられる。
+//
 // # 署名と HMAC にかける中身
 //
-// 署名(Ed25519)と登録の証明(HMAC-SHA256)には、次の形のバイト列をかける。
+// 署名(ECDSA P-256 と SHA-256)と登録の証明(HMAC-SHA256)には、次の形のバイト列をかける。
 // 各部の前に、その部分のバイト数を 4 バイトの符号なし整数(ビッグエンディアン)で置く。
 // これで、部分の境目がずれて別の組み合わせと同じ並びになることがない。
 //
@@ -11,8 +16,11 @@
 //	identity  = field("kuchiyose-identity-v1") || field(origin) || field(nonce)
 //	pair      = field("kuchiyose-pair-v1") || field(origin) || field(nonce) || field(public_key)
 //
-//	signature  = Ed25519.Sign(サーバーの秘密鍵, identity)        … 64 バイト
-//	pair_proof = HMAC-SHA256(key = 登録コード, message = pair)  … 32 バイト
+//	signature  = ECDSA-P256-Sign(サーバーの秘密鍵, SHA-256(identity))  … ASN.1 DER(長さは決まっていない。70〜72 バイトほど)
+//	pair_proof = HMAC-SHA256(key = 登録コード, message = pair)         … 32 バイト
+//
+// 署名は ASN.1 DER の SEQUENCE { r INTEGER, s INTEGER }(Java の SHA256withECDSA が作り・確かめる形と同じ)。
+// ECDSA の署名は作るたびに変わるので、確かめる側は「同じ値になるか」ではなく、公開鍵で確かめる。
 //
 // 各部の中身:
 //
@@ -22,20 +30,24 @@
 //     サーバーは、設定した公開のオリジンを使う。リクエストの Host は使わない。
 //   - nonce: クエリの nonce を base64url(パディングなし)から戻したバイト列(16〜64 バイト)。
 //     文字列のままではなく、戻したバイト列をかける。
-//   - public_key: Ed25519 の公開鍵の生の 32 バイト。
+//   - public_key: 公開鍵の X.509 SubjectPublicKeyInfo の DER(P-256 なら 91 バイト)。
+//     応答の public_key を base64url から戻したバイト列そのもの(Java の PublicKey.getEncoded() と同じ形)。
 //   - 登録コード: 20 文字の ASCII のバイト列(区切りの "-" を除き、英字は大文字にしたもの。[CodeAlphabet] の文字だけ)。
 //     APK は、打ち込まれた値から区切りと空白を除いて大文字にそろえてから使う。
 //
 // 応答の JSON のバイナリの値(public_key・signature・pair_proof)は、
 // どれも base64url(RFC 4648 §5、パディングなし)で書く。
 //
-// APK の側で同じものを作れるよう、identity_test.go に固定の値での期待する出力(テストのベクトル)を置く。
+// APK の側で同じものを作り・確かめられるよう、identity_test.go に固定の鍵での値(テストのベクトル)を置く。
 package identity
 
 import (
-	"crypto/ed25519"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -80,25 +92,48 @@ func IdentityMessage(origin string, nonce []byte) []byte {
 	return b
 }
 
-// PairMessage は、登録の証明にかける中身を作る。
-func PairMessage(origin string, nonce []byte, pub ed25519.PublicKey) []byte {
-	b := make([]byte, 0, 16+len(PurposePair)+len(origin)+len(nonce)+len(pub))
+// PairMessage は、登録の証明にかける中身を作る。pubDER は公開鍵の SubjectPublicKeyInfo の DER。
+func PairMessage(origin string, nonce, pubDER []byte) []byte {
+	b := make([]byte, 0, 16+len(PurposePair)+len(origin)+len(nonce)+len(pubDER))
 	b = appendField(b, []byte(PurposePair))
 	b = appendField(b, []byte(origin))
 	b = appendField(b, nonce)
-	b = appendField(b, pub)
+	b = appendField(b, pubDER)
 	return b
 }
 
-// Sign は、origin と nonce へのサーバーの署名を作る。
-func Sign(priv ed25519.PrivateKey, origin string, nonce []byte) []byte {
-	return ed25519.Sign(priv, IdentityMessage(origin, nonce))
+// PublicKeyDER は、公開鍵を X.509 SubjectPublicKeyInfo の DER にする。
+func PublicKeyDER(pub *ecdsa.PublicKey) ([]byte, error) {
+	if pub == nil || pub.Curve != elliptic.P256() {
+		return nil, errors.New("not a P-256 public key")
+	}
+	return x509.MarshalPKIXPublicKey(pub)
+}
+
+// Sign は、origin と nonce へのサーバーの署名(ASN.1 DER)を作る。
+func Sign(priv *ecdsa.PrivateKey, origin string, nonce []byte) ([]byte, error) {
+	h := sha256.Sum256(IdentityMessage(origin, nonce))
+	return ecdsa.SignASN1(rand.Reader, priv, h[:])
+}
+
+// Verify は、公開鍵の DER で、origin と nonce への署名を確かめる。APK が行う確かめと同じもの。
+func Verify(pubDER []byte, origin string, nonce, sig []byte) bool {
+	parsed, err := x509.ParsePKIXPublicKey(pubDER)
+	if err != nil {
+		return false
+	}
+	pub, ok := parsed.(*ecdsa.PublicKey)
+	if !ok || pub.Curve != elliptic.P256() {
+		return false
+	}
+	h := sha256.Sum256(IdentityMessage(origin, nonce))
+	return ecdsa.VerifyASN1(pub, h[:], sig)
 }
 
 // PairProof は、登録コードを鍵にした登録の証明を作る。code は区切りのない大文字の 20 文字。
-func PairProof(code, origin string, nonce []byte, pub ed25519.PublicKey) []byte {
+func PairProof(code, origin string, nonce, pubDER []byte) []byte {
 	mac := hmac.New(sha256.New, []byte(code))
-	mac.Write(PairMessage(origin, nonce, pub))
+	mac.Write(PairMessage(origin, nonce, pubDER))
 	return mac.Sum(nil)
 }
 

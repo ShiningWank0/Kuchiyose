@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
-	"crypto/ed25519"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/rand"
 	"encoding/json"
@@ -33,7 +35,7 @@ func (c *clock) now() time.Time { return c.t }
 
 type fixture struct {
 	srv   *Server
-	pub   ed25519.PublicKey
+	pub   []byte // 公開鍵の DER
 	clock *clock
 }
 
@@ -44,7 +46,11 @@ func newFixture(t *testing.T, publicOrigin string, opts ...func(*Options)) *fixt
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := identity.PublicKeyDER(&priv.PublicKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,14 +146,14 @@ func TestIdentitySignature(t *testing.T) {
 		t.Fatalf("resp = %+v", resp)
 	}
 	pub := b64(t, resp.PublicKey)
-	if !ed25519.PublicKey(pub).Equal(f.pub) {
+	if !bytes.Equal(pub, f.pub) {
 		t.Fatal("public key differs")
 	}
 	sig := b64(t, resp.Signature)
-	if !ed25519.Verify(pub, identity.IdentityMessage(origin, nonce), sig) {
+	if !identity.Verify(pub, origin, nonce, sig) {
 		t.Fatal("signature does not verify for the configured origin")
 	}
-	if ed25519.Verify(pub, identity.IdentityMessage("https://evil.example.net", nonce), sig) {
+	if identity.Verify(pub, "https://evil.example.net", nonce, sig) {
 		t.Fatal("signature verifies for the Host header")
 	}
 	if resp.PairProof != "" {
