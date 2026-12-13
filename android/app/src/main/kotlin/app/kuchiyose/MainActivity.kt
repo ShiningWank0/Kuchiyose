@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
         findViewById<Button>(R.id.shelf).setOnClickListener { startActivity(Intent(this, ShelfActivity::class.java)) }
+        findViewById<Button>(R.id.search).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
         findViewById<Button>(R.id.send_settings).setOnClickListener { startActivity(Intent(this, SendSettingsActivity::class.java)) }
         findViewById<Button>(R.id.review).setOnClickListener { startActivity(Intent(this, ReviewActivity::class.java)) }

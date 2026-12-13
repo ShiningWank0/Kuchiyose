@@ -123,6 +123,14 @@
             android:text="@string/shelf_open" />
 
         <Button
+            android:id="@+id/search"
+            style="@style/Kuchiyose.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/search_open" />
+
+        <Button
             android:id="@+id/send_settings"
             style="@style/Kuchiyose.Button.Secondary"
             android:layout_width="match_parent"

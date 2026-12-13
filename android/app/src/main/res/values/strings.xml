@@ -156,6 +156,7 @@
 
     <!-- 本棚(一覧と検索) -->
     <string name="shelf_open">本棚を表示</string>
+    <string name="search_open">書名から検索</string>
     <string name="shelf_title">本棚</string>
     <string name="shelf_count">%1$d冊</string>
     <string name="shelf_tab_owned">所持</string>
@@ -224,4 +225,22 @@
     <string name="registered_punycode">Punycode: %1$s</string>
     <string name="registered_done">サーバーと連携しました。</string>
     <string name="registered_again">連携先を変更</string>
+
+    <!-- オンラインだけの画面 -->
+    <string name="online_only">オンラインのときに使えます。</string>
+    <string name="online_failed">サーバーから読み込めませんでした。</string>
+
+    <!-- 書名から検索(§14) -->
+    <string name="search_title">書名から検索</string>
+    <string name="search_lead">購入予定の本を書名から追加します。</string>
+    <string name="search_hint">書名</string>
+    <string name="search_submit">検索</string>
+    <string name="search_add">購入予定に追加</string>
+    <string name="search_added_button">追加済み</string>
+    <string name="search_searching">検索しています…</string>
+    <string name="search_count">%1$d件</string>
+    <string name="search_no_sources">この設定では書誌データベースに問い合わせません。</string>
+    <string name="search_added">購入予定に追加しました。</string>
+    <string name="search_again">検索結果の有効期限が切れました。もう一度「検索」を押してください。</string>
+    <string name="search_invalid">この本は追加できませんでした（タイトルやISBNを読み取れませんでした）。</string>
 </resources>
