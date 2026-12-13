@@ -156,6 +156,7 @@
 
     <!-- 本棚(一覧と検索) -->
     <string name="shelf_open">本棚を表示</string>
+    <string name="manual_open">手動で登録</string>
     <string name="search_open">書名から検索</string>
     <string name="releases_open">新刊</string>
     <string name="wanted_open">購入予定を表示</string>
@@ -285,4 +286,28 @@
     <string name="wanted_count">%1$d冊</string>
     <string name="wanted_empty">購入予定の本はありません。</string>
     <string name="wanted_search">書名から検索して購入予定に追加</string>
+
+    <!-- 手動で登録(§8) -->
+    <string name="manual_title">手動で登録</string>
+    <string name="manual_section_book">書誌情報</string>
+    <string name="manual_section_manage">管理情報</string>
+    <string name="manual_field_title">タイトル（必須）</string>
+    <string name="manual_field_series">シリーズ</string>
+    <string name="manual_field_volume">巻</string>
+    <string name="manual_field_edition">版の名前</string>
+    <string name="manual_field_isbn">ISBN</string>
+    <string name="manual_field_ownership">状態</string>
+    <string name="manual_hint_volume">3・上・外伝</string>
+    <string name="manual_hint_edition">特装版</string>
+    <string name="manual_ebook">電子書籍</string>
+    <string name="manual_submit">登録</string>
+    <string name="manual_submit_anyway">このまま登録する</string>
+    <string name="manual_check_title">登録前の確認</string>
+    <string name="manual_check_caption">登録する場合は、下の「このまま登録する」を押してください。</string>
+    <string name="manual_error_title">タイトルを入力してください。</string>
+    <string name="manual_error_isbn">ISBNが正しくありません。10桁か13桁で入力してください。</string>
+    <string name="manual_error_format">紙か電子のどちらかを選択してください。</string>
+    <string name="manual_no_server">サーバーと連携していないため、登録できません。</string>
+    <string name="manual_done">「%1$s」を登録しました。</string>
+    <string name="manual_again">続けて登録</string>
 </resources>

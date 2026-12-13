@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 手動で登録(§8): 書誌情報(タイトル・シリーズ・巻・版の名前・ISBN)と管理情報(状態・紙・電子書籍・既読)、
+     登録前の確認、「登録」。登録した後は「表紙を撮影」「続けて登録」。オフラインでも使える(送信待ちに貯める)。
+     項目は Web の手動登録の画面のうち、この画面で入れるものだけ。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/space_4">
+
+        <TextView
+            style="@style/Kuchiyose.Text.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:text="@string/manual_title" />
+
+        <!-- 入力の誤り。 -->
+        <TextView
+            android:id="@+id/error"
+            style="@style/Kuchiyose.Text.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:accessibilityLiveRegion="assertive"
+            android:textColor="@color/danger"
+            android:visibility="gone" />
+
+        <!-- 登録前の確認: 同じ本を持っているとき。 -->
+        <LinearLayout
+            android:id="@+id/check"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:background="@drawable/bg_warning_box"
+            android:orientation="vertical"
+            android:padding="@dimen/space_4"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Kuchiyose.Text.H3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/manual_check_title" />
+
+            <TextView
+                android:id="@+id/check_list"
+                style="@style/Kuchiyose.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:text="@string/manual_check_caption" />
+        </LinearLayout>
+
+        <!-- 登録した後。 -->
+        <LinearLayout
+            android:id="@+id/done"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/done_text"
+                style="@style/Kuchiyose.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite" />
+
+            <Button
+                android:id="@+id/cover"
+                style="@style/Kuchiyose.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/cover_open" />
+
+            <Button
+                android:id="@+id/again"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/manual_again" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/form"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Kuchiyose.Text.H2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:accessibilityHeading="true"
+                android:text="@string/manual_section_book" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:labelFor="@+id/title"
+                android:text="@string/manual_field_title" />
+
+            <EditText
+                android:id="@+id/title"
+                style="@style/Kuchiyose.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="500" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:labelFor="@+id/series"
+                android:text="@string/manual_field_series" />
+
+            <EditText
+                android:id="@+id/series"
+                style="@style/Kuchiyose.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="500" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:labelFor="@+id/volume"
+                android:text="@string/manual_field_volume" />
+
+            <EditText
+                android:id="@+id/volume"
+                style="@style/Kuchiyose.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:hint="@string/manual_hint_volume"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="50" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:labelFor="@+id/edition"
+                android:text="@string/manual_field_edition" />
+
+            <EditText
+                android:id="@+id/edition"
+                style="@style/Kuchiyose.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:hint="@string/manual_hint_edition"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="100" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:labelFor="@+id/isbn"
+                android:text="@string/manual_field_isbn" />
+
+            <EditText
+                android:id="@+id/isbn"
+                style="@style/Kuchiyose.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:fontFamily="monospace"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="20" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.H2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_5"
+                android:accessibilityHeading="true"
+                android:text="@string/manual_section_manage" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/manual_field_ownership" />
+
+            <RadioGroup
+                android:id="@+id/ownership"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checkedButton="@id/owned"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/owned"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/size_touch"
+                    android:text="@string/state_owned" />
+
+                <RadioButton
+                    android:id="@+id/wanted"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/size_touch"
+                    android:layout_marginStart="@dimen/space_3"
+                    android:text="@string/state_wanted" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:orientation="horizontal">
+
+                <CheckBox
+                    android:id="@+id/paper"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/size_touch"
+                    android:checked="true"
+                    android:text="@string/state_paper" />
+
+                <CheckBox
+                    android:id="@+id/ebook"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/size_touch"
+                    android:layout_marginStart="@dimen/space_3"
+                    android:text="@string/manual_ebook" />
+
+                <CheckBox
+                    android:id="@+id/read"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/size_touch"
+                    android:layout_marginStart="@dimen/space_3"
+                    android:text="@string/state_read" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/submit"
+                style="@style/Kuchiyose.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_5"
+                android:text="@string/manual_submit" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

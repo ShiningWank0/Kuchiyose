@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
         // 登録し直すときも、新しい確かめが通るまでは今の登録を残す。
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
         findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
+        findViewById<Button>(R.id.manual_add).setOnClickListener { startActivity(Intent(this, ManualAddActivity::class.java)) }
         findViewById<Button>(R.id.shelf).setOnClickListener { startActivity(Intent(this, ShelfActivity::class.java)) }
         findViewById<Button>(R.id.search).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
         findViewById<Button>(R.id.releases).setOnClickListener { startActivity(Intent(this, ReleasesActivity::class.java)) }
