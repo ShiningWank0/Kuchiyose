@@ -84,3 +84,26 @@ func TestResolveURL(t *testing.T) {
 		}
 	}
 }
+
+// 中に入っている OSS は、名前・ライセンスと、部品のファイルのどれかを著作権表示のパスに持つ。
+func TestParseIncludes(t *testing.T) {
+	sha := strings.Repeat("c", 64)
+	manifest := func(include string) string {
+		return `{"packages":[{"name":"opencv-js","version":"4.14.0","published":"2026-12-01","license":"Apache-2.0","homepage":"","purpose":"",
+"files":[{"path":"opencv.js","url":"release:opencv-js-4.14.0-1/opencv.js","sha256":"` + sha + `","size":5},
+{"path":"LICENSE-emscripten","url":"release:opencv-js-4.14.0-1/LICENSE-emscripten","sha256":"` + sha + `","size":5}],
+"includes":[` + include + `]}]}`
+	}
+	for include, ok := range map[string]bool{
+		`{"name":"Emscripten","license":"MIT","homepage":"https://emscripten.org","path":"LICENSE-emscripten"}`: true,
+		`{"name":"Emscripten","license":"MIT","homepage":"","path":"COPYRIGHT-musl"}`:                           false,
+		`{"name":"","license":"MIT","homepage":"","path":"LICENSE-emscripten"}`:                                 false,
+		`{"name":"Emscripten","license":"","homepage":"","path":"LICENSE-emscripten"}`:                          false,
+		`{"name":"Emscripten","license":"MIT","homepage":"","path":"LICENSE-emscripten","x":1}`:                 false,
+	} {
+		_, err := Parse([]byte(manifest(include)))
+		if (err == nil) != ok {
+			t.Errorf("%s: err = %v, want ok = %v", include, err, ok)
+		}
+	}
+}

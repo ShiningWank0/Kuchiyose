@@ -34,6 +34,18 @@ type Package struct {
 	Homepage  string `json:"homepage"`
 	Purpose   string `json:"purpose"`
 	Files     []File `json:"files"`
+	// Includes は、この部品の中に入っている別の OSS(OpenCV.js の中の Emscripten・musl など)。
+	// 著作権表示のファイルは、この部品のファイルとして一緒に配る。
+	Includes []Include `json:"includes,omitempty"`
+}
+
+// Include は、部品の中に入っている別の OSS の 1 つ。
+type Include struct {
+	Name     string `json:"name"`
+	License  string `json:"license"`
+	Homepage string `json:"homepage"`
+	// 著作権表示のファイルの、部品の中のパス(Files のどれか)。
+	Path string `json:"path"`
 }
 
 // File は、部品の 1 つのファイル。
@@ -130,6 +142,11 @@ func Parse(data []byte) (*Manifest, error) {
 			}
 			if !shaRE.MatchString(f.SHA256) || f.Size <= 0 {
 				return nil, fmt.Errorf("manifest: %s: bad sha256 or size for %s", p.Name, f.Path)
+			}
+		}
+		for _, in := range p.Includes {
+			if in.Name == "" || in.License == "" || !paths[in.Path] {
+				return nil, fmt.Errorf("manifest: %s: include %q needs a name, a license and one of the files as its path", p.Name, in.Name)
 			}
 		}
 	}
