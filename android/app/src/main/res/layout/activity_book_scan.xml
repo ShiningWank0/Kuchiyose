@@ -83,42 +83,68 @@
                         android:layout_weight="1" />
                 </LinearLayout>
 
-                <!-- サーバーが情報源から引いた書誌(オンラインのとき。Web のスキャンの札と同じ並び)。 -->
-                <TextView
-                    android:id="@+id/book_title"
-                    style="@style/Kuchiyose.Text.Title"
+                <!-- サーバーが情報源から引いた書誌(オンラインのとき)。Web のスキャンの札と同じく、表紙(取れたときだけ)を左、書誌を右に置く。 -->
+                <LinearLayout
+                    android:id="@+id/book_head"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_2"
-                    android:visibility="gone" />
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
-                <TextView
-                    android:id="@+id/book_volume"
-                    style="@style/Kuchiyose.Text.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone" />
+                    <!-- 表紙が取れなければ、場所ごと消す(灰色の箱を出さない)。飾りなので読み上げない(Web と同じ)。 -->
+                    <ImageView
+                        android:id="@+id/book_cover"
+                        android:layout_width="72dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/space_3"
+                        android:adjustViewBounds="true"
+                        android:elevation="@dimen/elevation_1"
+                        android:importantForAccessibility="no"
+                        android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/book_subtitle"
-                    style="@style/Kuchiyose.Text.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/book_meta"
-                    style="@style/Kuchiyose.Text.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/book_title"
+                            style="@style/Kuchiyose.Text.Title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/book_series"
-                    style="@style/Kuchiyose.Text.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/book_volume"
+                            style="@style/Kuchiyose.Text.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/book_subtitle"
+                            style="@style/Kuchiyose.Text.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/book_meta"
+                            style="@style/Kuchiyose.Text.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/book_series"
+                            style="@style/Kuchiyose.Text.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/book_not_found"

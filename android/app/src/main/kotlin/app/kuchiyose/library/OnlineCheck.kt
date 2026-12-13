@@ -37,6 +37,8 @@ object OnlineCheck {
         val authors: List<Author>,
         val publisher: String,
         val releaseDate: String,
+        /** 情報源の表紙のパス(`cover_url`)。取りに行く前に、本と形を CoverPath.isCheckCover で確かめる。 */
+        val coverPath: String = "",
     ) {
         /** 著者を「山田花子（著）、佐藤一郎（絵）」の形にする(Web のスキャンの札と同じ並び。括弧は全角)。 */
         fun authorsText(): String = authors.joinToString("、") { a -> if (a.role.isEmpty()) a.name else "${a.name}（${a.role}）" }
@@ -87,7 +89,7 @@ object OnlineCheck {
         }.orEmpty()
         val r = Record(
             text("title"), text("subtitle"), text("series"), text("volume"), text("edition_name"),
-            authors, text("publisher"), text("release_date"),
+            authors, text("publisher"), text("release_date"), text("cover_url"),
         )
         return r.takeIf { it.title.isNotEmpty() }
     }

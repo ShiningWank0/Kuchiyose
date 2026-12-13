@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.ImageView
@@ -18,6 +19,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import app.kuchiyose.api.ApiClient
+import app.kuchiyose.api.CoverPath
+import app.kuchiyose.cover.CoverDecode
 import app.kuchiyose.identity.Origin
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.isbn.ConsecutiveMatch
@@ -48,6 +51,7 @@ import java.util.concurrent.Executors
  * 読んだ本は、ボタンで「所持として登録」「購入予定に追加」できる(Web の確認の画面と同じ)。登録は操作として貯め、後で送る。
  * 登録した後は「表紙を撮影」で、その本の表紙をその場で撮れる(§8 の 5・6。撮った表紙も貯めて後で送る)。
  * サーバーの答えがあれば、サーバーが情報源から引いたタイトル・著者・出版社・発売日も出す(Web のスキャンの札と同じ並び)。
+ * 情報源の表紙が取れれば、書誌の左に出す(取れなければ場所ごと消す)。
  * 続けて読むときのために、この画面で登録した本の数と未送信の件数を控えめな 1 行で出す。
  */
 class BookScanActivity : ComponentActivity() {
@@ -59,6 +63,9 @@ class BookScanActivity : ComponentActivity() {
 
     // サーバーへの問い合わせ(30 秒ほどかかることがある)。登録のボタンを待たせないよう、蔵書データの処理と分ける。
     private val checker: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // 情報源の表紙を取る。表紙を待つ間も、次の本の問い合わせを待たせないよう、問い合わせと分ける。
+    private val coverLoader: ExecutorService = Executors.newSingleThreadExecutor()
 
     // この画面で登録のボタンを押した本の数(画面の処理の上でだけ読み書きする)。画面が作り直されたら数え直す。
     private var registered = 0
@@ -84,6 +91,11 @@ class BookScanActivity : ComponentActivity() {
         setJapanese(findViewById(R.id.panel))
         findViewById<Button>(R.id.close).setOnClickListener { finish() }
 
+        findViewById<ImageView>(R.id.book_cover).apply {
+            outlineProvider = ViewOutlineProvider.BOUNDS
+            clipToOutline = true
+        }
+
         if (CameraScanner.hasPermission(this)) startCamera() else permission.launch(Manifest.permission.CAMERA)
     }
 
@@ -101,6 +113,7 @@ class BookScanActivity : ComponentActivity() {
         scanner?.close()
         worker.shutdownNow()
         checker.shutdownNow()
+        coverLoader.shutdownNow()
         super.onDestroy()
     }
 
@@ -171,6 +184,7 @@ class BookScanActivity : ComponentActivity() {
                 // 別の本を読んだ後なら、出し直さない。
                 if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
                 showRecord(online.record, found = online.record != null)
+                loadCover(origin, isbn, online.record)
                 // 登録のボタンを押した後なら、所持状況とボタンは出し直さない。
                 if (chosen == null || findViewById<TextView>(R.id.register_done).visibility == View.VISIBLE) return@execute
                 showStatus(chosen.status, chosen.editionNames)
@@ -327,6 +341,12 @@ class BookScanActivity : ComponentActivity() {
      * [record] が null なら書誌の欄を隠す。[found] が false なら「書誌データベースに見つかりませんでした。」を出す。
      */
     private fun showRecord(record: OnlineCheck.Record?, found: Boolean) {
+        findViewById<View>(R.id.book_head).visibility = if (record == null) View.GONE else View.VISIBLE
+        // 前の本の表紙は、ここで消す(表紙は loadCover が後から出す)。
+        findViewById<ImageView>(R.id.book_cover).apply {
+            setImageDrawable(null)
+            visibility = View.GONE
+        }
         fun show(id: Int, text: String) = findViewById<TextView>(id).apply {
             this.text = text
             visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
@@ -338,6 +358,31 @@ class BookScanActivity : ComponentActivity() {
         show(R.id.book_meta, record?.meta().orEmpty())
         show(R.id.book_series, record?.series?.takeIf { it.isNotEmpty() }?.let { getString(R.string.book_scan_series, it) }.orEmpty())
         findViewById<TextView>(R.id.book_not_found).visibility = if (found) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * 情報源の表紙を取って、書誌の左に出す。取りに行くのは、連携したオリジンの中の
+     * `/api/check/cover?isbn=<読んだ本の ISBN>` だけ。本の画面の表紙と同じく、大きさの上限を付け、
+     * JPEG であることを確かめてから読む。取れない・無い(404)ときは何も出さない。
+     */
+    private fun loadCover(origin: Origin, isbn: String, record: OnlineCheck.Record?) {
+        val path = record?.coverPath?.takeIf { CoverPath.isCheckCover(it, isbn) } ?: return
+        coverLoader.execute {
+            val api = ApiClient(origin, { CookieManager.getInstance().getCookie(it) })
+            val img = api.getBytes(path, CoverPath.MAX_BYTES, JPEG) as? ApiClient.Result.Bytes
+            val bitmap = img?.takeIf { it.code == 200 && it.contentType?.substringBefore(';')?.trim()?.lowercase() == JPEG }
+                ?.let { CoverDecode.jpeg(it.body) } ?: return@execute
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                // 別の本を読んだ後に届いた表紙は、出さない。
+                if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
+                if (findViewById<View>(R.id.book_head).visibility != View.VISIBLE) return@execute
+                findViewById<ImageView>(R.id.book_cover).apply {
+                    setImageBitmap(bitmap)
+                    visibility = View.VISIBLE
+                }
+            }
+        }
     }
 
     /** この画面で登録した本の数と未送信の件数。まだ 1 冊も登録していなければ出さない。 */
@@ -353,5 +398,9 @@ class BookScanActivity : ComponentActivity() {
             setText(message)
             visibility = View.VISIBLE
         }
+    }
+
+    private companion object {
+        const val JPEG = "image/jpeg"
     }
 }
