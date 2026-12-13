@@ -13,6 +13,10 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import app.kuchiyose.api.ApiClient
+import app.kuchiyose.api.Online
+import app.kuchiyose.api.Releases
+import app.kuchiyose.api.Session
 import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.IdentityClient
 import app.kuchiyose.identity.IdentityVerifier
@@ -69,6 +73,32 @@ class MainActivity : ComponentActivity() {
         store = ServerStore(this)
         val registration = store.load()
         if (registration == null) showPairing(null) else showRegistered(registration, justPaired = false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 開いたときと、新刊の画面(やログインの画面)から戻ったときに、答えていない新刊の数を取り直す。
+        refreshReleaseCount()
+    }
+
+    /**
+     * 「新刊」のボタンに、答えていない新刊の数を出す(§15。Web の見出しの帯の数と同じ数)。
+     * オンラインでサーバーの確かめとログインが通ったときだけ出し、取れない・0 なら数字を出さない。
+     */
+    private fun refreshReleaseCount() {
+        if (findViewById<View>(R.id.releases) == null) return
+        worker.execute {
+            val total = Online.verifiedClient(this)?.let { api ->
+                val r = api.get(Releases.UNANSWERED_COUNT_PATH, MAX_RELEASE_COUNT_BYTES) as? ApiClient.Result.Response
+                if (r != null && Session.isJsonOk(r.code, r.contentType)) Releases.parse(r.body)?.total else null
+            }
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                val button = findViewById<Button>(R.id.releases) ?: return@execute
+                val n = Releases.badge(total)
+                button.text = if (n == null) getString(R.string.releases_open) else getString(R.string.releases_open_count, n)
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -424,3 +454,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** 答えていない新刊の数の問い合わせの答えの上限(一覧は 1 件だけなので小さい)。 */
+private const val MAX_RELEASE_COUNT_BYTES = 64 * 1024

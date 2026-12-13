@@ -42,6 +42,12 @@ object Releases {
     fun listPath(answered: Boolean, offset: Int): String =
         "/api/releases?limit=$PAGE&offset=$offset" + if (answered) "&answered=1" else ""
 
+    /** 答えていない新刊の数だけを知るための問い合わせ(total を読む。一覧は 1 件だけ)。 */
+    const val UNANSWERED_COUNT_PATH = "/api/releases?limit=1"
+
+    /** トップの画面の「新刊」に出す数。数えられない・0 なら null(数字を出さない)。 */
+    fun badge(total: Int?): Int? = total?.takeIf { it > 0 }
+
     fun addPath(id: Long): String = "/api/releases/$id/add"
 
     fun declinePath(id: Long): String = "/api/releases/$id/decline"
