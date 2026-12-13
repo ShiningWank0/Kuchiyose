@@ -4,8 +4,12 @@
     <!-- サーバーを確かめる問い合わせのため。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。 -->
+    <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。
+         バックアップと端末の引っ越しで、手元のデータ(登録したサーバー・写し・ログインの Cookie)を外へ出さない。
+         Android 12 以上では allowBackup="false" だけでは端末の引っ越しが止まらないので、dataExtractionRules でも全部除く。 -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
