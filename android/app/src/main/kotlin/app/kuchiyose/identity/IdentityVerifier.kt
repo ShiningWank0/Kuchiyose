@@ -52,6 +52,13 @@ object IdentityVerifier {
     fun encode(b: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
 
     /**
+     * サーバーの鍵の指紋。Web の設定画面に出るものと同じ形("SHA256:" + 公開鍵の DER の SHA-256 の base64、パディングなし)。
+     * 登録し直すときに鍵が替わったかを見せるのに使う。
+     */
+    fun fingerprint(publicKeyDer: ByteArray): String =
+        "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(publicKeyDer))
+
+    /**
      * 登録のときの確かめ。合っていれば、保存するサーバーの公開鍵(DER)を返す。合わなければ null。
      * [code] は [PairingCode.normalize] でそろえたもの。
      */
