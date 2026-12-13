@@ -1,0 +1,173 @@
+package app.kuchiyose.library
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+
+/**
+ * 端末内の蔵書データ(§17.6)を、アプリ専用の SQLite のファイルに持つ。
+ *
+ * - books: 本 1 冊が 1 行。ISBN で引くための索引を付ける。
+ * - meta: どのサーバーの写しか(origin)、覚えた変更番号(change_seq)、取り直しの途中の位置(cursor)。
+ *
+ * 1 回分の答えは 1 つの取引で書く。途中で通信が切れても、書き終えた回までと、その続きの位置が残る。
+ */
+class LibraryDb private constructor(context: Context) :
+    SQLiteOpenHelper(context, FILE, null, VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE books (
+                id TEXT PRIMARY KEY NOT NULL,
+                isbn TEXT NOT NULL,
+                title_norm TEXT NOT NULL,
+                series_norm TEXT NOT NULL,
+                volume TEXT NOT NULL,
+                edition_name TEXT NOT NULL,
+                ownership TEXT NOT NULL,
+                format_paper INTEGER NOT NULL,
+                format_ebook INTEGER NOT NULL,
+                is_read INTEGER NOT NULL,
+                tags TEXT NOT NULL,
+                version INTEGER NOT NULL
+            )""",
+        )
+        db.execSQL("CREATE INDEX books_isbn ON books (isbn)")
+        db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // 写しはサーバーから取り直せるので、形が変わったら作り直す。
+        db.execSQL("DROP TABLE IF EXISTS books")
+        db.execSQL("DROP TABLE IF EXISTS meta")
+        onCreate(db)
+    }
+
+    /** 取り直しを始める位置。[origin] の写しでなければ、空の写しから始める位置(0)を返す。 */
+    class Position(val since: Long, val cursor: String?)
+
+    fun position(origin: String): Position {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return Position(0, null)
+        return Position(meta(db, KEY_CHANGE_SEQ)?.toLongOrNull() ?: 0, meta(db, KEY_CURSOR))
+    }
+
+    /** [origin] の写しを、一度でも最後まで取り終えたか。 */
+    fun isReady(origin: String): Boolean {
+        val db = readableDatabase
+        return meta(db, KEY_ORIGIN) == origin && meta(db, KEY_CHANGE_SEQ) != null
+    }
+
+    /**
+     * 1 回分の答えを書く。[origin] の写しでなければ、先に全部を消す。
+     * reset の答えなら、全部を消してから入れ、覚えた変更番号も捨てる。
+     */
+    fun apply(origin: String, page: ChangesPage) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (meta(db, KEY_ORIGIN) != origin || page.reset) {
+                db.delete("books", null, null)
+                db.delete("meta", null, null)
+                putMeta(db, KEY_ORIGIN, origin)
+            }
+            for (id in page.removed) db.delete("books", "id = ?", arrayOf(id))
+            for (b in page.books) db.insertWithOnConflict("books", null, values(b), SQLiteDatabase.CONFLICT_REPLACE)
+            if (page.next != null) {
+                putMeta(db, KEY_CURSOR, page.next)
+            } else {
+                db.delete("meta", "key = ?", arrayOf(KEY_CURSOR))
+                putMeta(db, KEY_CHANGE_SEQ, page.changeSeq!!.toString())
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** 全部を消す(別のサーバーと連携したとき)。 */
+    fun clear() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("books", null, null)
+            db.delete("meta", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** [origin] の写しから、ISBN が [isbn] の本を引く。 */
+    fun findByIsbn(origin: String, isbn: String): List<CopyBook> {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin || isbn.isEmpty()) return emptyList()
+        return db.rawQuery(
+            "SELECT id, isbn, title_norm, series_norm, volume, edition_name, ownership, format_paper, format_ebook, " +
+                "is_read, tags, version FROM books WHERE isbn = ? ORDER BY id",
+            arrayOf(isbn),
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val ownership = Ownership.fromWire(c.getString(6)) ?: continue
+                    val tags = JSONArray(c.getString(10)).let { a -> List(a.length()) { a.getString(it) } }
+                    add(
+                        CopyBook(
+                            id = c.getString(0), isbn = c.getString(1), titleNorm = c.getString(2),
+                            seriesNorm = c.getString(3), volume = c.getString(4), editionName = c.getString(5),
+                            ownership = ownership, formatPaper = c.getInt(7) != 0, formatEbook = c.getInt(8) != 0,
+                            isRead = c.getInt(9) != 0, tags = tags, version = c.getInt(11),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun values(b: CopyBook) = ContentValues().apply {
+        put("id", b.id)
+        put("isbn", b.isbn)
+        put("title_norm", b.titleNorm)
+        put("series_norm", b.seriesNorm)
+        put("volume", b.volume)
+        put("edition_name", b.editionName)
+        put("ownership", b.ownership.wire)
+        put("format_paper", if (b.formatPaper) 1 else 0)
+        put("format_ebook", if (b.formatEbook) 1 else 0)
+        put("is_read", if (b.isRead) 1 else 0)
+        put("tags", JSONArray(b.tags).toString())
+        put("version", b.version)
+    }
+
+    private fun meta(db: SQLiteDatabase, key: String): String? =
+        db.rawQuery("SELECT value FROM meta WHERE key = ?", arrayOf(key)).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun putMeta(db: SQLiteDatabase, key: String, value: String) {
+        db.insertWithOnConflict(
+            "meta",
+            null,
+            ContentValues().apply {
+                put("key", key)
+                put("value", value)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    companion object {
+        private const val FILE = "library.db"
+        private const val VERSION = 1
+        private const val KEY_ORIGIN = "origin"
+        private const val KEY_CHANGE_SEQ = "change_seq"
+        private const val KEY_CURSOR = "cursor"
+
+        @Volatile
+        private var instance: LibraryDb? = null
+
+        /** アプリの中で 1 つだけ作る(SQLite の 1 つの接続を共有すると、別々の処理から呼んでも安全)。 */
+        fun get(context: Context): LibraryDb =
+            instance ?: synchronized(this) { instance ?: LibraryDb(context.applicationContext).also { instance = it } }
+    }
+}

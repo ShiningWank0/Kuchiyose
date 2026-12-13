@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 確認モードの「所持しています」の面。金の面いっぱい(DESIGN.md の「確認モードの色」)。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="@dimen/radius_surface" />
+    <solid android:color="@color/warning" />
+</shape>

@@ -49,7 +49,11 @@
     <string name="book_scan_hint">本の上段バーコード（978 / 979始まり）を枠内に合わせてください。</string>
     <string name="book_scan_second_row">下段のバーコードです。上段（978 / 979始まり）を読み取ってください。</string>
     <string name="book_scan_read">読み取ったISBN</string>
-    <string name="book_scan_no_copy_yet">蔵書データの同期機能が有効になると、ここに所持状況が表示されます。</string>
+    <string name="book_scan_no_data">蔵書データが未同期のため、所持状況を表示できません。</string>
+    <string name="check_owned_paper">所持しています（紙）</string>
+    <string name="check_owned_ebook">所持しています（電子）</string>
+    <string name="check_previously_owned">以前に所持していました</string>
+    <string name="check_not_owned">未所持です</string>
     <string name="book_scan_close">閉じる</string>
     <string name="book_scan_no_permission">カメラを使えません。端末の設定でカメラを許可してください。</string>
     <string name="book_scan_no_camera">カメラを起動できませんでした。</string>
@@ -61,6 +65,8 @@
     <string name="session_ok">ログイン済み</string>
     <string name="session_needed">ログインが必要です。</string>
     <string name="session_login">ログイン</string>
+    <string name="sync_running">蔵書データを同期しています…</string>
+    <string name="sync_failed">蔵書データを同期できませんでした。</string>
     <string name="server_changed">連携したサーバーとは異なるサーバーが応答しました。連携先を変更するまで通信を止めています。</string>
 
     <!-- 連携した後 -->
