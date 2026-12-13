@@ -84,6 +84,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ReleasesActivity"
+            android:exported="false" />
+
         <!-- ML Kit が引き込む datatransport(Google へ記録を送るための部品)を外す。
              送り先の見つけ方(TransportBackendDiscovery)がなければ、記録は保存も送る予約もされずに捨てられる。 -->
         <service

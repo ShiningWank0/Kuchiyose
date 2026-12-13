@@ -157,6 +157,7 @@
     <!-- 本棚(一覧と検索) -->
     <string name="shelf_open">本棚を表示</string>
     <string name="search_open">書名から検索</string>
+    <string name="releases_open">新刊</string>
     <string name="shelf_title">本棚</string>
     <string name="shelf_count">%1$d冊</string>
     <string name="shelf_tab_owned">所持</string>
@@ -243,4 +244,26 @@
     <string name="search_added">購入予定に追加しました。</string>
     <string name="search_again">検索結果の有効期限が切れました。もう一度「検索」を押してください。</string>
     <string name="search_invalid">この本は追加できませんでした（タイトルやISBNを読み取れませんでした）。</string>
+
+    <!-- 新刊(§15) -->
+    <string name="releases_title">新刊</string>
+    <string name="releases_count">%1$d件</string>
+    <string name="releases_tab_unanswered">未確認</string>
+    <string name="releases_tab_answered">確認済み</string>
+    <string name="releases_add">購入予定に追加</string>
+    <string name="releases_decline">見送る</string>
+    <string name="releases_date">%1$s発売</string>
+    <string name="releases_no_date">発売日未定</string>
+    <string name="releases_answer_added">購入予定に追加済み</string>
+    <string name="releases_answer_declined">見送り</string>
+    <string name="releases_added">購入予定に追加しました。</string>
+    <string name="releases_declined">新刊を見送りました。「確認済み」タブから後から購入予定に追加できます。</string>
+    <string name="releases_answered">確認済みの新刊です。</string>
+    <string name="releases_gone">この新刊は見つかりません。</string>
+    <string name="releases_loading">読み込んでいます…</string>
+    <string name="releases_empty_unanswered_title">未確認の新刊はありません</string>
+    <string name="releases_empty_unanswered_text">書誌情報の自動更新の際に、所持しているシリーズの最新巻より後の巻を探します。</string>
+    <string name="releases_empty_answered_title">確認済みの新刊はありません</string>
+    <string name="releases_empty_answered_text">「購入予定に追加」か「見送る」を押した新刊が、ここに並びます。</string>
+    <string name="list_more">続きを表示</string>
 </resources>
