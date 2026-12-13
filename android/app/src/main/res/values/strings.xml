@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">kuchiyose</string>
-    <string name="main_message">準備中です</string>
+
+    <!-- サーバーの登録 -->
+    <string name="pairing_title">サーバーの登録</string>
+    <string name="pairing_help">Web の設定画面の「APK を登録」に出るアドレスと登録コードを入れてください。</string>
+    <string name="pairing_address">アドレス</string>
+    <string name="pairing_address_hint">kuchiyose.example.com</string>
+    <string name="pairing_code">登録コード</string>
+    <string name="pairing_code_hint">XXXX-XXXX-XXXX-XXXX-XXXX</string>
+    <string name="pairing_submit">確かめて登録</string>
+    <string name="pairing_checking">確かめています…</string>
+
+    <string name="origin_empty">アドレスを入れてください。</string>
+    <string name="origin_not_https">https のアドレスだけ使えます。</string>
+    <string name="origin_not_host_only">ホスト名と、必要ならポートだけを入れてください(パスなどは入れません)。</string>
+    <string name="origin_bad_port">ポートの番号が正しくありません。</string>
+    <string name="origin_bad_host">ホスト名が正しくありません。</string>
+    <string name="code_length">登録コードは 20 文字です(区切りの - はあってもなくてもかまいません)。</string>
+    <string name="code_characters">登録コードに使わない文字が入っています。</string>
+
+    <string name="idn_title">アドレスを確かめてください</string>
+    <string name="idn_message">表示: %1$s\nPunycode: %2$s\n\n見た目の似た別の文字になっていないか確かめてください。</string>
+    <string name="idn_continue">このアドレスで続ける</string>
+    <string name="idn_fix">直す</string>
+
+    <string name="pairing_not_this_server">このアドレスは登録コードを出した kuchiyose ではありません。登録コードは 10 分で切れるので、切れていれば Web で作り直してください。</string>
+    <string name="pairing_not_found">このアドレスに kuchiyose が見つかりません。</string>
+    <string name="pairing_too_many">問い合わせが多すぎます。少し待ってからやり直してください。</string>
+    <string name="pairing_status">サーバーが答えませんでした(HTTP %1$d)。</string>
+    <string name="pairing_tls">サーバーの証明書を確かめられませんでした。</string>
+    <string name="pairing_network">サーバーにつながりませんでした。</string>
+
+    <!-- 登録した後 -->
+    <string name="registered_label">登録したサーバー</string>
+    <string name="registered_punycode">Punycode: %1$s</string>
+    <string name="registered_done">登録しました。</string>
+    <string name="registered_again">登録し直す</string>
 </resources>

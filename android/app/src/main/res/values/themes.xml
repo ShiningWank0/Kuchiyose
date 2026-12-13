@@ -12,7 +12,32 @@
         <item name="android:textColorSecondary">@color/text_muted</item>
     </style>
 
-    <!-- 本文の文字(DESIGN.md の 3.4)。 -->
+    <!-- 文字の段階(DESIGN.md の 3.4)。 -->
+    <style name="Kuchiyose.Text.H1" parent="">
+        <item name="android:textSize">@dimen/text_h1_size</item>
+        <item name="android:lineHeight">@dimen/text_h1_line</item>
+        <item name="android:letterSpacing">@dimen/text_h1_tracking</item>
+        <item name="android:textFontWeight">@integer/text_h1_weight</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Kuchiyose.Text.H2" parent="">
+        <item name="android:textSize">@dimen/text_h2_size</item>
+        <item name="android:lineHeight">@dimen/text_h2_line</item>
+        <item name="android:letterSpacing">@dimen/text_h2_tracking</item>
+        <item name="android:textFontWeight">@integer/text_h2_weight</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Kuchiyose.Text.Caption" parent="">
+        <item name="android:textSize">@dimen/text_caption_size</item>
+        <item name="android:lineHeight">@dimen/text_caption_line</item>
+        <item name="android:letterSpacing">@dimen/text_caption_tracking</item>
+        <item name="android:textFontWeight">@integer/text_caption_weight</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <!-- 本文。 -->
     <style name="Kuchiyose.Text.Body" parent="">
         <item name="android:textSize">@dimen/text_body_size</item>
         <item name="android:lineHeight">@dimen/text_body_line</item>

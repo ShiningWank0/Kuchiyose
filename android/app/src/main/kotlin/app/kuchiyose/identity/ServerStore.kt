@@ -1,0 +1,39 @@
+package app.kuchiyose.identity
+
+import android.content.Context
+import java.util.Base64
+
+/** 登録したサーバー(アドレスと公開鍵)。 */
+class Registration(val origin: Origin, val publicKey: ByteArray)
+
+/**
+ * 登録したサーバーを、アプリ専用の設定のファイルに置く。公開鍵は秘密ではないので、そのまま置く。
+ * 置くのは確かめが通ったときだけ。登録し直すときも、新しい確かめが通ってから書き替える。
+ */
+class ServerStore(context: Context) {
+    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun load(): Registration? {
+        val origin = prefs.getString(KEY_ORIGIN, null) ?: return null
+        val key = prefs.getString(KEY_PUBLIC_KEY, null) ?: return null
+        return try {
+            Registration(Origin.parse(origin), Base64.getUrlDecoder().decode(key))
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** 書き終えてから戻る。 */
+    fun save(registration: Registration) {
+        prefs.edit()
+            .putString(KEY_ORIGIN, registration.origin.value)
+            .putString(KEY_PUBLIC_KEY, IdentityVerifier.encode(registration.publicKey))
+            .commit()
+    }
+
+    private companion object {
+        const val FILE = "server"
+        const val KEY_ORIGIN = "origin"
+        const val KEY_PUBLIC_KEY = "public_key"
+    }
+}
