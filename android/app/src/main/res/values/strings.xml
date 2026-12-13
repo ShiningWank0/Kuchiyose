@@ -176,6 +176,7 @@
     <!-- 本の状態の言葉(DESIGN.md の 3.5.1) -->
     <string name="state_owned">所持</string>
     <string name="state_released">手放した</string>
+    <string name="state_wanted">購入予定</string>
     <string name="state_paper">紙</string>
     <string name="state_ebook">電子</string>
     <string name="state_read">既読</string>
@@ -201,6 +202,11 @@
     <string name="book_isbn">ISBN</string>
     <string name="book_edition">版の名前</string>
     <string name="book_tags">タグ</string>
+    <string name="book_reading">読み</string>
+    <string name="book_language">言語</string>
+    <string name="book_cover_alt">%1$sの表紙</string>
+    <string name="book_editions_title">別の版が登録されています</string>
+    <string name="book_editions_caption">同じシリーズ・同じ巻か、同じ読みと著者で、ISBNが異なる本です。</string>
     <string name="book_open_series">シリーズの巻を表示</string>
     <string name="book_cover_pending">送信待ちの表紙</string>
     <string name="book_cover_pending_alt">撮影した表紙</string>

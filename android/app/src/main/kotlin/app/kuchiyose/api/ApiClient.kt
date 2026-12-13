@@ -23,6 +23,9 @@ class ApiClient(
         /** 答えが来た。[body] は 2xx のときだけ読む(それ以外は空)。 */
         data class Response(val code: Int, val contentType: String?, val body: String) : Result
 
+        /** [getBytes] の答え。[body] は 2xx のときだけ読む(それ以外は空)。 */
+        class Bytes(val code: Int, val contentType: String?, val body: ByteArray) : Result
+
         /** 本文が [maxBodyBytes] を超えた。 */
         data object TooLarge : Result
 
@@ -30,14 +33,20 @@ class ApiClient(
         data class Failed(val tls: Boolean) : Result
     }
 
-    fun get(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = request("GET", path, maxBodyBytes)
+    fun get(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = text(request("GET", path, maxBodyBytes))
 
     /** 本文のない POST。 */
-    fun post(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = request("POST", path, maxBodyBytes)
+    fun post(path: String, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result = text(request("POST", path, maxBodyBytes))
 
     /** 本文のある POST([contentType] の [body])。 */
     fun post(path: String, contentType: String, body: ByteArray, maxBodyBytes: Int = DEFAULT_MAX_BODY_BYTES): Result =
-        request("POST", path, maxBodyBytes, contentType, body)
+        text(request("POST", path, maxBodyBytes, contentType, body))
+
+    /** 本文をそのまま読む GET(表紙の画像など)。[accept] は Accept の見出しに送る。 */
+    fun getBytes(path: String, maxBodyBytes: Int, accept: String): Result = request("GET", path, maxBodyBytes, accept = accept)
+
+    private fun text(r: Result): Result =
+        if (r is Result.Bytes) Result.Response(r.code, r.contentType, r.body.toString(Charsets.UTF_8)) else r
 
     private fun request(
         method: String,
@@ -45,6 +54,7 @@ class ApiClient(
         maxBodyBytes: Int,
         contentType: String? = null,
         body: ByteArray = ByteArray(0),
+        accept: String = JSON,
     ): Result {
         val url = URL(urlFor(origin, path))
         val conn = url.openConnection() as HttpsURLConnection
@@ -54,7 +64,7 @@ class ApiClient(
             conn.connectTimeout = timeoutMillis
             conn.readTimeout = timeoutMillis
             conn.useCaches = false
-            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Accept", accept)
             cookieFor(origin.value + "/")?.takeIf { it.isNotEmpty() }?.let { conn.setRequestProperty("Cookie", it) }
             if (method == "POST") {
                 conn.doOutput = true
@@ -63,7 +73,7 @@ class ApiClient(
                 conn.outputStream.use { it.write(body) }
             }
             val code = conn.responseCode
-            if (code !in 200..299) return Result.Response(code, conn.contentType, "")
+            if (code !in 200..299) return Result.Bytes(code, conn.contentType, ByteArray(0))
             val out = ByteArrayOutputStream()
             conn.inputStream.use { input ->
                 val buf = ByteArray(8192)
@@ -74,7 +84,7 @@ class ApiClient(
                     if (out.size() > maxBodyBytes) return Result.TooLarge
                 }
             }
-            Result.Response(code, conn.contentType, out.toString(Charsets.UTF_8.name()))
+            Result.Bytes(code, conn.contentType, out.toByteArray())
         } catch (e: SSLException) {
             Result.Failed(tls = true)
         } catch (e: IOException) {
@@ -86,6 +96,7 @@ class ApiClient(
 
     companion object {
         const val DEFAULT_MAX_BODY_BYTES = 64 * 1024
+        private const val JSON = "application/json"
 
         /**
          * 連携したオリジンと、「/」で始まるパスから URL を作る。

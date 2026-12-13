@@ -41,23 +41,36 @@ object BookText {
         b.title.ifEmpty { b.titleNorm }.ifEmpty { context.getString(R.string.book_untitled) }
 
     /** 巻と版の名前(「10（特装版）」)。どちらも無ければ空。 */
-    fun volume(b: CopyBook): String = buildString {
-        append(b.volume)
-        if (b.editionName.isNotEmpty()) append('（').append(b.editionName).append('）')
-    }
+    fun volume(b: CopyBook): String = volume(b.volume, b.editionName)
 
     /** 「所持 · 紙 · 未読」。読書状況は所持している本だけ(Web の本の画面と同じ)。 */
-    fun state(context: Context, b: CopyBook): String {
-        val parts = mutableListOf(
-            context.getString(if (b.ownership == Ownership.OWNED) R.string.state_owned else R.string.state_released),
-        )
+    fun state(context: Context, b: CopyBook): String =
+        state(context, b.ownership.wire, b.formatPaper, b.formatEbook, b.isRead)
+
+    /** [ownership] はサーバーの持ち方("owned"・"wanted"・"released")。知らない値は持ち方を出さない。 */
+    fun state(context: Context, ownership: String, paper: Boolean, ebook: Boolean, read: Boolean): String {
+        val parts = mutableListOf<String>()
+        when (ownership) {
+            Ownership.OWNED.wire -> parts += context.getString(R.string.state_owned)
+            Ownership.RELEASED.wire -> parts += context.getString(R.string.state_released)
+            WANTED -> parts += context.getString(R.string.state_wanted)
+        }
         val formats = listOfNotNull(
-            context.getString(R.string.state_paper).takeIf { b.formatPaper },
-            context.getString(R.string.state_ebook).takeIf { b.formatEbook },
+            context.getString(R.string.state_paper).takeIf { paper },
+            context.getString(R.string.state_ebook).takeIf { ebook },
         )
         if (formats.isNotEmpty()) parts += formats.joinToString("・")
-        if (b.ownership == Ownership.OWNED) parts += context.getString(if (b.isRead) R.string.state_read else R.string.state_unread)
+        if (ownership == Ownership.OWNED.wire) parts += context.getString(if (read) R.string.state_read else R.string.state_unread)
         return parts.joinToString(context.getString(R.string.state_separator))
+    }
+
+    /** 買う予定の本の持ち方(端末内の写しには無く、サーバーの答えにだけ出る)。 */
+    const val WANTED = "wanted"
+
+    /** 巻と版の名前(「10（特装版）」)。どちらも無ければ空。 */
+    fun volume(volume: String, editionName: String): String = buildString {
+        append(volume)
+        if (editionName.isNotEmpty()) append('（').append(editionName).append('）')
     }
 
     /** 日本語の題名は明朝、そうでなければゴシック(DESIGN.md の 3.1・3.2)。 */
