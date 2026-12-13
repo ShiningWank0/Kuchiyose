@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- サーバーを確かめる問い合わせのため。 -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 登録の QR コードとバーコードを読むため。カメラのない端末でも、手で入れれば使えるので必須にしない。 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
+    <!-- ML Kit が引き込む datatransport(Google へ記録を送るための部品)を外す。
+         送り先の見つけ方(TransportBackendDiscovery)がなければ、記録は保存も送る予約もされずに捨てられる。
+         ACCESS_NETWORK_STATE は datatransport と、使っていない media3 が求めるもので、読み取りには要らない。 -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
 
     <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。
          バックアップと端末の引っ越しで、手元のデータ(登録したサーバー・写し・ログインの Cookie)を外へ出さない。
@@ -26,5 +40,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".PairingScanActivity"
+            android:exported="false" />
+
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+            tools:node="remove" />
+        <receiver
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+            tools:node="remove" />
     </application>
 </manifest>
