@@ -151,7 +151,7 @@
     <string name="cover_open">表紙を撮影</string>
     <string name="cover_starting">撮影の準備をしています…</string>
     <string name="cover_saving">表紙を保存しています…</string>
-    <string name="cover_saved">表紙を保存しました。同期機能が有効になると、サーバーに送信されます。</string>
+    <string name="cover_saved">表紙を保存しました。回線の設定に合わせてサーバーへ送信します。</string>
     <string name="cover_failed">表紙を保存できませんでした。</string>
     <string name="cover_unavailable">表紙の撮影を開始できませんでした。Google Play開発者サービスが使えるか確認してください。</string>
     <string name="cover_preview">保存した表紙</string>

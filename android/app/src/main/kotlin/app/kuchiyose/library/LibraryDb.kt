@@ -10,7 +10,9 @@ import org.json.JSONArray
  * 端末内の蔵書データ(§17.6)を、アプリ専用の SQLite のファイルに持つ。
  *
  * - books: 本 1 冊が 1 行。ISBN で引くための索引を付ける。
- * - meta: どのサーバーの写しか(origin)、覚えた変更番号(change_seq)、取り直しの途中の位置(cursor)。
+ * - meta: どのサーバーの写しか(origin)、覚えた変更番号(change_seq)、取り直しの途中の位置(cursor)、
+ *   知っている最新の巻の答えの ETag(series_etag)。
+ * - series_latest: シリーズごとの知っている最新の巻(§12。GET /api/sync/series)。抜けた巻をオフラインでも数えるため。
  *
  * 1 回分の答えは 1 つの取引で書く。途中で通信が切れても、書き終えた回までと、その続きの位置が残る。
  */
@@ -38,12 +40,14 @@ class LibraryDb private constructor(context: Context) :
         )
         db.execSQL("CREATE INDEX books_isbn ON books (isbn)")
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE series_latest (series_norm TEXT PRIMARY KEY NOT NULL, known_latest INTEGER NOT NULL)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // 写しはサーバーから取り直せるので、形が変わったら作り直す。
         db.execSQL("DROP TABLE IF EXISTS books")
         db.execSQL("DROP TABLE IF EXISTS meta")
+        db.execSQL("DROP TABLE IF EXISTS series_latest")
         onCreate(db)
     }
 
@@ -73,6 +77,7 @@ class LibraryDb private constructor(context: Context) :
             if (meta(db, KEY_ORIGIN) != origin || page.reset) {
                 db.delete("books", null, null)
                 db.delete("meta", null, null)
+                db.delete("series_latest", null, null)
                 putMeta(db, KEY_ORIGIN, origin)
             }
             for (id in page.removed) db.delete("books", "id = ?", arrayOf(id))
@@ -113,9 +118,54 @@ class LibraryDb private constructor(context: Context) :
         try {
             db.delete("books", null, null)
             db.delete("meta", null, null)
+            db.delete("series_latest", null, null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+    /** 覚えた、知っている最新の巻の答えの ETag。[origin] の写しでなければ null。 */
+    fun seriesEtag(origin: String): String? {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return null
+        return meta(db, KEY_SERIES_ETAG)
+    }
+
+    /**
+     * 知っている最新の巻を、[latest](整えたシリーズ名 → 巻)で全部置き換え、答えの [etag] を覚える(null なら忘れる)。
+     * [origin] の写しでなければ何もしない(取り直しの後に呼ぶので、ふつうは写しがある)。
+     */
+    fun replaceSeriesLatest(origin: String, latest: Map<String, Int>, etag: String?) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (meta(db, KEY_ORIGIN) != origin) return
+            db.delete("series_latest", null, null)
+            for ((key, n) in latest) {
+                db.insertWithOnConflict(
+                    "series_latest",
+                    null,
+                    ContentValues().apply {
+                        put("series_norm", key)
+                        put("known_latest", n)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            if (etag == null) db.delete("meta", "key = ?", arrayOf(KEY_SERIES_ETAG)) else putMeta(db, KEY_SERIES_ETAG, etag)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** [origin] の写しの、知っている最新の巻(整えたシリーズ名 → 巻)。無いシリーズは 0 として扱う。 */
+    fun seriesLatest(origin: String): Map<String, Int> {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return emptyMap()
+        return db.rawQuery("SELECT series_norm, known_latest FROM series_latest", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
         }
     }
 
@@ -198,10 +248,12 @@ class LibraryDb private constructor(context: Context) :
     companion object {
         private const val FILE = "library.db"
         // 2: 表示用の title・series を足した。onUpgrade で作り直すので、写しは全部を取り直す。
-        private const val VERSION = 2
+        // 3: 知っている最新の巻(series_latest)を足した。同じく作り直し、写しと一緒に取り直す。
+        private const val VERSION = 3
         private const val KEY_ORIGIN = "origin"
         private const val KEY_CHANGE_SEQ = "change_seq"
         private const val KEY_CURSOR = "cursor"
+        private const val KEY_SERIES_ETAG = "series_etag"
 
         @Volatile
         private var instance: LibraryDb? = null
