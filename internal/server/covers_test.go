@@ -242,8 +242,18 @@ func TestCropPage(t *testing.T) {
 
 	// 切り取りの画面から送った後に戻る先の知らせ。
 	mustContain(t, f.do(req{target: "/books/" + b.ID + "?n=coversaved"}).Body.String(), "表紙を保存しました。")
-	// 計算の部品も配る(crop.js が読み込む)。
-	if w := f.do(req{target: "/static/js/crop-math.js"}); w.Code != http.StatusOK {
-		t.Errorf("crop-math.js: %d", w.Code)
+	// 計算と検出の部品も配る(crop.js が読み込む)。
+	for _, js := range []string{"crop-math.js", "crop-detect.js"} {
+		if w := f.do(req{target: "/static/js/" + js}); w.Code != http.StatusOK {
+			t.Errorf("%s: %d", js, w.Code)
+		}
+	}
+	// OpenCV.js がビルドに入っていなければ(go test では入っていない)、自動検出を言わず、手で合わせる案内を出す。
+	if strings.Contains(html, "data-opencv") || strings.Contains(html, "自動で見つけ") {
+		t.Error("auto detection without OpenCV.js")
+	}
+	mustContain(t, html, "四隅の点を表紙の角に合わせると", "四隅の点を、指やマウスで表紙の角まで動かしてください。")
+	if w := f.do(req{target: "/vendor/opencv-js/4.14.0/opencv.js"}); w.Code != http.StatusNotFound {
+		t.Errorf("opencv.js without the build: %d", w.Code)
 	}
 }
