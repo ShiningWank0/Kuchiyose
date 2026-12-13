@@ -26,6 +26,8 @@ git init -q "${src}"
 git -C "${src}" fetch -q --depth 1 https://github.com/opencv/opencv.git "${OPENCV_COMMIT}"
 git -C "${src}" checkout -q FETCH_HEAD
 test "$(git -C "${src}" rev-parse HEAD)" = "${OPENCV_COMMIT}"
+# 作った時刻を中に書き込まないように、OpenCV のコミットの時刻を使う(CMake の string(TIMESTAMP) が読む)。
+epoch="$(git -C "${src}" log -1 --format=%ct)"
 echo "::endgroup::"
 
 echo "::group::emsdk image"
@@ -37,6 +39,7 @@ for n in 1 2; do
   rm -rf "${work}/out${n}" "${src}/build_js"
   mkdir -p "${work}/out${n}"
   docker run --rm --network none -u "$(id -u):$(id -g)" \
+    -e SOURCE_DATE_EPOCH="${epoch}" -e PYTHONHASHSEED=0 \
     -v "${src}:/src" -v "${repo}/tools/opencv-js:/tools:ro" -v "${work}/out${n}:/out" \
     -w /src "${EMSDK_IMAGE}" sh /tools/build.sh /out
   (cd "${work}/out${n}" && sha256sum opencv.js opencv_js.wasm LICENSE) > "${work}/sums${n}"
@@ -45,6 +48,11 @@ done
 cat "${work}/sums1"
 if ! diff "${work}/sums1" "${work}/sums2"; then
   echo "the two builds differ" >&2
+  for f in opencv.js opencv_js.wasm; do
+    cmp -s "${work}/out1/${f}" "${work}/out2/${f}" && continue
+    echo "--- ${f}: differing strings" >&2
+    diff <(strings -n 8 "${work}/out1/${f}") <(strings -n 8 "${work}/out2/${f}") | head -20 >&2 || true
+  done
   exit 1
 fi
 rm -rf "${work}/out"
