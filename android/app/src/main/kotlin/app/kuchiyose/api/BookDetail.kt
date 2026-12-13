@@ -30,6 +30,8 @@ data class BookDetail(
     val formatPaper: Boolean,
     val formatEbook: Boolean,
     val isRead: Boolean,
+    /** サーバーの今の版(端末内の写しに無い本を変えるときの base_version)。 */
+    val version: Int,
     /** 別の版の本(§13)。 */
     val editions: List<Edition>,
 ) {
@@ -79,6 +81,7 @@ data class BookDetail(
                     formatPaper = b.optBoolean("format_paper"),
                     formatEbook = b.optBoolean("format_ebook"),
                     isRead = b.optBoolean("is_read"),
+                    version = b.optInt("version"),
                     editions = objects(root.optJSONArray("editions")).mapNotNull(::edition),
                 )
             }

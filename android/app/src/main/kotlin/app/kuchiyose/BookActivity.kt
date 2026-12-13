@@ -1,5 +1,6 @@
 package app.kuchiyose
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,9 +10,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import app.kuchiyose.api.ApiClient
@@ -25,6 +29,13 @@ import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.library.CopyBook
 import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.outbox.BookAction
+import app.kuchiyose.outbox.BookActions
+import app.kuchiyose.outbox.BookStatus
+import app.kuchiyose.outbox.OutboxDb
+import app.kuchiyose.outbox.PendingOp
+import app.kuchiyose.outbox.TargetOwnership
+import app.kuchiyose.send.SyncEngine
 import app.kuchiyose.text.LanguageName
 import app.kuchiyose.text.Normalize
 import app.kuchiyose.ui.BookText
@@ -39,11 +50,15 @@ import java.util.concurrent.Executors
  * 表紙の画像・著者・出版社・発売日・言語・別の版を足す。取れなければ端末内の項目だけのまま。
  * 端末内の写しに無い本(別の版から開いた買う予定の本など)は、サーバーから取れたときだけ出す。
  * 「表紙を撮影」で撮った表紙は、この本の送信待ちの表紙として置き、表紙の代わりに出す。
+ * 主のボタン(「既読にする」など)と「その他の操作」(持ち方を変える・削除)は、送る操作として貯めて送信の仕組みに頼む。
+ * 状態の 1 行とボタンは、まだ送っていないその本の操作を重ねた状態で出す。
  */
 class BookActivity : ComponentActivity() {
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var bookId: String
 
+    private var origin: String? = null
+    private var ops: List<PendingOp> = emptyList()
     private var local: CopyBook? = null
     private var photo: Bitmap? = null
     private var localLoaded = false
@@ -67,6 +82,7 @@ class BookActivity : ComponentActivity() {
             outlineProvider = ViewOutlineProvider.BOUNDS
             clipToOutline = true
         }
+        findViewById<ImageButton>(R.id.more).setOnClickListener { showMore(it) }
         findViewById<Button>(R.id.cover).setOnClickListener {
             startActivity(Intent(this, CoverCaptureActivity::class.java).putExtra(CoverCaptureActivity.EXTRA_BOOK_ID, bookId))
         }
@@ -77,11 +93,14 @@ class BookActivity : ComponentActivity() {
         super.onResume()
         // 撮影から戻ったときにも読み直し、送信待ちの表紙を出す。
         worker.execute {
-            val origin = ServerStore(this).load()?.origin?.value
-            val book = origin?.let { LibraryDb.get(this).findById(it, bookId) }
+            val o = ServerStore(this).load()?.origin?.value
+            val book = o?.let { LibraryDb.get(this).findById(it, bookId) }
+            val pendingOps = o?.let { OutboxDb.get(this).all(it) }.orEmpty()
             val pending: Bitmap? = CoverStore.forApp(this).pending(bookId)?.let { BitmapFactory.decodeFile(it.path) }
             mainExecutor.execute {
                 if (isDestroyed) return@execute
+                origin = o
+                ops = pendingOps
                 local = book
                 photo = pending
                 localLoaded = true
@@ -131,6 +150,7 @@ class BookActivity : ComponentActivity() {
         val d = detail
         val title = findViewById<TextView>(R.id.title)
         val bodyViews = listOf(R.id.cover, R.id.state, R.id.cloth, R.id.info_title, R.id.info)
+        renderActions()
         if (b == null && d == null) {
             // 写しを読み終え、サーバーからも取れなかったときだけ「見つかりません」と出す。
             title.text = if (localLoaded && onlineDone) getString(R.string.book_not_found) else ""
@@ -164,8 +184,8 @@ class BookActivity : ComponentActivity() {
         showText(R.id.meta, d?.let { listOf(it.publisher, it.releaseDate).filter(String::isNotEmpty).joinToString(getString(R.string.state_separator)) }.orEmpty())
         showText(R.id.series_line, if (d != null) BookText.volume(d.volume, d.editionName) else BookText.volume(b!!))
 
-        findViewById<TextView>(R.id.state).text =
-            if (d != null) BookText.state(this, d.ownership, d.formatPaper, d.formatEbook, d.isRead) else BookText.state(this, b!!)
+        val s = status()!!
+        findViewById<TextView>(R.id.state).text = BookText.state(this, s.ownership, s.formatPaper, s.formatEbook, s.isRead)
         val seriesKey = b?.seriesNorm ?: d?.series?.let(Normalize::seriesKey).orEmpty()
         findViewById<Button>(R.id.open_series).apply {
             visibility = if (seriesKey.isEmpty()) View.GONE else View.VISIBLE
@@ -189,6 +209,121 @@ class BookActivity : ComponentActivity() {
         if (tags.isNotEmpty()) addInfo(info, R.string.book_tags, tags.joinToString("、"), mono = false)
         info.visibility = if (info.childCount == 0) View.GONE else View.VISIBLE
         findViewById<View>(R.id.info_title).visibility = info.visibility
+    }
+
+    /**
+     * 今の状態: 端末内の写し(取り直しで最新になる)か、写しに無ければサーバーの答えに、送っていない操作を重ねる。
+     * 写しにある本は写しを元にする(サーバーの答えより、送っていない操作との順が確か)。
+     */
+    private fun status(): BookStatus? {
+        val base = local?.let { BookStatus(it.ownership.wire, it.formatPaper, it.formatEbook, it.isRead) }
+            ?: detail?.let { BookStatus(it.ownership, it.formatPaper, it.formatEbook, it.isRead) }
+            ?: return null
+        return BookStatus.apply(base, bookId, ops)
+    }
+
+    /** 操作の元にする版。写しの版(送る前の追加の本は 0 のまま。仮の ID の間は使わない)、写しに無ければサーバーの今の版。 */
+    private fun baseVersion(): Int? = local?.version ?: detail?.version?.takeIf { it >= 1 }
+
+    private fun renderActions() {
+        val s = status()
+        val canAct = s != null && !s.deleted && origin != null && baseVersion() != null
+        val actions = if (canAct) BookActions.of(s!!) else BookActions(null, emptyList())
+        findViewById<Button>(R.id.primary).apply {
+            val p = actions.primary
+            visibility = if (p == null) View.GONE else View.VISIBLE
+            if (p != null) {
+                setText(label(p))
+                setOnClickListener { perform(p) }
+            }
+        }
+        findViewById<View>(R.id.more).visibility = if (actions.more.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.pending_change).visibility =
+            if (BookStatus.hasPendingChange(bookId, ops)) View.VISIBLE else View.GONE
+    }
+
+    private fun label(a: BookAction): Int = when (a) {
+        BookAction.READ -> R.string.book_read
+        BookAction.UNREAD -> R.string.book_unread
+        BookAction.OWN -> R.string.book_own
+        BookAction.CHANGE_OWNERSHIP -> R.string.book_change_ownership
+        BookAction.DELETE -> R.string.book_delete
+    }
+
+    private fun showMore(anchor: View) {
+        val s = status() ?: return
+        val more = BookActions.of(s).more
+        PopupMenu(this, anchor).apply {
+            more.forEachIndexed { i, a -> menu.add(0, i, i, label(a)) }
+            setOnMenuItemClickListener { item ->
+                perform(more[item.itemId])
+                true
+            }
+            show()
+        }
+    }
+
+    private fun perform(a: BookAction) {
+        when (a) {
+            BookAction.READ -> enqueue { o, v -> OutboxDb.get(this).setRead(o, bookId, v, true) }
+            BookAction.UNREAD -> enqueue { o, v -> OutboxDb.get(this).setRead(o, bookId, v, false) }
+            BookAction.OWN -> enqueue { o, v -> OutboxDb.get(this).setOwnership(o, bookId, v, TargetOwnership.OWNED) }
+            BookAction.CHANGE_OWNERSHIP -> chooseOwnership()
+            BookAction.DELETE -> confirmDelete()
+        }
+    }
+
+    /** 持ち方を選ぶ(今の持ち方に印)。 */
+    private fun chooseOwnership() {
+        val current = status()?.ownership ?: return
+        val choices = listOf(TargetOwnership.OWNED, TargetOwnership.WANTED, TargetOwnership.RELEASED)
+        val labels = arrayOf(getString(R.string.state_owned), getString(R.string.state_wanted), getString(R.string.state_released))
+        var picked = choices.indexOfFirst { it.wire == current }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.book_change_ownership)
+            .setSingleChoiceItems(labels, picked) { _, which -> picked = which }
+            .setPositiveButton(R.string.book_ownership_ok) { _, _ ->
+                val to = choices.getOrNull(picked) ?: return@setPositiveButton
+                if (to.wire != current) enqueue { o, v -> OutboxDb.get(this).setOwnership(o, bookId, v, to) }
+            }
+            .setNegativeButton(R.string.book_cancel, null)
+            .show()
+    }
+
+    /** 削除は確かめてから。貯めたら画面を閉じる。 */
+    private fun confirmDelete() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.book_delete_title)
+            .setMessage(R.string.book_delete_message)
+            .setPositiveButton(R.string.book_delete) { _, _ ->
+                enqueue(close = true) { o, v -> OutboxDb.get(this).delete(o, bookId, v) }
+            }
+            .setNegativeButton(R.string.book_cancel, null)
+            .show()
+    }
+
+    /**
+     * 操作を貯めて、送信の仕組みに送るよう頼む。貯めた後は、送っていない操作を読み直して出し直す。
+     * [close] なら貯めた後に画面を閉じる。
+     */
+    private fun enqueue(close: Boolean = false, add: (origin: String, baseVersion: Int) -> Unit) {
+        val o = origin ?: return
+        val v = baseVersion() ?: return
+        worker.execute {
+            add(o, v)
+            val pendingOps = OutboxDb.get(this).all(o)
+            SyncEngine.get(this).request()
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                if (close) {
+                    Toast.makeText(this, R.string.book_deleted, Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@execute
+                }
+                ops = pendingOps
+                render()
+            }
+        }
     }
 
     private fun showText(id: Int, text: String) {
