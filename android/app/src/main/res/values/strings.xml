@@ -163,6 +163,7 @@
     <string name="manual_open">手動で登録</string>
     <string name="search_open">書名から検索</string>
     <string name="releases_open">新刊</string>
+    <string name="releases_open_count">新刊（%1$d）</string>
     <string name="wanted_open">購入予定を表示</string>
     <string name="shelf_title">本棚</string>
     <string name="shelf_count">%1$d冊</string>

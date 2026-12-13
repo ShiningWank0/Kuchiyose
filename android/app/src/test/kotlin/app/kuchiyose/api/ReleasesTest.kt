@@ -45,4 +45,11 @@ class ReleasesTest {
         assertEquals("", Releases.answeredDate("", tokyo))
         assertEquals("", Releases.answeredDate("yesterday", tokyo))
     }
+
+    @Test
+    fun showsTheUnansweredCountOnlyWhenThereIsOne() {
+        assertEquals(3, Releases.badge(3))
+        assertEquals(null, Releases.badge(0))
+        assertEquals(null, Releases.badge(null))
+    }
 }
