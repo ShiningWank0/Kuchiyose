@@ -44,6 +44,9 @@ type Options struct {
 	// Refresher は、本の画面の「今すぐ引き直す」で 1 冊を引く(§7)。Sources と同じ Client を使うこと。
 	// nil なら引き直さない(テスト用)。
 	Refresher *refresh.Refresher
+	// Covers は、スキャンした本(まだ登録していない本)の表紙を情報源から取ってくるもの(§8 の 2)。
+	// 情報源の間隔を守るため、Refresher と同じ *covers.Fetcher を渡すこと。nil なら取らない(テスト用)。
+	Covers CoverFetcher
 	// Version は、アプリの版(「このアプリについて」に出す)。
 	Version string
 	// DataDir は、データのフォルダー。表紙はその covers/ に置く。空なら表紙を扱わない(テスト用)。
@@ -64,10 +67,13 @@ type Server struct {
 	books   *books.Store
 	src     *sources.Client
 	refresh *refresh.Refresher
-	imports *importStore
-	version string
-	now     func() time.Time
-	handler http.Handler
+	// coverFetch と scanCovers は、スキャンした本の表紙(scan_cover.go)。
+	coverFetch CoverFetcher
+	scanCovers *scanCoverCache
+	imports    *importStore
+	version    string
+	now        func() time.Time
+	handler    http.Handler
 }
 
 // New は Server を作る。
@@ -88,19 +94,21 @@ func New(o Options) *Server {
 		panic(err) // LoadOrCreateKey は P-256 の鍵しか返さない
 	}
 	s := &Server{
-		key:     o.Key,
-		pub:     pub,
-		origin:  o.PublicOrigin,
-		pairing: &identity.PairingStore{DB: o.DB, Now: o.Now},
-		limiter: ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
-		log:     log,
-		ui:      ui,
-		books:   books.New(o.DB).WithCoverDir(o.DataDir),
-		src:     o.Sources,
-		refresh: o.Refresher,
-		imports: newImportStore(),
-		version: o.Version,
-		now:     o.Now,
+		key:        o.Key,
+		pub:        pub,
+		origin:     o.PublicOrigin,
+		pairing:    &identity.PairingStore{DB: o.DB, Now: o.Now},
+		limiter:    ratelimit.New(identityLimit, identityWindow, o.RateLimitMaxEntries, o.Now),
+		log:        log,
+		ui:         ui,
+		books:      books.New(o.DB).WithCoverDir(o.DataDir),
+		src:        o.Sources,
+		refresh:    o.Refresher,
+		coverFetch: o.Covers,
+		scanCovers: newScanCoverCache(),
+		imports:    newImportStore(),
+		version:    o.Version,
+		now:        o.Now,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -119,6 +127,7 @@ func New(o Options) *Server {
 	mux.HandleFunc("POST /api/sync/covers", s.handleSyncCover)
 	// APK がオンラインのときの JSON の API(api_online.go)。
 	mux.HandleFunc("GET /api/check", s.handleAPICheck)
+	mux.HandleFunc("GET /api/check/cover", s.handleScanCover)
 	mux.HandleFunc("GET /api/books/{id}", s.handleAPIBook)
 	mux.HandleFunc("GET /api/search", s.handleAPISearch)
 	mux.HandleFunc("POST /api/search/add", s.handleAPISearchAdd)

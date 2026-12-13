@@ -91,3 +91,17 @@ addEventListener("pagereveal", (e) => {
   const from = globalThis.navigation?.activation?.from?.url;
   nameCover(bookIdOf(location.href) ?? (from && bookIdOf(from)), e.viewTransition);
 });
+
+// data-hide-on-error の画像は、読み込めなかったら(表紙が無い 404 など)消す。
+// 壊れた画像の印や灰色の箱を出さない(DESIGN.md: 灰色の箱は使わない)。error は泡立たないので、捕まえる側で受ける。
+document.addEventListener(
+  "error",
+  (e) => {
+    if (e.target instanceof HTMLImageElement && e.target.hasAttribute("data-hide-on-error")) e.target.remove();
+  },
+  true,
+);
+// このモジュールより先に読み込みに失敗した画像(ページと一緒に来た札)も消す。
+for (const img of document.querySelectorAll("img[data-hide-on-error]")) {
+  if (img.complete && img.naturalWidth === 0) img.remove();
+}

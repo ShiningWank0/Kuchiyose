@@ -1493,6 +1493,31 @@ input[type="radio"] {
   margin: 0;
 }
 
+/* 表紙(取れたときだけ)と書誌を横に並べる。表紙が取れなければ画像を消し、書誌が幅いっぱいになる。 */
+.scan-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.scan-cover {
+  flex: 0 0 72px;
+  width: 72px;
+  /* 読み込むまで灰色の箱に見えないよう、地の色を付けない。 */
+  background: transparent;
+}
+
+.scan-info {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scan-info > * {
+  margin: 0;
+}
+
 .scan-pending {
   color: var(--color-text-muted);
 }

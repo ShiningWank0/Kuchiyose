@@ -44,10 +44,17 @@
   {{- else}}
   <p class="caption">ISBN <span class="num">{{.ISBN}}</span></p>
   {{- if .Found}}
-  <h2 class="scan-title">{{.Title}}{{with .Volume}} <span class="num">{{.}}</span>{{end}}</h2>
-  {{- with .Subtitle}}<p class="caption">{{.}}</p>{{end}}
-  <p class="scan-meta">{{.Authors}}{{if and .Authors (or .Publisher .ReleaseDate)}} ・ {{end}}{{.Publisher}}{{if and .Publisher .ReleaseDate}} ・ {{end}}<span class="num">{{.ReleaseDate}}</span></p>
-  {{- with .Series}}<p class="caption">シリーズ: {{.}}{{with $.EditionName}}（{{.}}）{{end}}</p>{{end}}
+  <div class="scan-head">
+    {{- with .Cover}}
+    <img class="cover scan-cover" src="{{.}}" alt="" decoding="async" width="200" height="300" data-hide-on-error>
+    {{- end}}
+    <div class="scan-info">
+      <h2 class="scan-title">{{.Title}}{{with .Volume}} <span class="num">{{.}}</span>{{end}}</h2>
+      {{- with .Subtitle}}<p class="caption">{{.}}</p>{{end}}
+      <p class="scan-meta">{{.Authors}}{{if and .Authors (or .Publisher .ReleaseDate)}} ・ {{end}}{{.Publisher}}{{if and .Publisher .ReleaseDate}} ・ {{end}}<span class="num">{{.ReleaseDate}}</span></p>
+      {{- with .Series}}<p class="caption">シリーズ: {{.}}{{with $.EditionName}}（{{.}}）{{end}}</p>{{end}}
+    </div>
+  </div>
   {{- else}}
   <p>書誌データベースに見つかりませんでした。登録すると「情報取得待ち」になり、自動更新で再取得します。手動で入力することもできます。</p>
   {{- end}}

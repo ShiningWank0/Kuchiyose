@@ -176,14 +176,19 @@ type apiRecord struct {
 	Authors     []apiAuthor `json:"authors"`
 	Publisher   string      `json:"publisher"`
 	ReleaseDate string      `json:"release_date"`
+	// 情報源の表紙の道(GET /api/check/cover?isbn=)。表紙を取らない設定なら空。
+	// 表紙が無いことは、取ってみるまで分からない(無ければ 404)。
+	CoverURL string `json:"cover_url"`
 }
 
-func apiRecordOf(r *sources.Record) *apiRecord {
+// apiRecordOf は、引いた本 r を返す形にする。coverURL は表紙の道(空でもよい)。
+func apiRecordOf(r *sources.Record, coverURL string) *apiRecord {
 	if r == nil {
 		return nil
 	}
 	return &apiRecord{ISBN: r.ISBN, Title: r.Title, Subtitle: r.Subtitle, Series: r.Series, Volume: r.Volume,
-		EditionName: r.EditionName, Authors: recordAuthors(r.Authors), Publisher: r.Publisher, ReleaseDate: r.ReleaseDate}
+		EditionName: r.EditionName, Authors: recordAuthors(r.Authors), Publisher: r.Publisher, ReleaseDate: r.ReleaseDate,
+		CoverURL: coverURL}
 }
 
 // isbnErrorCode は、ISBN を受け付けないわけの符号(APK が言葉を選べるように)。
@@ -237,7 +242,7 @@ func (s *Server) handleAPICheck(w http.ResponseWriter, r *http.Request) {
 	if notes == nil {
 		notes = []string{}
 	}
-	writeJSON(w, http.StatusOK, apiCheckResponse{ISBN: code, Record: apiRecordOf(rec), Notes: notes, Check: apiCheckOf(c)})
+	writeJSON(w, http.StatusOK, apiCheckResponse{ISBN: code, Record: apiRecordOf(rec, s.scanCoverURL(code)), Notes: notes, Check: apiCheckOf(c)})
 }
 
 type apiBookResponse struct {
@@ -307,7 +312,7 @@ func (s *Server) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 	recs, note := s.searchTitle(ctx, q)
 	out := apiSearchResponse{Q: q, Results: []apiSearchHit{}, Note: note}
 	for i, rec := range recs[:min(len(recs), sources.SearchMaxRecords)] {
-		hit := apiSearchHit{Index: i, apiRecord: *apiRecordOf(&rec)}
+		hit := apiSearchHit{Index: i, apiRecord: *apiRecordOf(&rec, "")}
 		c, err := s.books.Check(ctx, books.Probe{ISBN: rec.ISBN, Title: rec.Title, TitleReading: rec.TitleReading,
 			Series: rec.Series, Volume: rec.Volume, FirstAuthor: firstAuthor(searchAuthors(rec))})
 		if err != nil {

@@ -59,6 +59,7 @@ type scanResult struct {
 	Title, Subtitle, Authors       string
 	Publisher, ReleaseDate, Series string
 	Volume, EditionName            string
+	Cover                          string   // 情報源の表紙の道(取れなければ画面で隠す)。空なら出さない
 	Notes                          []string // 情報源ごとの結果
 	Check                          *checkView
 	Owned                          bool // 持っている・別の版・前に持っていた(「それでも登録する」にする)
@@ -112,6 +113,7 @@ func (s *Server) lookupForScan(ctx context.Context, raw string) scanResult {
 	probe := books.Probe{ISBN: code}
 	if rec != nil {
 		res.Found = true
+		res.Cover = s.scanCoverURL(code)
 		res.Title, res.Subtitle, res.Publisher = rec.Title, rec.Subtitle, rec.Publisher
 		res.ReleaseDate, res.Series, res.Volume, res.EditionName = rec.ReleaseDate, rec.Series, rec.Volume, rec.EditionName
 		as := make([]books.Author, len(rec.Authors))
