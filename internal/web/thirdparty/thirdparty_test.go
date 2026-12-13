@@ -40,7 +40,8 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-// GitHub のリリースのファイルは、タグが <名前>-<版>-<番号> のときだけ受け付ける。
+// このリポジトリのリリースのファイルは release:<タグ>/<ファイル> と書き、タグが <名前>-<版>-<番号> のときだけ受け付ける。
+// リポジトリの名前を書いた GitHub の URL は受け付けない(一覧に持ち主の名前を書かない)。
 func TestParseReleaseURL(t *testing.T) {
 	sha := strings.Repeat("b", 64)
 	manifest := func(url string) string {
@@ -48,19 +49,38 @@ func TestParseReleaseURL(t *testing.T) {
 "files":[{"path":"opencv.js","url":"` + url + `","sha256":"` + sha + `","size":5}]}]}`
 	}
 	for url, ok := range map[string]bool{
-		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js":   true,
-		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-12/opencv.js":  true,
-		"https://github.com/alice/books/releases/download/opencv-js-4.13.0-1/opencv.js":   false,
-		"https://github.com/alice/books/releases/download/opencv-js-4.14.0/opencv.js":     false,
-		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-x/opencv.js":   false,
-		"https://github.com/alice/books/releases/download/other-4.14.0-1/opencv.js":       false,
-		"https://github.com/alice/books/releases/latest/download/opencv.js":               false,
-		"https://example.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js":  false,
-		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/a/opencv.js": false,
+		"release:opencv-js-4.14.0-1/opencv.js":                                          true,
+		"release:opencv-js-4.14.0-12/opencv_js.wasm":                                    true,
+		"release:opencv-js-4.13.0-1/opencv.js":                                          false,
+		"release:opencv-js-4.14.0/opencv.js":                                            false,
+		"release:opencv-js-4.14.0-x/opencv.js":                                          false,
+		"release:other-4.14.0-1/opencv.js":                                              false,
+		"release:opencv-js-4.14.0-1/a/opencv.js":                                        false,
+		"release:opencv-js-4.14.0-1/":                                                   false,
+		"http:opencv-js-4.14.0-1/opencv.js":                                             false,
+		"https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js": false,
 	} {
 		_, err := Parse([]byte(manifest(url)))
 		if (err == nil) != ok {
 			t.Errorf("%s: err = %v, want ok = %v", url, err, ok)
+		}
+	}
+}
+
+func TestResolveURL(t *testing.T) {
+	got, err := ResolveURL("release:opencv-js-4.14.0-1/opencv.js", "alice/books", "https://github.com")
+	if want := "https://github.com/alice/books/releases/download/opencv-js-4.14.0-1/opencv.js"; err != nil || got != want {
+		t.Errorf("got %q, %v; want %q", got, err, want)
+	}
+	if got, err := ResolveURL("https://cdn.example.com/npm/demo@1.2.3/a.js", "", "https://github.com"); err != nil || got != "https://cdn.example.com/npm/demo@1.2.3/a.js" {
+		t.Errorf("cdn url: %q, %v", got, err)
+	}
+	if _, err := ResolveURL("release:opencv-js-4.14.0-1/opencv.js", "", "https://github.com"); err == nil || !strings.Contains(err.Error(), "-release-repo") {
+		t.Errorf("no repository: %v", err)
+	}
+	for _, bad := range []string{"alice", "alice/books/x", "../x", "alice/books?x=1"} {
+		if _, err := ResolveURL("release:opencv-js-4.14.0-1/opencv.js", bad, "https://github.com"); err == nil {
+			t.Errorf("repo %q accepted", bad)
 		}
 	}
 }

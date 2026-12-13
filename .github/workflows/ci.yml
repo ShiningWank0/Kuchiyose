@@ -68,7 +68,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the image (not pushed)
-        run: docker build --tag kuchiyose:ci .
+        env:
+          # manifest.json の release: のファイルを、このリポジトリのリリースから取る。
+          RELEASE_REPO: ${{ github.repository }}
+        run: docker build --build-arg RELEASE_REPO="${RELEASE_REPO}" --tag kuchiyose:ci .
       - name: Run it with a read-only root filesystem
         run: |
           data="${RUNNER_TEMP}/data"
