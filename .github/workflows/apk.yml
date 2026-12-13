@@ -37,6 +37,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.13+2'
+          # Gradle の依存(~/.gradle/caches)を Actions のキャッシュに置き、Maven Central への取り直しを減らす。
+          # キャッシュから戻した依存も gradle/verification-metadata.xml のハッシュで確かめられ、違えばビルドが止まる。
+          # キーは次のファイルのハッシュ(既定の探し方は android/gradle/libs.versions.toml を拾わないので書く)。
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle.properties
+            android/gradle/libs.versions.toml
+            android/gradle/verification-metadata.xml
+            android/gradle/wrapper/gradle-wrapper.properties
+          # JDK は今までどおりランナーに入っているものを使う(キャッシュから戻さない)。
+          cache-jdk: false
+      - name: Drop a Gradle distribution restored from the cache
+        # setup-java は ~/.gradle/wrapper も別のキャッシュとして戻す。wrapper は distributionSha256Sum を
+        # 取ってくるときにしか確かめないので、戻したものは消し、今までどおり取ってきて確かめさせる。
+        run: rm -rf ~/.gradle/wrapper/dists
       - name: Check the Gradle wrapper jar against the official checksum
         # Gradle 9.9.3 の公式の値(https://gradle.org/release-checksums/)。
         run: echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
