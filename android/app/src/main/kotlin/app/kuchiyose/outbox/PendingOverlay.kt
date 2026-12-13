@@ -21,7 +21,8 @@ object PendingOverlay {
                     // 形の印が両方無ければ、サーバーは紙として登録する。
                     val paper = a.formatPaper || !a.formatEbook
                     byId[op.bookId] = CopyBook(
-                        id = op.bookId, isbn = a.isbn, titleNorm = "", seriesNorm = "", volume = a.volume, editionName = "",
+                        id = op.bookId, isbn = a.isbn, title = a.title, series = "", titleNorm = "", seriesNorm = "",
+                        volume = a.volume, editionName = "",
                         ownership = ownership, formatPaper = paper, formatEbook = a.formatEbook, isRead = a.isRead,
                         tags = emptyList(), version = 0,
                     )

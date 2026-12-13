@@ -6,11 +6,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** テスト用の 1 冊。項目はサーバーが渡す形(タイトルは探す用、シリーズは比べる用)。 */
+/**
+ * テスト用の 1 冊。title・series は探す用・比べる用に整えた形(title_norm・series_norm)、
+ * display・seriesName は表示用の形(title・series)。
+ */
 internal fun book(
     id: String,
     title: String = "",
     series: String = "",
+    display: String = "",
+    seriesName: String = "",
     volume: String = "",
     isbn: String = "",
     ownership: Ownership = Ownership.OWNED,
@@ -19,7 +24,7 @@ internal fun book(
     read: Boolean = false,
     tags: List<String> = emptyList(),
 ) = CopyBook(
-    id = id, isbn = isbn, titleNorm = title, seriesNorm = series, volume = volume, editionName = "",
+    id = id, isbn = isbn, title = display, series = seriesName, titleNorm = title, seriesNorm = series, volume = volume, editionName = "",
     ownership = ownership, formatPaper = paper, formatEbook = ebook, isRead = read, tags = tags, version = 1,
 )
 

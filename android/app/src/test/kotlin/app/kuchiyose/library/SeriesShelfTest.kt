@@ -6,19 +6,30 @@ import org.junit.Test
 
 class SeriesShelfTest {
     private val books = listOf(
-        book("x5", series = "onepiece", volume = "第5巻"),
-        book("x1", series = "onepiece", volume = "1"),
+        book("x5", series = "onepiece", volume = "第5巻", seriesName = "ONE PIECE（新装版）"),
+        book("x1", series = "onepiece", volume = "1", seriesName = "ＯＮＥ ＰＩＥＣＥ"),
         book("x3", series = "onepiece", volume = "Vol.3"),
         book("xg", series = "onepiece", volume = "外伝"),
         book("xr", series = "onepiece", volume = "2", ownership = Ownership.RELEASED),
-        book("y1", series = "あずまんが大王", volume = "上"),
+        book("y1", series = "あずまんが大王", volume = "上", seriesName = "あずまんが大王"),
+        book("n1", series = "noraがみ", volume = "1"),
         book("z1", series = "", volume = "1"),
     )
 
     @Test
     fun allListsOwnedSeriesByName() {
         val all = SeriesShelf.all(books)
-        assertEquals(listOf("onepiece", "あずまんが大王"), all.map { it.key })
+        // 表に出す名前を探す用の形にした順(「noraがみ」「one piece」「あずまんが大王」)。
+        assertEquals(listOf("noraがみ", "onepiece", "あずまんが大王"), all.map { it.key })
+    }
+
+    @Test
+    fun nameIsTheDisplayNameOfTheFirstVolumeWithOne() {
+        // 巻の順で最初の、シリーズ名のある本(1 巻)の名前。
+        assertEquals("ＯＮＥ ＰＩＥＣＥ", SeriesShelf.byKey(books, "onepiece")!!.name)
+        assertEquals("あずまんが大王", SeriesShelf.byKey(books, "あずまんが大王")!!.name)
+        // どの本にも表示用の名前が無ければ(前のサーバーの写し)、整えた名前を出す。
+        assertEquals("noraがみ", SeriesShelf.byKey(books, "noraがみ")!!.name)
     }
 
     @Test

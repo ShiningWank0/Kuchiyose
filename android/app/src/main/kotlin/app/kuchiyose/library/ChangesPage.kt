@@ -44,6 +44,9 @@ class ChangesPage(
             return CopyBook(
                 id = id,
                 isbn = isbn,
+                // 表示用の題名とシリーズ名。前のサーバーからは来ないので、無ければ空とする。
+                title = optText(o, "title"),
+                series = optText(o, "series"),
                 titleNorm = o.getString("title_norm"),
                 seriesNorm = o.getString("series_norm"),
                 volume = o.getString("volume"),
@@ -56,6 +59,8 @@ class ChangesPage(
                 version = o.getInt("version"),
             )
         }
+
+        private fun optText(o: JSONObject, key: String): String = if (o.isNull(key)) "" else o.getString(key)
 
         /** 本の ID(サーバーは UUID を使う)。 */
         fun isId(s: String): Boolean = s.length in 1..64 && s.all { it in '0'..'9' || it in 'a'..'f' || it == '-' }

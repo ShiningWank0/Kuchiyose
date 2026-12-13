@@ -11,7 +11,7 @@ class PendingOverlayTest {
     private var seq = 0L
 
     private fun copy(id: String, ownership: Ownership = Ownership.OWNED) = CopyBook(
-        id = id, isbn = isbn, titleNorm = "", seriesNorm = "", volume = "", editionName = "", ownership = ownership,
+        id = id, isbn = isbn, title = "", series = "", titleNorm = "", seriesNorm = "", volume = "", editionName = "", ownership = ownership,
         formatPaper = true, formatEbook = false, isRead = false, tags = emptyList(), version = 3,
     )
 
