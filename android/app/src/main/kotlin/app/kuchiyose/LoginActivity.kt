@@ -57,7 +57,7 @@ class LoginActivity : ComponentActivity() {
             view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
-        listOf(R.id.host_label, R.id.host, R.id.cancel).forEach { findViewById<TextView>(it).textLocale = Locale.JAPANESE }
+        listOf(R.id.host_label, R.id.host, R.id.message, R.id.cancel).forEach { findViewById<TextView>(it).textLocale = Locale.JAPANESE }
         findViewById<Button>(R.id.cancel).setOnClickListener { finish() }
 
         webView = findViewById(R.id.web)
