@@ -291,6 +291,8 @@ class MainActivity : ComponentActivity() {
         showMessage(getString(R.string.pairing_checking), error = false)
         worker.execute {
             val outcome = verifyServer(origin, code)
+            // 連携できたら、前のサーバーの蔵書データを消す(取り直しは、ログインの後に新しいサーバーから行う)。
+            if (outcome is Outcome.Paired) LibraryDb.get(this).clear()
             mainExecutor.execute {
                 if (isDestroyed) return@execute
                 when (outcome) {
@@ -298,8 +300,6 @@ class MainActivity : ComponentActivity() {
                         // 前のサーバーのログインの Cookie と WebView の保存したデータは消す。
                         CookieManager.getInstance().removeAllCookies(null)
                         WebStorage.getInstance().deleteAllData()
-                        // 前のサーバーの蔵書データも消す(取り直しは、ログインの後に新しいサーバーから行う)。
-                        LibraryDb.get(this).clear()
                         store.save(outcome.registration, pairPending = true)
                         showRegistered(outcome.registration, justPaired = true)
                     }
