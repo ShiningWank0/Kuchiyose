@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
         }
         // 登録し直すときも、新しい確かめが通るまでは今の登録を残す。
         findViewById<Button>(R.id.pair_again).setOnClickListener { showPairing(registration.origin) }
+        findViewById<Button>(R.id.book_scan).setOnClickListener { startActivity(Intent(this, BookScanActivity::class.java)) }
     }
 
     private fun port(origin: Origin): String = origin.value.removePrefix("https://").removePrefix(origin.host)

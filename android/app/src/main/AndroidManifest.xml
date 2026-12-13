@@ -45,6 +45,10 @@
             android:name=".PairingScanActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".BookScanActivity"
+            android:exported="false" />
+
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />

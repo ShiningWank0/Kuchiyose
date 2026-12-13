@@ -43,6 +43,17 @@
     <string name="scan_no_permission">カメラを使えません。端末の設定でカメラを許可するか、アドレスとコードを手で入れてください。</string>
     <string name="scan_no_camera">カメラを動かせませんでした。アドレスとコードを手で入れてください。</string>
 
+    <!-- 本のバーコードの読み取り -->
+    <string name="book_scan_open">持っているか確かめる</string>
+    <string name="book_scan_mode_check">確認だけ(読んでも登録しません)</string>
+    <string name="book_scan_hint">本のバーコードのうち、978・979 で始まる方を写してください。</string>
+    <string name="book_scan_second_row">下の段のバーコードです。上の段(978・979 で始まる方)を写してください。</string>
+    <string name="book_scan_read">読んだ ISBN</string>
+    <string name="book_scan_no_copy_yet">持っているかは、手元の写しを入れた後に出せるようになります。</string>
+    <string name="book_scan_close">閉じる</string>
+    <string name="book_scan_no_permission">カメラを使えません。端末の設定でカメラを許可してください。</string>
+    <string name="book_scan_no_camera">カメラを動かせませんでした。</string>
+
     <!-- 登録した後 -->
     <string name="registered_label">登録したサーバー</string>
     <string name="registered_punycode">Punycode: %1$s</string>
