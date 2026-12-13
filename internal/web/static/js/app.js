@@ -68,6 +68,15 @@ function quiet(transition) {
   transition.finished.catch(() => {});
 }
 
+// 入ってくる画面の移り変わりは、pagereveal の前にブラウザーが取りやめることがある(「Page already revealed」)。
+// そのときは pagereveal に viewTransition が渡らず、上の quiet で拾えないので、その失敗だけをここで捨てる。
+addEventListener("unhandledrejection", (e) => {
+  const r = e.reason;
+  if (r instanceof DOMException && r.name === "InvalidStateError" && r.message.startsWith("Transition was aborted")) {
+    e.preventDefault();
+  }
+});
+
 // 出ていく画面: 行き先が本の画面ならその本の表紙、本の画面から戻るならこの画面の表紙。
 addEventListener("pageswap", (e) => {
   if (!e.viewTransition) return;
