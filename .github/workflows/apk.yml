@@ -41,7 +41,7 @@ jobs:
         # Gradle 9.9.3 の公式の値(https://gradle.org/release-checksums/)。
         run: echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
       - name: TEMPORARY write the dependency verification metadata
-        run: ./gradlew --no-daemon --stacktrace --write-verification-metadata sha256 testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon --stacktrace --write-verification-metadata sha256 testDebugUnitTest assembleRelease
       - name: TEMPORARY print the metadata
         run: |
           echo '-----BEGIN-METADATA-----'
