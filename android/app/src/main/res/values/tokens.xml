@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 作ったファイル。手で直さない。
+     元: design/tokens.json  作り直し: go run ./cmd/gentokens -->
+<resources>
+    <!-- 主の色(藍) -->
+    <color name="primary">#2B4C7E</color>
+    <!-- 主の色の上の文字 -->
+    <color name="on_primary">#FFFFFF</color>
+    <!-- 危険 -->
+    <color name="danger">#B3261E</color>
+    <!-- 危険の上の文字 -->
+    <color name="on_danger">#FFFFFF</color>
+    <!-- 注意 -->
+    <color name="warning">#F2B441</color>
+    <!-- 注意の上の文字(ライトの本文の色) -->
+    <color name="on_warning">#1A1C20</color>
+    <!-- 成功 -->
+    <color name="success">#2E7D4F</color>
+    <!-- 成功の上の文字 -->
+    <color name="on_success">#FFFFFF</color>
+    <!-- 本文 -->
+    <color name="text">#1A1C20</color>
+    <!-- 補足の文字 -->
+    <color name="text_muted">#5B6270</color>
+    <!-- 使えない部品の文字 -->
+    <color name="text_disabled">#8A919C</color>
+    <!-- 線 -->
+    <color name="border">#E3E5EA</color>
+    <!-- 背景 -->
+    <color name="background">#F7F7F5</color>
+    <!-- 面(カードなど) -->
+    <color name="surface">#FFFFFF</color>
+
+    <!-- 確認モードの結果 -->
+    <dimen name="text_display_size">32sp</dimen>
+    <dimen name="text_display_line">41.6sp</dimen>
+    <integer name="text_display_weight">700</integer>
+    <item name="text_display_tracking" format="float" type="dimen">0.02</item>
+    <!-- H1 -->
+    <dimen name="text_h1_size">24sp</dimen>
+    <dimen name="text_h1_line">33.6sp</dimen>
+    <integer name="text_h1_weight">700</integer>
+    <item name="text_h1_tracking" format="float" type="dimen">0.02</item>
+    <!-- H2 -->
+    <dimen name="text_h2_size">20sp</dimen>
+    <dimen name="text_h2_line">28sp</dimen>
+    <integer name="text_h2_weight">700</integer>
+    <item name="text_h2_tracking" format="float" type="dimen">0.02</item>
+    <!-- H3 -->
+    <dimen name="text_h3_size">17sp</dimen>
+    <dimen name="text_h3_line">25.5sp</dimen>
+    <integer name="text_h3_weight">600</integer>
+    <item name="text_h3_tracking" format="float" type="dimen">0.02</item>
+    <!-- 本文 -->
+    <dimen name="text_body_size">16sp</dimen>
+    <dimen name="text_body_line">28.8sp</dimen>
+    <integer name="text_body_weight">400</integer>
+    <item name="text_body_tracking" format="float" type="dimen">0.04</item>
+    <!-- 補足 -->
+    <dimen name="text_caption_size">13sp</dimen>
+    <dimen name="text_caption_line">20.8sp</dimen>
+    <integer name="text_caption_weight">400</integer>
+    <item name="text_caption_tracking" format="float" type="dimen">0.04</item>
+    <!-- 小 -->
+    <dimen name="text_small_size">12sp</dimen>
+    <dimen name="text_small_line">19.2sp</dimen>
+    <integer name="text_small_weight">400</integer>
+    <item name="text_small_tracking" format="float" type="dimen">0.04</item>
+
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">24dp</dimen>
+    <dimen name="space_6">32dp</dimen>
+    <dimen name="space_7">48dp</dimen>
+
+    <dimen name="radius_control">10dp</dimen> <!-- ボタン・入力欄 -->
+    <dimen name="radius_cover">8dp</dimen> <!-- 本の表紙 -->
+    <dimen name="radius_pill">999dp</dimen> <!-- チップ・バッジ -->
+
+    <dimen name="elevation_0">0dp</dimen> <!-- 背景、一覧 -->
+    <dimen name="elevation_1">1dp</dimen> <!-- カード -->
+    <dimen name="elevation_2">4dp</dimen> <!-- 見出しの帯、指を置いたカード -->
+    <dimen name="elevation_3">12dp</dimen> <!-- シート、ダイアログ -->
+
+    <integer name="motion_fast">150</integer>
+    <integer name="motion_base">200</integer>
+    <integer name="motion_slow">250</integer>
+
+    <dimen name="size_content_max">1200dp</dimen> <!-- 中身の最大の幅 -->
+    <dimen name="size_touch">48dp</dimen> <!-- 押せる所の最小 -->
+    <dimen name="size_control">48dp</dimen> <!-- ボタン・入力欄の高さ -->
+</resources>

@@ -159,6 +159,10 @@ func TestParseRejects(t *testing.T) {
 		"no generic font": {`"A B","sans-serif"`, `"A B"`},
 		"bad font name":   {`"A B"`, `"A\"B"`},
 		"empty group":     {`"motion":[{"name":"fast","ms":150}]`, `"motion":[]`},
+		"shadow form":     {`"light":"none"`, `"light":"1px 2px red"`},
+		"negative dp":     {`"px":44}`, `"px":44,"androidDp":-1}`},
+		"comment close":   {`"role":"r","light":"#111111"`, `"role":"a -- b","light":"#111111"`},
+		"xml in role":     {`"role":"r","light":"#111111"`, `"role":"<b>","light":"#111111"`},
 	} {
 		in := strings.Replace(base, repl[0], repl[1], 1)
 		if in == base {
@@ -173,29 +177,91 @@ func TestParseRejects(t *testing.T) {
 func TestRunCheck(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "tokens.css")
+	res := filepath.Join(dir, "res")
 	in := filepath.Join("..", "..", "design", "tokens.json")
-	if err := run(in, out, true); err == nil {
-		t.Fatal("check passed without a file")
+	if err := run(in, out, res, true); err == nil {
+		t.Fatal("check passed without files")
 	}
-	if err := run(in, out, false); err != nil {
+	if err := run(in, out, res, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(in, out, true); err != nil {
+	if err := run(in, out, res, true); err != nil {
 		t.Fatalf("check after write: %v", err)
 	}
-	if err := os.WriteFile(out, []byte("/* old */"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := run(in, out, true); err == nil {
-		t.Fatal("check passed on a stale file")
+	for _, stale := range []string{out, filepath.Join(res, "values", "tokens.xml"), filepath.Join(res, "values-night", "tokens.xml")} {
+		good, err := os.ReadFile(stale)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(in, out, res, true); err == nil {
+			t.Errorf("check passed on a stale %s", stale)
+		}
+		if err := os.WriteFile(stale, good, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
-// 置いてある tokens.css が、表から作り直したものと同じこと(CI の手順と同じ確かめ)。
-func TestCommittedCSSIsUpToDate(t *testing.T) {
+// 置いてある tokens.css と APK の tokens.xml が、表から作り直したものと同じこと(CI の手順と同じ確かめ)。
+func TestCommittedFilesAreUpToDate(t *testing.T) {
 	in := filepath.Join("..", "..", "design", "tokens.json")
 	out := filepath.Join("..", "..", "internal", "web", "static", "css", "tokens.css")
-	if err := run(in, out, true); err != nil {
+	res := filepath.Join("..", "..", "android", "app", "src", "main", "res")
+	if err := run(in, out, res, true); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAndroidHasDesignValues(t *testing.T) {
+	light, dark := loadRepoTokens(t).Android()
+	for _, want := range []string{
+		`<color name="primary">#2B4C7E</color>`,
+		`<color name="on_primary">#FFFFFF</color>`,
+		`<color name="text_muted">#5B6270</color>`,
+		`<color name="background">#F7F7F5</color>`,
+		`<dimen name="text_display_size">32sp</dimen>`,
+		`<dimen name="text_display_line">41.6sp</dimen>`,
+		`<dimen name="text_body_line">28.8sp</dimen>`,
+		`<integer name="text_h3_weight">600</integer>`,
+		`<item name="text_body_tracking" format="float" type="dimen">0.04</item>`,
+		`<dimen name="space_1">4dp</dimen>`,
+		`<dimen name="space_7">48dp</dimen>`,
+		`<dimen name="radius_control">10dp</dimen>`,
+		`<dimen name="elevation_0">0dp</dimen>`,
+		`<dimen name="elevation_1">1dp</dimen>`,
+		`<dimen name="elevation_3">12dp</dimen>`,
+		`<integer name="motion_fast">150</integer>`,
+		`<dimen name="size_content_max">1200dp</dimen>`,
+		// DESIGN.md の 7: APK の押せる所は 48dp 以上。
+		`<dimen name="size_touch">48dp</dimen>`,
+		`<dimen name="size_control">48dp</dimen>`,
+	} {
+		if !strings.Contains(string(light), want) {
+			t.Errorf("values lacks %q", want)
+		}
+	}
+	for _, want := range []string{
+		`<color name="primary">#8FB0E6</color>`,
+		`<color name="background">#121417</color>`,
+		`<color name="surface">#1B1E23</color>`,
+	} {
+		if !strings.Contains(string(dark), want) {
+			t.Errorf("values-night lacks %q", want)
+		}
+	}
+	// 注意の色はライトとダークで同じなので、values-night には書かない。色のほかの値も書かない。
+	if strings.Contains(string(dark), `name="warning"`) || strings.Contains(string(dark), "<dimen") {
+		t.Errorf("values-night repeats an unchanged value:\n%s", dark)
+	}
+}
+
+func TestAndroidIsDeterministic(t *testing.T) {
+	l1, d1 := loadRepoTokens(t).Android()
+	l2, d2 := loadRepoTokens(t).Android()
+	if string(l1) != string(l2) || string(d1) != string(d2) {
+		t.Fatal("output differs between runs")
 	}
 }

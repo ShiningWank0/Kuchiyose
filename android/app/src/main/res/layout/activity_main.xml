@@ -6,9 +6,9 @@
 
     <TextView
         android:id="@+id/message"
+        style="@style/Kuchiyose.Text.Body"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:text="@string/main_message"
-        android:textAppearance="@android:style/TextAppearance.DeviceDefault.Medium" />
+        android:text="@string/main_message" />
 </FrameLayout>
