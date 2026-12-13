@@ -33,9 +33,9 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 表紙の撮影。撮影・四隅の自動検出・手での直し・歪みの補正は ML Kit の書類スキャナー
+ * 表紙の撮影(§9 の 1)。撮影か端末の写真の選択、四隅の自動検出・手での直し・歪みの補正は ML Kit の書類スキャナー
  * (Google Play 開発者サービスの画面)に任せ、受け取った画像を長辺 800px の JPEG に縮めて保存する。
- * 元の写真は縮めた後に消す。表紙は本 1 冊に結び付け、その本の送信待ちの表紙として置く
+ * 書類スキャナーがこのアプリのキャッシュに置いた画像は縮めた後に消す(選んだ端末の写真そのものには触れない)。表紙は本 1 冊に結び付け、その本の送信待ちの表紙として置く
  * (撮り直したら替える)。置いたら、表紙を送る操作として貯め、送る手順に知らせる(§17.1・§17.4)。
  */
 class CoverCaptureActivity : ComponentActivity() {
@@ -50,14 +50,15 @@ class CoverCaptureActivity : ComponentActivity() {
     // 結果を出したか。出す前に撮影をやめたら、この画面も閉じる。
     private var shown = false
 
-    // 表紙 1 枚、書類スキャナーの基本の画面(切り取りと回転だけ。色の加工はしない)、端末の写真からは選ばない。
+    // 表紙 1 枚、書類スキャナーの基本の画面(切り取りと回転だけ。色の加工はしない)。
+    // 撮るほかに、書類スキャナーの画面から端末の写真も選べる(写真を選ぶのも書類スキャナーの画面で、このアプリの権限は増えない)。
     private val scanner by lazy {
         GmsDocumentScanning.getClient(
             GmsDocumentScannerOptions.Builder()
                 .setPageLimit(1)
                 .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
-                .setGalleryImportAllowed(false)
+                .setGalleryImportAllowed(true)
                 .build(),
         )
     }
