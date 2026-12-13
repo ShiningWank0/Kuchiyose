@@ -255,6 +255,8 @@ type pairCodeResponse struct {
 	Display   string    `json:"display"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Origin    string    `json:"origin"`
+	// QR は、登録の QR コードの升目(中身は [identity.PairQRText])。
+	QR *pairQR `json:"qr"`
 }
 
 func (s *Server) handlePairCreate(w http.ResponseWriter, r *http.Request) {
@@ -268,12 +270,19 @@ func (s *Server) handlePairCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	qrc, err := encodePairQR(identity.PairQRText(s.origin, code))
+	if err != nil {
+		s.log.Error("encode pairing QR code", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
 	s.log.Info("pairing code created", "expires_at", exp)
 	writeJSON(w, http.StatusCreated, pairCodeResponse{
 		Code:      code,
 		Display:   identity.FormatCode(code),
 		ExpiresAt: exp,
 		Origin:    s.origin,
+		QR:        qrc,
 	})
 }
 
