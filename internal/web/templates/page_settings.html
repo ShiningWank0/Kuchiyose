@@ -1,4 +1,4 @@
-{{/* 設定(毎日の引き直しの時刻・タグ・このアプリについて)。 */}}
+{{/* 設定(毎日の引き直しの時刻・タグ・CSV・APK の登録・このアプリについて)。 */}}
 {{define "content"}}
 <h1 class="page-title">設定</h1>
 
@@ -26,8 +26,26 @@
   <p><a href="/settings/import">CSV から取り込む</a></p>
 </section>
 
-<section class="settings-section" aria-labelledby="key-title">
-  <h2 class="section-title" id="key-title">サーバーの鍵の指紋</h2>
+<section class="settings-section" aria-labelledby="pair-title">
+  <h2 class="section-title" id="pair-title">APK を登録</h2>
+  {{- if .CanPair}}
+  <p class="caption">APK にサーバーのアドレスと登録コードを入れます。コードは 10 分だけ、1 回だけ使えます。もう一度押すと、前のコードは使えなくなります。</p>
+  <button class="btn btn-primary" type="button" id="pair-create">APK を登録</button>
+  <div class="pair-result" id="pair-result" hidden>
+    {{- /* QR コード(§19.3)はここに足す。 */}}
+    <dl class="pair-fields">
+      <dt>サーバーのアドレス</dt>
+      <dd class="num" id="pair-origin"></dd>
+      <dt>登録コード</dt>
+      <dd class="num pair-code" id="pair-code"></dd>
+    </dl>
+    <p class="caption" id="pair-expiry" aria-live="polite"></p>
+  </div>
+  <p class="caption pair-error" id="pair-error" role="alert" hidden></p>
+  {{- else}}
+  <p class="caption">公開するアドレスが決めてないので、APK を登録できません。サーバーの環境変数 <code>{{.OriginEnv}}</code> に公開するアドレスを入れてください。</p>
+  {{- end}}
+  <h3 class="pair-sub" id="key-title">サーバーの鍵の指紋</h3>
   <p class="caption">APK を登録するときに、APK に出る指紋と同じかを確かめます。</p>
   <p class="fingerprint num">{{.Fingerprint}}</p>
 </section>
