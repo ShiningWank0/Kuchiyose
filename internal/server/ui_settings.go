@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kuchiyose/internal/books"
+	"kuchiyose/internal/config"
 	"kuchiyose/internal/refresh"
 	"kuchiyose/internal/web"
 )
@@ -20,12 +21,17 @@ type settingsData struct {
 	Tags        int
 	// サーバーの鍵の指紋(§19)。
 	Fingerprint string
+	// APK を登録できるか(公開するアドレスが決めてあるか、§19.3)。
+	CanPair bool
+	// 公開するアドレスを決める環境変数の名前(決めていないときの説明に出す)。
+	OriginEnv string
 }
 
 // handleSettings は、設定の画面(毎日の引き直しの時刻・タグ・このアプリについて)。
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	d := settingsData{Fingerprint: s.Fingerprint(), TimeZone: time.Local.String()}
+	d := settingsData{Fingerprint: s.Fingerprint(), TimeZone: time.Local.String(), CanPair: s.origin != "",
+		OriginEnv: config.EnvPublicOrigin}
 	if s.refresh != nil {
 		t, err := s.refresh.Time(ctx)
 		if err != nil {
@@ -43,7 +49,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Tags = len(tags)
-	s.render(w, r, http.StatusOK, "settings", web.Page{Title: "設定", Nav: "settings", Notice: noticeOf(r), Data: d})
+	s.render(w, r, http.StatusOK, "settings", web.Page{Title: "設定", Nav: "settings", Notice: noticeOf(r),
+		Scripts: []string{"js/pair.js"}, Data: d})
 }
 
 // handleRefreshTime は、毎日の引き直しの時刻を変える(§7)。

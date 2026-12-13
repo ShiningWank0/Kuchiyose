@@ -167,6 +167,17 @@ func TestSettings(t *testing.T) {
 
 	// 毎日の引き直しを動かしていなければ、時刻の欄を出さない。
 	g := newFixture(t, origin)
+	// APK の登録(§19.3)は、公開するアドレスが決めてあるときだけ。
+	mustContain(t, html, `<button class="btn btn-primary" type="button" id="pair-create">APK を登録</button>`,
+		`<script type="module" src="/static/js/pair.js`)
+	if strings.Contains(html, "KUCHIYOSE_PUBLIC_ORIGIN") {
+		t.Error("origin hint with origin set")
+	}
+	noOrigin := newFixture(t, "").do(req{target: "/settings"}).Body.String()
+	mustContain(t, noOrigin, "APK を登録できません", "<code>KUCHIYOSE_PUBLIC_ORIGIN</code>", "サーバーの鍵の指紋")
+	if strings.Contains(noOrigin, `id="pair-create"`) {
+		t.Error("pair button without origin")
+	}
 	if strings.Contains(g.do(req{target: "/settings"}).Body.String(), `name="time"`) {
 		t.Error("refresh time without refresher")
 	}
