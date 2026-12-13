@@ -147,3 +147,15 @@ func (s *PairingStore) Complete(ctx context.Context) error {
 	}
 	return tx.Commit()
 }
+
+// PairQRText は、登録の QR コード(§19.3)に入れる文字列を返す。
+//
+//	"kuchiyose-pair-v1" + " " + origin + " " + code
+//
+// origin は [NormalizeOrigin] で正規化したもの、code は区切りのない 20 文字。区切りは半角の空白 1 つ。
+// URL の形にしないのは、スマホのカメラのアプリが読んだときに、ブラウザーで開こうとしないため。
+// APK は読んだ値を空白で 3 つに分け、先頭が "kuchiyose-pair-v1" であることを確かめ、
+// アドレスとコードは手で入れたときと同じ決まりで確かめる。
+func PairQRText(origin, code string) string {
+	return PurposePair + " " + origin + " " + code
+}

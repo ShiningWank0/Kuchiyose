@@ -1569,6 +1569,22 @@ img.cover {
   overflow-wrap: anywhere;
 }
 
+/* QR コードは、画面の色の設定(暗い色)にかかわらず白地に黒で描く(読み取りやすいように)。
+   升の境目がぼけないよう、拡大は最近傍にする。 */
+.pair-qr {
+  display: block;
+  width: 14rem;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 var(--space-2);
+  border-radius: var(--radius-control);
+  image-rendering: pixelated;
+}
+
+.pair-qr[width="0"] {
+  display: none;
+}
+
 /* 手で打ち写すので、大きく、字の間を空けて出す。 */
 .pair-code {
   font-size: var(--text-h2-size);

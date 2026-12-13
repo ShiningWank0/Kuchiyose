@@ -32,7 +32,8 @@
   <p class="caption">APK にサーバーのアドレスと登録コードを入れます。コードは 10 分だけ、1 回だけ使えます。もう一度押すと、前のコードは使えなくなります。</p>
   <button class="btn btn-primary" type="button" id="pair-create">APK を登録</button>
   <div class="pair-result" id="pair-result" hidden>
-    {{- /* QR コード(§19.3)はここに足す。 */}}
+    <canvas class="pair-qr" id="pair-qr" width="0" height="0" role="img" aria-label="登録の QR コード(サーバーのアドレスと登録コードが入っています)"></canvas>
+    <p class="caption">APK で QR コードを読むか、下のアドレスとコードを手で入れます。</p>
     <dl class="pair-fields">
       <dt>サーバーのアドレス</dt>
       <dd class="num" id="pair-origin"></dd>
@@ -46,7 +47,7 @@
   <p class="caption">公開するアドレスが決めてないので、APK を登録できません。サーバーの環境変数 <code>{{.OriginEnv}}</code> に公開するアドレスを入れてください。</p>
   {{- end}}
   <h3 class="pair-sub" id="key-title">サーバーの鍵の指紋</h3>
-  <p class="caption">APK を登録するときに、APK に出る指紋と同じかを確かめます。</p>
+  <p class="caption">サーバーの鍵が替わっていないかを確かめるときに使います。</p>
   <p class="fingerprint num">{{.Fingerprint}}</p>
 </section>
 
