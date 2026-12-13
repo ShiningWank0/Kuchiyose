@@ -45,31 +45,31 @@
       "files": [
         {
           "path": "opencv.js",
-          "url": "release:opencv-js-4.14.0-1/opencv.js",
+          "url": "release:opencv-js-4.14.0-2/opencv.js",
           "sha256": "efd7db2b16658ea25d403b3997b16767ba121b65821e90285c8311c8e0fbc47b",
           "size": 123394
         },
         {
           "path": "opencv_js.wasm",
-          "url": "release:opencv-js-4.14.0-1/opencv_js.wasm",
-          "sha256": "28923dc8c555735a54c014083487661cddb049a7b5cdc835bcada0a8cc04f7c9",
-          "size": 1273976
+          "url": "release:opencv-js-4.14.0-2/opencv_js.wasm",
+          "sha256": "5d173cced07fab4f742657682978842602f3ced923766c1932f0d3bb4085e528",
+          "size": 1273957
         },
         {
           "path": "LICENSE",
-          "url": "release:opencv-js-4.14.0-1/LICENSE",
+          "url": "release:opencv-js-4.14.0-2/LICENSE",
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
           "size": 11358
         },
         {
           "path": "LICENSE-emscripten",
-          "url": "release:opencv-js-4.14.0-1/LICENSE-emscripten",
+          "url": "release:opencv-js-4.14.0-2/LICENSE-emscripten",
           "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
           "size": 5093
         },
         {
           "path": "COPYRIGHT-musl",
-          "url": "release:opencv-js-4.14.0-1/COPYRIGHT-musl",
+          "url": "release:opencv-js-4.14.0-2/COPYRIGHT-musl",
           "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b",
           "size": 6196
         }
