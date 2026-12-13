@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- サーバーを確かめる問い合わせのため。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- 平文の HTTP は使わない。戻るジェスチャーの予告(predictive back)に対応する。 -->
     <application
         android:enableOnBackInvokedCallback="true"

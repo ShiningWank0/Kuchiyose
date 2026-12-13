@@ -1,14 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 登録した後の画面。今は登録したサーバーを出し、登録し直せるだけ。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipToPadding="false">
 
-    <TextView
-        android:id="@+id/message"
-        style="@style/Kuchiyose.Text.Body"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:text="@string/main_message" />
-</FrameLayout>
+        android:orientation="vertical"
+        android:padding="@dimen/space_4">
+
+        <TextView
+            android:id="@+id/notice"
+            style="@style/Kuchiyose.Text.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_4"
+            android:text="@string/registered_done"
+            android:textColor="@color/success"
+            android:visibility="gone" />
+
+        <TextView
+            style="@style/Kuchiyose.Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/registered_label" />
+
+        <TextView
+            android:id="@+id/host"
+            style="@style/Kuchiyose.Text.H2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1"
+            android:textIsSelectable="true" />
+
+        <TextView
+            android:id="@+id/punycode"
+            style="@style/Kuchiyose.Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/pair_again"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:minHeight="@dimen/size_control"
+            android:text="@string/registered_again" />
+    </LinearLayout>
+</ScrollView>

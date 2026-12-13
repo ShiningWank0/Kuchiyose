@@ -20,7 +20,7 @@ object IdentityProtocol {
     fun identityMessage(origin: String, nonce: ByteArray): ByteArray =
         fields(PURPOSE_IDENTITY.ascii(), origin.ascii(), nonce)
 
-    /** 登録の証明にかける中身。publicKey は Ed25519 の公開鍵の生の 32 バイト。 */
+    /** 登録の証明にかける中身。publicKey はサーバーの公開鍵(X.509 SubjectPublicKeyInfo の DER)。 */
     fun pairMessage(origin: String, nonce: ByteArray, publicKey: ByteArray): ByteArray =
         fields(PURPOSE_PAIR.ascii(), origin.ascii(), nonce, publicKey)
 
