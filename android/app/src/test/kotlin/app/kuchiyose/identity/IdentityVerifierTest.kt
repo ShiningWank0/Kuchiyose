@@ -1,14 +1,10 @@
 package app.kuchiyose.identity
 
 import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.security.KeyFactory
-import java.security.Signature
-import java.security.spec.X509EncodedKeySpec
 
 /** サーバーの internal/identity/identity_test.go のテストのベクトルで確かめる。 */
 class IdentityVerifierTest {
@@ -83,22 +79,6 @@ class IdentityVerifierTest {
     fun registeredCheckRejectsAChangedKey() {
         val saved = publicKey.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
         assertFalse(IdentityVerifier.verifyRegistered(origin, nonce, saved, good))
-    }
-
-    @Test
-    fun encodedKeyIsAValidX509Ed25519Key() {
-        // KeyFactory を使わない道で渡す鍵(Android の KeyFactory に Ed25519 がないとき)。
-        // JVM の Signature はこの鍵の型を受け取らないので、中身の X.509 を JVM で読み戻して確かめる。
-        val key = IdentityVerifier.ed25519PublicKey(publicKey, useKeyFactory = false)
-        assertEquals("Ed25519", key.algorithm)
-        assertEquals("X.509", key.format)
-        val parsed = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(key.encoded))
-        val ok = Signature.getInstance("Ed25519").run {
-            initVerify(parsed)
-            update(IdentityProtocol.identityMessage(origin.value, nonce))
-            verify(signature)
-        }
-        assertTrue(ok)
     }
 
     @Test

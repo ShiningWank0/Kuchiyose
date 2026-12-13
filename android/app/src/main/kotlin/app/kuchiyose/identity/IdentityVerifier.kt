@@ -3,7 +3,6 @@ package app.kuchiyose.identity
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
-import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
@@ -77,38 +76,33 @@ object IdentityVerifier {
         return if (verifyEd25519(publicKey, message, signature)) publicKey else null
     }
 
-    private fun verifyEd25519(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean = try {
-        Signature.getInstance("Ed25519").run {
-            initVerify(ed25519PublicKey(publicKey))
-            update(message)
-            verify(signature)
-        }
-    } catch (e: java.security.GeneralSecurityException) {
-        false
-    }
-
     /**
-     * 生の 32 バイトから Ed25519 の公開鍵を作る。
-     * Android の Signature は API 33 から Ed25519 を持つが、KeyFactory の対応表には Ed25519 がない。
-     * KeyFactory で作れないときは、X.509(SubjectPublicKeyInfo)の形をそのまま持つ鍵として渡す。
-     * この道は、JVM の Ed25519(自分の鍵の型しか受け取らない)では試せない。端末で確かめる。
+     * Ed25519 の署名を確かめる。端末に Ed25519 の KeyFactory か Signature がなければ [Ed25519UnavailableException]。
+     *
+     * Android 15・16 の端末の標準の Conscrypt(AOSP の android15-release・android16-release)には、
+     * Ed25519 の KeyFactory と Signature がない。Conscrypt の上流には 2025-01 に入ったので、
+     * 更新された Conscrypt を持つ端末でだけ通る。端末で確かめる。
      */
-    internal fun ed25519PublicKey(raw: ByteArray, useKeyFactory: Boolean = true): PublicKey {
-        val encoded = ED25519_SPKI_PREFIX + raw
-        if (useKeyFactory) {
-            try {
-                return KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(encoded))
-            } catch (e: NoSuchAlgorithmException) {
-                // 下の形で渡す。
-            }
+    private fun verifyEd25519(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean {
+        val key = try {
+            KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(ED25519_SPKI_PREFIX + publicKey))
+        } catch (e: NoSuchAlgorithmException) {
+            throw Ed25519UnavailableException(e)
+        } catch (e: java.security.GeneralSecurityException) {
+            return false
         }
-        return EncodedPublicKey(encoded)
-    }
-
-    private class EncodedPublicKey(private val encoded: ByteArray) : PublicKey {
-        override fun getAlgorithm(): String = "Ed25519"
-        override fun getFormat(): String = "X.509"
-        override fun getEncoded(): ByteArray = encoded.copyOf()
+        val verifier = try {
+            Signature.getInstance("Ed25519")
+        } catch (e: NoSuchAlgorithmException) {
+            throw Ed25519UnavailableException(e)
+        }
+        return try {
+            verifier.initVerify(key)
+            verifier.update(message)
+            verifier.verify(signature)
+        } catch (e: java.security.GeneralSecurityException) {
+            false
+        }
     }
 
     /** base64url(パディングなし)を戻す。正しい形でない・長さが違うときは null(同じバイト列を別の文字列で書けないように)。 */
@@ -121,3 +115,6 @@ object IdentityVerifier {
         return if (b.size == size && encode(b) == s) b else null
     }
 }
+
+/** 端末に Ed25519 の KeyFactory か Signature がないとき。確かめが合わないのとは分けて知らせる。 */
+class Ed25519UnavailableException(cause: Throwable) : Exception(cause)
