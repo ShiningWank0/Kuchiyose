@@ -20,7 +20,32 @@ object OnlineCheck {
     private const val MAX_EDITION_NAMES = 20
     private const val MAX_EDITION_NAME_CHARS = 100
 
-    data class Result(val status: OwnershipStatus, val editionNames: List<String>)
+    // 書誌の項目と著者は、出す長さと数を抑える。
+    private const val MAX_FIELD_CHARS = 300
+    private const val MAX_AUTHORS = 20
+
+    /** 確認の結果。[record] はサーバーが情報源から引いた書誌(見つからなければ null)。 */
+    data class Result(val status: OwnershipStatus, val editionNames: List<String>, val record: Record? = null)
+
+    /** サーバーが情報源から引いた書誌(読み取りの画面の結果に出す)。 */
+    data class Record(
+        val title: String,
+        val subtitle: String,
+        val series: String,
+        val volume: String,
+        val editionName: String,
+        val authors: List<Author>,
+        val publisher: String,
+        val releaseDate: String,
+    ) {
+        /** 著者を「山田花子（著）、佐藤一郎（絵）」の形にする(Web のスキャンの札と同じ並び。括弧は全角)。 */
+        fun authorsText(): String = authors.joinToString("、") { a -> if (a.role.isEmpty()) a.name else "${a.name}（${a.role}）" }
+
+        /** 著者・出版社・発売日を「／」でつなぐ。空のものは飛ばす。 */
+        fun meta(): String = listOf(authorsText(), publisher, releaseDate).filter { it.isNotEmpty() }.joinToString("／")
+    }
+
+    data class Author(val name: String, val role: String)
 
     /** 問い合わせの道筋。ISBN-13(数字 13 桁)でなければ null。 */
     fun path(isbn: String): String? =
@@ -34,9 +59,10 @@ object OnlineCheck {
         return parse(r.body)
     }
 
-    /** 応答の `check` を読む(端末の org.json で読む)。 */
+    /** 応答の `check` と `record` を読む(端末の org.json で読む)。 */
     private fun parse(body: String): Result? = try {
-        val check = JSONObject(body).getJSONObject("check")
+        val root = JSONObject(body)
+        val check = root.getJSONObject("check")
         val status = OwnershipStatus.fromWire(check.getString("status"))
         val names = check.optJSONArray("edition_names")?.let { a ->
             (0 until minOf(a.length(), MAX_EDITION_NAMES))
@@ -44,9 +70,26 @@ object OnlineCheck {
                 .map { it.trim().take(MAX_EDITION_NAME_CHARS) }
                 .filter { it.isNotEmpty() }
         }.orEmpty()
-        status?.let { Result(it, if (it == OwnershipStatus.OTHER_EDITION) names else emptyList()) }
+        val record = root.optJSONObject("record")?.let(::record)
+        status?.let { Result(it, if (it == OwnershipStatus.OTHER_EDITION) names else emptyList(), record) }
     } catch (e: JSONException) {
         null
+    }
+
+    private fun record(o: JSONObject): Record? {
+        fun text(key: String) = (o.opt(key) as? String).orEmpty().trim().take(MAX_FIELD_CHARS)
+        val authors = o.optJSONArray("authors")?.let { a ->
+            (0 until minOf(a.length(), MAX_AUTHORS)).mapNotNull { i ->
+                val x = a.optJSONObject(i) ?: return@mapNotNull null
+                val name = (x.opt("name") as? String).orEmpty().trim().take(MAX_FIELD_CHARS)
+                if (name.isEmpty()) null else Author(name, (x.opt("role") as? String).orEmpty().trim().take(MAX_FIELD_CHARS))
+            }
+        }.orEmpty()
+        val r = Record(
+            text("title"), text("subtitle"), text("series"), text("volume"), text("edition_name"),
+            authors, text("publisher"), text("release_date"),
+        )
+        return r.takeIf { it.title.isNotEmpty() }
     }
 
     /**
@@ -55,7 +98,7 @@ object OnlineCheck {
      * そうでなければ、サーバーの判定([online]。無ければ端末の判定)を使う。
      */
     fun choose(plain: OwnershipStatus?, withPending: OwnershipStatus?, online: Result?): Result? = when {
-        online == null || plain != withPending -> withPending?.let { Result(it, emptyList()) }
+        online == null || plain != withPending -> withPending?.let { Result(it, emptyList(), online?.record) }
         else -> online
     }
 }

@@ -28,9 +28,11 @@ import app.kuchiyose.outbox.NewBook
 import app.kuchiyose.outbox.OutboxDb
 import app.kuchiyose.outbox.PendingOverlay
 import app.kuchiyose.outbox.TargetOwnership
+import app.kuchiyose.send.SendPlan
 import app.kuchiyose.send.SyncEngine
 import app.kuchiyose.scan.BarcodeAnalyzer
 import app.kuchiyose.scan.CameraScanner
+import app.kuchiyose.ui.BookText
 import com.google.mlkit.vision.barcode.common.Barcode
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -43,6 +45,8 @@ import java.util.concurrent.Executors
  * ログインが通っていれば、続けてサーバーの確認の API に問い合わせ、答えが来たらその判定に替える
  * (「別の版を所持しています」はサーバーだけが分かる)。
  * 読んだ本は、ボタンで「所持として登録」「購入予定に追加」できる(Web の確認の画面と同じ)。登録は操作として貯め、後で送る。
+ * サーバーの答えがあれば、サーバーが情報源から引いたタイトル・著者・出版社・発売日も出す(Web のスキャンの札と同じ並び)。
+ * 続けて読むときのために、この画面で登録した本の数と未送信の件数を控えめな 1 行で出す。
  */
 class BookScanActivity : ComponentActivity() {
     private var scanner: CameraScanner? = null
@@ -53,6 +57,14 @@ class BookScanActivity : ComponentActivity() {
 
     // サーバーへの問い合わせ(30 秒ほどかかることがある)。登録のボタンを待たせないよう、蔵書データの処理と分ける。
     private val checker: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // この画面で登録のボタンを押した本の数(画面の処理の上でだけ読み書きする)。画面が作り直されたら数え直す。
+    private var registered = 0
+
+    // 送る手順が知らせる未送信の件数を、件数の行に映す。
+    private val engineListener = SyncEngine.Listener { state ->
+        showSessionCount(state.pending.text.count + state.pending.image.count)
+    }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera() else showMessage(R.string.book_scan_no_permission)
@@ -71,6 +83,16 @@ class BookScanActivity : ComponentActivity() {
         findViewById<Button>(R.id.close).setOnClickListener { finish() }
 
         if (CameraScanner.hasPermission(this)) startCamera() else permission.launch(Manifest.permission.CAMERA)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        SyncEngine.get(this).addListener(engineListener)
+    }
+
+    override fun onStop() {
+        SyncEngine.get(this).removeListener(engineListener)
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -124,6 +146,7 @@ class BookScanActivity : ComponentActivity() {
                 findViewById<TextView>(R.id.message).visibility = View.GONE
                 findViewById<View>(R.id.result).visibility = View.VISIBLE
                 findViewById<TextView>(R.id.isbn).text = isbn
+                showRecord(null, found = true)
                 showStatus(status)
                 showRegister(origin, isbn, status)
                 if (registration != null && SyncEngine.get(this).loggedIn) checkOnline(registration.origin, isbn)
@@ -140,12 +163,14 @@ class BookScanActivity : ComponentActivity() {
             val db = LibraryDb.get(this)
             val ready = db.isReady(origin.value)
             val plain = if (ready) OwnershipStatus.of(db.findByIsbn(origin.value, isbn)) else null
-            val chosen = OnlineCheck.choose(plain, statusOf(origin.value, isbn), online) ?: return@execute
+            val chosen = OnlineCheck.choose(plain, statusOf(origin.value, isbn), online)
             mainExecutor.execute {
                 if (isDestroyed) return@execute
-                // 別の本を読んだ後や、登録のボタンを押した後なら、出し直さない。
+                // 別の本を読んだ後なら、出し直さない。
                 if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
-                if (findViewById<TextView>(R.id.register_done).visibility == View.VISIBLE) return@execute
+                showRecord(online.record, found = online.record != null)
+                // 登録のボタンを押した後なら、所持状況とボタンは出し直さない。
+                if (chosen == null || findViewById<TextView>(R.id.register_done).visibility == View.VISIBLE) return@execute
                 showStatus(chosen.status, chosen.editionNames)
                 showRegister(origin.value, isbn, chosen.status)
             }
@@ -188,10 +213,15 @@ class BookScanActivity : ComponentActivity() {
         val buttons = listOf(R.id.register_owned, R.id.register_again, R.id.register_wanted).map { findViewById<Button>(it) }
         buttons.forEach { it.isEnabled = false }
         worker.execute {
-            OutboxDb.get(this).addIsbn(origin, NewBook(isbn = isbn, ownership = ownership), allowDuplicate)
+            val outbox = OutboxDb.get(this)
+            outbox.addIsbn(origin, NewBook(isbn = isbn, ownership = ownership), allowDuplicate)
             val status = statusOf(origin, isbn)
+            // 連携後の画面の「未送信」と同じ数え方。
+            val summary = SendPlan.summary(outbox.all(origin))
             mainExecutor.execute {
                 if (isDestroyed) return@execute
+                registered++
+                showSessionCount(summary.text.count + summary.image.count)
                 SyncEngine.get(this).request()
                 // 別の本を読んでいれば、出し直さない。
                 if (findViewById<TextView>(R.id.isbn).text.toString() != isbn) return@execute
@@ -247,8 +277,10 @@ class BookScanActivity : ComponentActivity() {
         )
         label.setTextColor(textColor)
         val sub = if (tone == Tone.WARNING) textColor else getColor(R.color.text_muted)
-        findViewById<TextView>(R.id.isbn_label).setTextColor(sub)
-        findViewById<TextView>(R.id.isbn).setTextColor(if (tone == Tone.WARNING) textColor else getColor(R.color.text))
+        listOf(R.id.isbn_label, R.id.book_volume, R.id.book_subtitle, R.id.book_meta, R.id.book_series, R.id.book_not_found)
+            .forEach { findViewById<TextView>(it).setTextColor(sub) }
+        val strong = if (tone == Tone.WARNING) textColor else getColor(R.color.text)
+        listOf(R.id.isbn, R.id.book_title).forEach { findViewById<TextView>(it).setTextColor(strong) }
 
         // 字の大きさ: 「所持しています」は Display、ほかは H2 の大きさで太く(Web の確認の結果と同じ)。
         val display = tone == Tone.WARNING
@@ -277,6 +309,32 @@ class BookScanActivity : ComponentActivity() {
     }
 
     private enum class Tone { WARNING, PRIMARY, OK, NONE }
+
+    /**
+     * サーバーが情報源から引いた書誌を出す(Web のスキャンの札と同じ並び: タイトル・巻・副題・著者と出版社と発売日・シリーズ)。
+     * [record] が null なら書誌の欄を隠す。[found] が false なら「書誌データベースに見つかりませんでした。」を出す。
+     */
+    private fun showRecord(record: OnlineCheck.Record?, found: Boolean) {
+        fun show(id: Int, text: String) = findViewById<TextView>(id).apply {
+            this.text = text
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        }
+        val title = show(R.id.book_title, record?.title.orEmpty())
+        if (record != null) BookText.applyTitleFace(title, record.title)
+        show(R.id.book_volume, record?.let { BookText.volume(it.volume, it.editionName) }.orEmpty())
+        show(R.id.book_subtitle, record?.subtitle.orEmpty())
+        show(R.id.book_meta, record?.meta().orEmpty())
+        show(R.id.book_series, record?.series?.takeIf { it.isNotEmpty() }?.let { getString(R.string.book_scan_series, it) }.orEmpty())
+        findViewById<TextView>(R.id.book_not_found).visibility = if (found) View.GONE else View.VISIBLE
+    }
+
+    /** この画面で登録した本の数と未送信の件数。まだ 1 冊も登録していなければ出さない。 */
+    private fun showSessionCount(pending: Int) {
+        findViewById<TextView>(R.id.session_count).apply {
+            visibility = if (registered > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.book_scan_session_count, registered, pending)
+        }
+    }
 
     private fun showMessage(message: Int) {
         findViewById<TextView>(R.id.message).apply {
