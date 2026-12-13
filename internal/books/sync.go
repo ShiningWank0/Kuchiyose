@@ -392,7 +392,8 @@ type OpStatus string
 const (
 	// 反映した。
 	OpApplied OpStatus = "applied"
-	// 追加しようとした本と同じ ISBN の本が既にある(§17.5 の 1 つ目)。何もしていない。
+	// 追加しようとした本が既にある(§17.5 の 1 つ目): 同じ ISBN の本か、ISBN の無い手入力の追加では
+	// 整えたタイトルと巻が同じ本。何もしていない。
 	OpDuplicate OpStatus = "duplicate"
 	// 対象の本が、端末の知っていた版から変わっていた(§17.5 の 2 つ目)。何もしていない。
 	OpChanged OpStatus = "changed"
@@ -413,7 +414,7 @@ type OpResult struct {
 	BookID string `json:"book_id,omitempty"`
 	// applied: 反映した後の本。changed: サーバーの今の本(要確認に両方の値を出すため)。
 	Book *CopyBook `json:"book,omitempty"`
-	// duplicate: 同じ ISBN の、既にある本(最大 20 冊)。
+	// duplicate: 既にある同じ本(同じ ISBN、または ISBN が無ければ同じタイトルと巻。最大 20 冊)。
 	Existing []CopyBook `json:"existing,omitempty"`
 	// 追加で、買う予定の本を「持っている」に移したとき true(§8)。
 	MovedFromWanted bool `json:"moved_from_wanted,omitempty"`
@@ -622,11 +623,18 @@ func (s *Store) applyAdd(ctx context.Context, tx *sql.Tx, op *Operation) (*OpRes
 	if err != nil {
 		return nil, err
 	}
-	// 同じ ISBN の本を Web で既に登録していたら、要確認にする(§17.5)。
+	// 同じ本を Web で既に登録していたら、要確認にする(§17.5)。
+	// ISBN があれば同じ ISBN の本。ISBN の無い手入力の追加は、整えたタイトルと巻が同じ本。
 	// 買う予定の本は重なりにしない(「持っている」で追加したら、その本を移す。§8)。
-	if b.ISBN != "" && !op.AllowDuplicate {
-		existing, err := queryBooks(ctx, tx, `SELECT `+bookColumns+` FROM books b
+	if !op.AllowDuplicate {
+		var existing []*Book
+		var err error
+		if b.ISBN != "" {
+			existing, err = queryBooks(ctx, tx, `SELECT `+bookColumns+` FROM books b
 WHERE b.isbn = ? AND b.ownership <> 'wanted' ORDER BY b.created_at, b.rowid LIMIT ?`, b.ISBN, maxExisting)
+		} else {
+			existing, err = sameTitle(ctx, tx, b)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -644,6 +652,28 @@ WHERE b.isbn = ? AND b.ownership <> 'wanted' ORDER BY b.created_at, b.rowid LIMI
 	}
 	c := copyOf(added.Book)
 	return &OpResult{Status: OpApplied, BookID: c.ID, Book: &c, MovedFromWanted: added.MovedFromWanted}, nil
+}
+
+// sameTitle は、ISBN の無い本 b と、整えたタイトルと巻が同じ本(買う予定の本を除く)を、最大 maxExisting 冊返す。
+// タイトルだけでは、巻を書名に入れない本(巻の項目だけが違う本)を取り違えるので、巻も比べる。
+func sameTitle(ctx context.Context, q querier, b *Book) ([]*Book, error) {
+	if b.TitleNorm == "" {
+		return nil, nil
+	}
+	// 巻の比べ方(sameVolume)は SQL で書けないので、同じタイトルの本を読んでから絞る。
+	// 同じタイトルの本は多くないが、読む数にも上限を付ける。
+	cands, err := queryBooks(ctx, q, `SELECT `+bookColumns+` FROM books b
+WHERE b.title_norm = ? AND b.ownership <> 'wanted' ORDER BY b.created_at, b.rowid LIMIT ?`, b.TitleNorm, 10*maxExisting)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Book
+	for _, c := range cands {
+		if sameVolume(c.Volume, b.Volume) && len(out) < maxExisting {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func (s *Store) applyChange(ctx context.Context, tx *sql.Tx, op *Operation, p Patch) (*OpResult, error) {
