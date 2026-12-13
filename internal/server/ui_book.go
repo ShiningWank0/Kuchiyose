@@ -63,19 +63,28 @@ type field struct {
 }
 
 type bookData struct {
-	B                    *books.Book
-	Title                string
-	Fields               []field
-	Ownership            string
-	Format               string
-	SeriesHref           string
-	Editions             []bookRow
-	Check                *checkView
-	Version              int
-	AnyManual            bool
-	Quick                []quickBtn
+	B          *books.Book
+	Title      string
+	Fields     []field
+	Ownership  string
+	Format     string
+	SeriesHref string
+	Editions   []bookRow
+	Check      *checkView
+	Version    int
+	AnyManual  bool
+	// Primary は、その本でいちばん使う動き(主のボタン、DESIGN.md の 4)。無ければ nil。
+	Primary *quickBtn
+	// More は、右上の「…」のメニューに入れる動き。
+	More                 []quickBtn
 	DistinctBtn, SameBtn quickBtn
-	AllTags              []string
+	// 書名の下に出す著者と、出版社・発売日。
+	Authors, Publisher, ReleaseDate string
+	// HeroManual は、書名の周りに出した項目のうち、手で直したものの名前。
+	HeroManual []string
+	// 表紙が無いときの布装の色と、題名が日本語でないときの言語(bookRow と同じ)。
+	Cloth, Lang string
+	AllTags     []string
 	// 表紙の URL。無ければ空。
 	Cover string
 	// 最後に引いた日時と情報源(§7)。引いたことが無ければ空。
@@ -164,11 +173,21 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case b.Ownership == books.Owned && b.IsRead:
-		d.Quick = []quickBtn{q("unread", "まだ読んでいないにする"), q("release", "手放したにする")}
+		// 読み終えた本には、いつも使う動きが無いので、主のボタンを出さない。
+		d.More = []quickBtn{q("unread", "まだ読んでいないにする"), q("release", "手放したにする")}
 	case b.Ownership == books.Owned:
-		d.Quick = []quickBtn{q("read", "読んだにする"), q("release", "手放したにする")}
+		p := q("read", "読んだにする")
+		d.Primary, d.More = &p, []quickBtn{q("release", "手放したにする")}
 	default:
-		d.Quick = []quickBtn{q("own", "持っているにする")}
+		p := q("own", "持っているにする")
+		d.Primary = &p
+	}
+	d.Cloth, d.Lang = clothOf(b.ID), foreignLang(b.Language)
+	d.Authors, d.Publisher, d.ReleaseDate = formatAuthors(b.Authors, "、"), b.Publisher, b.ReleaseDate
+	for _, h := range []struct{ key, label string }{{"title", "タイトル"}, {"authors", "著者"}, {"publisher", "出版社"}, {"release_date", "発売日"}} {
+		if isManual[h.key] {
+			d.HeroManual = append(d.HeroManual, h.label)
+		}
 	}
 	d.DistinctBtn, d.SameBtn = q("distinct", "別の本として扱う"), q("same", "警告を出すように戻す")
 	tags, err := s.books.Tags(ctx)
@@ -188,15 +207,12 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Fields = append(d.Fields, field{Label: label, Value: value, Mono: mono, Manual: isManual[key], Href: href})
 	}
-	add("タイトル", b.Title, "title", false, "")
+	// タイトル・著者・出版社・発売日は書名の周りに出すので、項目の面には入れない。
 	add("読み", b.TitleReading, "title_reading", false, "")
 	add("サブタイトル", b.Subtitle, "subtitle", false, "")
 	add("シリーズ", b.Series, "series", false, d.SeriesHref)
 	add("巻", b.Volume, "volume", false, "")
 	add("版", b.EditionName, "edition_name", false, "")
-	add("著者", formatAuthors(b.Authors, "、"), "authors", false, "")
-	add("出版社", b.Publisher, "publisher", false, "")
-	add("発売日", b.ReleaseDate, "release_date", true, "")
 	add("言語", b.Language, "language", false, "")
 	add("ISBN", b.ISBN, "isbn", true, "")
 	for _, e := range eds {

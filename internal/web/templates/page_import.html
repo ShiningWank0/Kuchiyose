@@ -1,6 +1,6 @@
 {{/* CSV の取り込み(§16.5): ファイルを選ぶ画面と、追加・更新の中身を確かめる画面。 */}}
 {{define "content"}}
-<p class="back-link"><a href="/settings">設定</a></p>
+<div class="topbar"><a class="topbar-back" href="/settings">{{template "icon-back"}}設定</a></div>
 <h1 class="page-title">CSV の取り込み</h1>
 
 {{- with .Error}}
@@ -83,7 +83,7 @@
 
 {{- else}}
 {{- if or .Added .Updated}}
-<p class="ok-line" role="status"><span class="ok-mark" aria-hidden="true">✓</span>取り込みました(追加 <span class="num">{{.Added}}</span> 冊・更新 <span class="num">{{.Updated}}</span> 冊)。</p>
+<p class="ok-line" role="status">{{template "icon-check"}}取り込みました(追加 <span class="num">{{.Added}}</span> 冊・更新 <span class="num">{{.Updated}}</span> 冊)。</p>
 {{- end}}
 <p class="caption">「全部の本を CSV に書き出す」で書き出したものと同じ形の CSV(UTF-8)を読みます。ID か ISBN で既にある本と突き合わせ、追加・更新する中身を先に出します。確かめるまで何も変えません。</p>
 <p class="caption">CSV に無い列は変えません。<span class="num">{{.MaxMB}}</span>MB・<span class="num">{{.MaxRows}}</span> 行まで。</p>

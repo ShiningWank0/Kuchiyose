@@ -203,10 +203,10 @@ func TestCoversOnPages(t *testing.T) {
 	}
 	img := `<img class="cover" src="/covers/` + b.ID + `?v=`
 
-	// 一覧は本のカード。表紙の無い本は無地の表紙。
+	// 一覧は本のカード。表紙の無い本は布装の無地の表紙(色は本の ID で決まる)に、題名。
 	html := f.do(req{target: "/"}).Body.String()
 	mustContain(t, html, `<ul class="book-grid">`, `<a class="book-card" href="/books/`+b.ID+`" data-book="`+b.ID+`">`, img,
-		`<span class="cover cover-blank" aria-hidden="true">表紙の無い本</span>`)
+		`<span class="cover cover-cloth cloth-`+clothOf(blank.ID)+`" aria-hidden="true"><span class="cover-cloth-title">表紙の無い本</span></span>`)
 	assertNoInline(t, html)
 
 	// シリーズの画面もカード。
@@ -219,14 +219,14 @@ func TestCoversOnPages(t *testing.T) {
 	// 本の画面は大きな表紙。
 	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(),
 		`<img class="cover book-cover" src="/covers/`+b.ID+`?v=`, `alt="表紙のある本 の表紙"`)
-	mustContain(t, f.do(req{target: "/books/" + blank.ID}).Body.String(), `<div class="cover cover-blank book-cover" aria-hidden="true">表紙の無い本</div>`)
+	mustContain(t, f.do(req{target: "/books/" + blank.ID}).Body.String(), `<span class="cover cover-cloth book-cover cloth-`+clothOf(blank.ID)+`" aria-hidden="true"><span class="cover-cloth-title">表紙の無い本</span></span>`)
 }
 
 func TestCropPage(t *testing.T) {
 	f, _ := coverFixture(t)
 	b := addBook(t, f)
 	// 本の画面から入る。
-	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `<a class="btn btn-secondary" href="/books/`+b.ID+`/cover">表紙を撮る</a>`)
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `<a class="btn btn-secondary" href="/books/`+b.ID+`/cover">`, `表紙を撮る</a>`)
 
 	html := f.do(req{target: "/books/" + b.ID + "/cover"}).Body.String()
 	mustContain(t, html, `<h1 class="page-title">表紙を撮る</h1>`,

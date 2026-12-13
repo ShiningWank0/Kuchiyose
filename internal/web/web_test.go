@@ -162,8 +162,9 @@ func TestRenderLayout(t *testing.T) {
 	wb := newWeb(t)
 	w := httptest.NewRecorder()
 	err := wb.Render(w, http.StatusOK, "error", Page{
-		Title: "<題>",
-		Tabs:  []Tab{{Label: "持っている", Href: "/", Current: true}, {Label: "買う予定", Href: "/?ownership=wanted"}},
+		Title:   "<題>",
+		Heading: "本棚", HeadingNote: "3 冊",
+		Tabs: []Tab{{Label: "持っている", Href: "/", Current: true, Count: 3}, {Label: "買う予定", Href: "/?ownership=wanted"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -178,14 +179,23 @@ func TestRenderLayout(t *testing.T) {
 		"<title>&lt;題&gt; - kuchiyose</title>",
 		`<header class="app-header">`,
 		`<nav class="tabs" aria-label="持ち方">`,
-		`<a class="tab" href="/" aria-current="page">持っている</a>`,
+		`<div class="large-title"><h1>本棚</h1><span class="large-title-note">3 冊</span></div>`,
+		`<a class="tab" href="/" aria-current="page">持っている<small class="tab-count num">3</small></a>`,
 		`<a class="tab" href="/?ownership=wanted">買う予定</a>`,
-		`class="btn btn-primary scan-fab"`,
+		// スマホの下のタブ(5 つ。スキャンは真ん中)。浮かぶスキャンのボタンと下の文字のリンクは無い。
+		`<nav class="tabbar" aria-label="画面">`,
+		`<a class="tabbar-scan" href="/scan">`,
+		`<a href="/settings">`,
 		`<script type="module" src="/static/js/app.js?v=`,
 		`id="toast-region"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"scan-fab", "app-footer"} {
+		if strings.Contains(html, gone) {
+			t.Errorf("still has %q", gone)
 		}
 	}
 	assertNoInline(t, html)

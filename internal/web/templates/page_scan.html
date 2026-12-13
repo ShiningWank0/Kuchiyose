@@ -26,6 +26,8 @@
   </div>
 </form>
 
+<p class="scan-other">バーコードの無い本は <a href="/books/new">手で入力</a> か <a href="/search">書名で探す</a></p>
+
 <div class="scan-results" id="scan-results">
 {{- with .Result}}
 {{template "scan-result" .}}
@@ -36,7 +38,7 @@
 {{define "scan-result"}}
 <article class="scan-card">
   {{- if .Registered}}
-  <p class="scan-done"><span class="ok-mark" aria-hidden="true">✓</span>{{if .Moved}}買う予定の本を、持っている本に移しました。{{else}}登録しました。{{end}}</p>
+  <p class="scan-done">{{template "icon-check"}}{{if .Moved}}買う予定の本を、持っている本に移しました。{{else}}登録しました。{{end}}</p>
   <ul class="book-list"><li>{{template "book-row" .Registered}}</li></ul>
   {{- else if .Error}}
   {{- with .Input}}<p class="caption num">{{.}}</p>{{end}}
@@ -55,7 +57,7 @@
   {{- with .Check}}{{template "check" .}}{{end}}
   <form class="register-form" method="post" action="/scan/register">
     <input type="hidden" name="isbn" value="{{.ISBN}}">
-    <button class="btn btn-primary" type="submit" name="ownership" value="owned">{{if .Owned}}それでも登録する{{else}}持っている本として登録{{end}}</button>
+    <button class="btn {{if .Owned}}btn-secondary{{else}}btn-primary{{end}}" type="submit" name="ownership" value="owned">{{if .Owned}}それでも登録する{{else}}持っている本として登録{{end}}</button>
     <button class="btn btn-secondary" type="submit" name="ownership" value="wanted">買う予定に入れる</button>
   </form>
   {{- end}}

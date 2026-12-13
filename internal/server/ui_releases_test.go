@@ -240,7 +240,8 @@ func TestReleasesPages(t *testing.T) {
 	if c := strings.Count(html, `<li class="release-row">`); c != releasesPerPage {
 		t.Errorf("rows on page 1 = %d", c)
 	}
-	mustContain(t, html, `新刊 <span class="num count-pill">`+strconv.Itoa(n)+`</span>`, `href="/releases?page=2" rel="next"`,
+	mustContain(t, html, `<h1>新刊</h1><span class="large-title-note">`+strconv.Itoa(n)+` 件</span>`,
+		`まだ答えていない<small class="tab-count num">`+strconv.Itoa(n)+`</small>`, `href="/releases?page=2" rel="next"`,
 		`aria-label="答えていない新刊 `+strconv.Itoa(n)+` 件"`)
 	html = f.do(req{target: "/releases?page=2"}).Body.String()
 	if c := strings.Count(html, `<li class="release-row">`); c != 5 {

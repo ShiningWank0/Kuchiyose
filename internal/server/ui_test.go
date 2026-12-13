@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -128,7 +129,7 @@ func TestListSearchAndFilters(t *testing.T) {
 	f.add(t, books.Input{Title: "ほしぞら", Ownership: books.Wanted})
 
 	html := f.do(req{target: "/"}).Body.String()
-	mustContain(t, html, "あおぞら", "Blue Sky", `<span class="num">2</span> 冊中`)
+	mustContain(t, html, "あおぞら", "Blue Sky", `<span class="large-title-note">2 冊</span>`, `持っている<small class="tab-count num">2</small>`, `買う予定<small class="tab-count num">1</small>`)
 	if strings.Contains(html, "ほしぞら") {
 		t.Error("wanted book in the owned tab")
 	}
@@ -162,7 +163,7 @@ func TestListSortAndPaging(t *testing.T) {
 		f.add(t, books.Input{Title: fmt.Sprintf("本 %03d", i)})
 	}
 	html := f.do(req{target: "/"}).Body.String()
-	mustContain(t, html, `<span class="num">55</span> 冊中 <span class="num">1</span>〜<span class="num">50</span>`,
+	mustContain(t, html, `<span class="large-title-note">55 冊</span>`, `<span class="num">1</span>〜<span class="num">50</span> 冊目`,
 		`href="/?page=2" rel="next"`, "本 000")
 	if strings.Contains(html, `rel="prev"`) {
 		t.Error("prev on the first page")
@@ -189,7 +190,7 @@ func TestBookPage(t *testing.T) {
 		t.Fatalf("status = %d", w.Code)
 	}
 	html := w.Body.String()
-	mustContain(t, html, "<h1>北の町</h1>", "山田花子(著)", "居間", "旅", `href="/series?key=`,
+	mustContain(t, html, `<h1 class="book-title">北の町</h1>`, "山田花子(著)", "居間", "旅", `href="/series?key=`,
 		`<span class="manual-mark"`, "持っている", "読んだにする", `value="release"`)
 	assertNoInline(t, html)
 	if strings.Contains(html, "別の版があります") {
@@ -327,7 +328,7 @@ func TestManualAdd(t *testing.T) {
 	if !strings.HasSuffix(loc, "?n=added") {
 		t.Fatalf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: loc}).Body.String(), "登録しました。", "<h1>題だけ</h1>")
+	mustContain(t, f.do(req{target: loc}).Body.String(), "登録しました。", `<h1 class="book-title">題だけ</h1>`)
 
 	// タイトルが無ければ 400。
 	if w := f.post("/books", url.Values{"title": {" "}, "ownership": {"owned"}}); w.Code != http.StatusBadRequest ||
@@ -500,4 +501,84 @@ func TestFormatMissing(t *testing.T) {
 			t.Errorf("%q = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// 本の画面のボタン: 主 1 つ(いちばん使う動き)+ 控えめ 2 つ(編集・表紙を撮る)+ 残りは「…」(DESIGN.md の 4)。
+func TestBookPageActions(t *testing.T) {
+	f := newFixture(t, origin)
+	primary := func(html string) []string {
+		return regexp.MustCompile(`class="btn btn-primary btn-block" type="submit" name="action" value="([a-z]+)"`).FindAllString(html, -1)
+	}
+	menu := func(html string) string {
+		i := strings.Index(html, `<details class="popover more-menu">`)
+		if i < 0 {
+			return ""
+		}
+		return html[i : i+strings.Index(html[i:], "</details>")]
+	}
+
+	unread := f.add(t, books.Input{Title: "まだの本"})
+	html := f.do(req{target: "/books/" + unread.ID}).Body.String()
+	if p := primary(html); len(p) != 1 || !strings.Contains(p[0], `value="read"`) {
+		t.Errorf("unread: primary = %v", p)
+	}
+	if m := menu(html); !strings.Contains(m, `value="release"`) || strings.Contains(m, `value="read"`) {
+		t.Errorf("unread: menu = %q", m)
+	}
+	mustContain(t, html, `href="/books/`+unread.ID+`/edit">`, `href="/books/`+unread.ID+`/cover">`,
+		`<p class="state"><b>持っている</b>`, "まだ読んでいない")
+
+	read := f.add(t, books.Input{Title: "読んだ本", IsRead: true})
+	html = f.do(req{target: "/books/" + read.ID}).Body.String()
+	if p := primary(html); len(p) != 0 {
+		t.Errorf("read: primary = %v", p)
+	}
+	if m := menu(html); !strings.Contains(m, `value="unread"`) || !strings.Contains(m, `value="release"`) {
+		t.Errorf("read: menu = %q", m)
+	}
+
+	wanted := f.add(t, books.Input{Title: "欲しい本", Ownership: books.Wanted})
+	html = f.do(req{target: "/books/" + wanted.ID}).Body.String()
+	if p := primary(html); len(p) != 1 || !strings.Contains(p[0], `value="own"`) {
+		t.Errorf("wanted: primary = %v", p)
+	}
+	if menu(html) != "" {
+		t.Error("wanted: menu without items")
+	}
+}
+
+// 洋書の題名には lang を付け、布装の表紙を横組み・ゴシックにする。日本語は lang なし(明朝・縦組み)。
+func TestForeignTitles(t *testing.T) {
+	for in, want := range map[string]string{"": "", "ja": "", "jpn": "", "ja-JP": "", "en": "en", "eng": "eng", "zh-Hant": "zh-hant", "??": "und"} {
+		if got := foreignLang(in); got != want {
+			t.Errorf("foreignLang(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if clothOf("a") != clothOf("a") || !slices.Contains(clothColors, clothOf("b")) {
+		t.Error("cloth color is not stable")
+	}
+	f := newFixture(t, origin)
+	en := f.add(t, books.Input{Title: "Pride and Prejudice", Language: "en"})
+	ja := f.add(t, books.Input{Title: "吾輩は猫である", Language: "ja"})
+	html := f.do(req{target: "/"}).Body.String()
+	mustContain(t, html,
+		`<span class="cover cover-cloth cloth-`+clothOf(en.ID)+`" lang="en" aria-hidden="true">`,
+		`<span class="book-card-title" lang="en">Pride and Prejudice</span>`,
+		`<span class="cover cover-cloth cloth-`+clothOf(ja.ID)+`" aria-hidden="true">`,
+		`<span class="book-card-title">吾輩は猫である</span>`)
+	mustContain(t, f.do(req{target: "/books/" + en.ID}).Body.String(), `<h1 class="book-title" lang="en">Pride and Prejudice</h1>`)
+}
+
+// 一覧の検索欄に「探す」ボタンは無く、絞り込みと並べ替えはアイコンのボタンの <details> から開く。
+func TestListSearchControls(t *testing.T) {
+	f := newFixture(t, origin)
+	f.add(t, books.Input{Title: "本"})
+	html := f.do(req{target: "/"}).Body.String()
+	mustContain(t, html, `<details class="popover filter-menu">`, `<summary class="icon-btn" aria-label="絞り込みと並べ替え">`,
+		`<p class="sort-line">タイトルの順</p>`)
+	if strings.Contains(html, `>探す</button>`) {
+		t.Error("search button on the list")
+	}
+	html = f.do(req{target: "/?format=ebook&read=0&sort=released&desc=1"}).Body.String()
+	mustContain(t, html, `<summary class="icon-btn is-on"`, `<p class="sort-line">発売日の順(逆) ・ 電子 ・ まだ読んでいない</p>`, `>条件を外す</a>`)
 }

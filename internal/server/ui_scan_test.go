@@ -248,7 +248,7 @@ func TestRefetch(t *testing.T) {
 	}
 	id := res.Book.ID
 	html := f.do(req{target: "/books/" + id}).Body.String()
-	mustContain(t, html, "まだ情報源から引いていません。", `action="/books/`+id+`/refetch"`)
+	mustContain(t, html, "まだ情報源から引いていません", `action="/books/`+id+`/refetch"`)
 
 	if strings.Contains(html, "毎日の引き直しを止めました") || strings.Contains(html, "最後に試した日時") {
 		t.Error("gave-up notice or last attempt on a fresh book")
@@ -258,7 +258,7 @@ func TestRefetch(t *testing.T) {
 	if loc := location(t, f.post("/books/"+id+"/refetch", nil)); loc != "/books/"+id+"?n=notfound" {
 		t.Errorf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "最後に試した日時:", "(見つかりませんでした)")
+	mustContain(t, f.do(req{target: "/books/" + id}).Body.String(), "最後に試した日時", "(見つかりませんでした)")
 
 	// 情報待ちのまま 90 日を過ぎた本は、毎日の引き直しを止めたと出す。
 	saved := f.clock.t
@@ -272,7 +272,7 @@ func TestRefetch(t *testing.T) {
 		t.Fatalf("location = %q", loc)
 	}
 	html = f.do(req{target: loc}).Body.String()
-	mustContain(t, html, "情報源から引き直しました。", "<h1>引き直した本</h1>", "最後に引いた日時:", "(openBD)", "(見つかりました)")
+	mustContain(t, html, "情報源から引き直しました。", `<h1 class="book-title">引き直した本</h1>`, "openBDから", "に取得", "(見つかりました)")
 
 	// 手で直した項目は書き換えない。
 	b := f.get(t, id)
@@ -313,8 +313,12 @@ func TestAboutPage(t *testing.T) {
 	mustContain(t, html, "国立国会図書館サーチ(NDL サーチ)の API を使っています。", "1.2.3-test",
 		"zxing-wasm", "3.1.8", "バーコード読み取り", "MIT", "Go")
 	assertNoInline(t, html)
-	// どの画面の下にも、目立たない入り口を置く。
-	mustContain(t, f.do(req{target: "/"}).Body.String(), `<a href="/settings">設定</a><a href="/settings/about">このアプリについて</a></footer>`)
+	// 設定の画面から入る。設定は、スマホの下のタブとパソコンの上の帯から行ける。
+	mustContain(t, f.do(req{target: "/settings"}).Body.String(), `<a href="/settings/about">このアプリについて</a>`)
+	home := f.do(req{target: "/"}).Body.String()
+	if strings.Count(home, `<a href="/settings">`) != 2 {
+		t.Error("settings links in the header and the tab bar")
+	}
 }
 
 func TestScanFormsRejectCrossSite(t *testing.T) {

@@ -2,70 +2,87 @@
 <!-- 作ったファイル。手で直さない。
      元: design/tokens.json  作り直し: go run ./cmd/gentokens -->
 <resources>
-    <!-- 主の色(藍) -->
-    <color name="primary">#2B4C7E</color>
+    <!-- 主の色(朱) -->
+    <color name="primary">#B0392A</color>
     <!-- 主の色の上の文字 -->
-    <color name="on_primary">#FFFFFF</color>
+    <color name="on_primary">#FFFDF8</color>
     <!-- 危険 -->
-    <color name="danger">#B3261E</color>
+    <color name="danger">#8F2A2A</color>
     <!-- 危険の上の文字 -->
-    <color name="on_danger">#FFFFFF</color>
-    <!-- 注意 -->
-    <color name="warning">#F2B441</color>
-    <!-- 注意の上の文字(ライトの本文の色) -->
-    <color name="on_warning">#1A1C20</color>
+    <color name="on_danger">#FFFDF8</color>
+    <!-- 注意(金) -->
+    <color name="warning">#E7B656</color>
+    <!-- 注意の上の文字(墨) -->
+    <color name="on_warning">#23253D</color>
     <!-- 成功 -->
-    <color name="success">#2E7D4F</color>
+    <color name="success">#3D7A4E</color>
     <!-- 成功の上の文字 -->
-    <color name="on_success">#FFFFFF</color>
-    <!-- 本文 -->
-    <color name="text">#1A1C20</color>
+    <color name="on_success">#FFFDF8</color>
+    <!-- 本文(墨) -->
+    <color name="text">#23253D</color>
     <!-- 補足の文字 -->
-    <color name="text_muted">#5B6270</color>
+    <color name="text_muted">#6B6457</color>
     <!-- 使えない部品の文字 -->
-    <color name="text_disabled">#8A919C</color>
+    <color name="text_disabled">#A39B8C</color>
     <!-- 線 -->
-    <color name="border">#E3E5EA</color>
-    <!-- 背景 -->
-    <color name="background">#F7F7F5</color>
-    <!-- 面(カードなど) -->
-    <color name="surface">#FFFFFF</color>
+    <color name="border">#E4DDCC</color>
+    <!-- 背景(生成りの紙・墨色) -->
+    <color name="background">#F6F3EA</color>
+    <!-- 面 -->
+    <color name="surface">#FFFDF8</color>
+    <!-- 布装の表紙(藍) -->
+    <color name="cloth_ai">#2E3A63</color>
+    <!-- 布装の表紙(朱) -->
+    <color name="cloth_shu">#9D322B</color>
+    <!-- 布装の表紙(茶) -->
+    <color name="cloth_cha">#6F4E37</color>
+    <!-- 布装の表紙(萌黄) -->
+    <color name="cloth_moe">#3F6650</color>
+    <!-- 布装の表紙(金) -->
+    <color name="cloth_kin">#A8823C</color>
+    <!-- 布装の表紙の題名 -->
+    <color name="on_cloth">#F6EFDD</color>
 
     <!-- 確認モードの結果 -->
-    <dimen name="text_display_size">32sp</dimen>
-    <dimen name="text_display_line">41.6sp</dimen>
-    <integer name="text_display_weight">700</integer>
-    <item name="text_display_tracking" format="float" type="dimen">0.02</item>
-    <!-- H1 -->
-    <dimen name="text_h1_size">24sp</dimen>
-    <dimen name="text_h1_line">33.6sp</dimen>
-    <integer name="text_h1_weight">700</integer>
-    <item name="text_h1_tracking" format="float" type="dimen">0.02</item>
+    <dimen name="text_display_size">30sp</dimen>
+    <dimen name="text_display_line">39sp</dimen>
+    <integer name="text_display_weight">800</integer>
+    <item name="text_display_tracking" format="float" type="dimen">0.06</item>
+    <!-- 大きな見出し(明朝) -->
+    <dimen name="text_title_size">28sp</dimen>
+    <dimen name="text_title_line">36.4sp</dimen>
+    <integer name="text_title_weight">700</integer>
+    <item name="text_title_tracking" format="float" type="dimen">0.04</item>
+    <!-- H1・本の画面の書名(明朝) -->
+    <dimen name="text_h1_size">22sp</dimen>
+    <dimen name="text_h1_line">30.8sp</dimen>
+    <integer name="text_h1_weight">600</integer>
+    <item name="text_h1_tracking" format="float" type="dimen">0.04</item>
     <!-- H2 -->
-    <dimen name="text_h2_size">20sp</dimen>
-    <dimen name="text_h2_line">28sp</dimen>
+    <dimen name="text_h2_size">18sp</dimen>
+    <dimen name="text_h2_line">25.2sp</dimen>
     <integer name="text_h2_weight">700</integer>
     <item name="text_h2_tracking" format="float" type="dimen">0.02</item>
     <!-- H3 -->
-    <dimen name="text_h3_size">17sp</dimen>
-    <dimen name="text_h3_line">25.5sp</dimen>
-    <integer name="text_h3_weight">600</integer>
+    <dimen name="text_h3_size">16sp</dimen>
+    <dimen name="text_h3_line">24sp</dimen>
+    <integer name="text_h3_weight">700</integer>
     <item name="text_h3_tracking" format="float" type="dimen">0.02</item>
     <!-- 本文 -->
     <dimen name="text_body_size">16sp</dimen>
     <dimen name="text_body_line">28.8sp</dimen>
     <integer name="text_body_weight">400</integer>
-    <item name="text_body_tracking" format="float" type="dimen">0.04</item>
+    <item name="text_body_tracking" format="float" type="dimen">0.02</item>
     <!-- 補足 -->
     <dimen name="text_caption_size">13sp</dimen>
     <dimen name="text_caption_line">20.8sp</dimen>
     <integer name="text_caption_weight">400</integer>
-    <item name="text_caption_tracking" format="float" type="dimen">0.04</item>
+    <item name="text_caption_tracking" format="float" type="dimen">0.02</item>
     <!-- 小 -->
     <dimen name="text_small_size">12sp</dimen>
-    <dimen name="text_small_line">19.2sp</dimen>
+    <dimen name="text_small_line">18sp</dimen>
     <integer name="text_small_weight">400</integer>
-    <item name="text_small_tracking" format="float" type="dimen">0.04</item>
+    <item name="text_small_tracking" format="float" type="dimen">0.02</item>
 
     <dimen name="space_1">4dp</dimen>
     <dimen name="space_2">8dp</dimen>
@@ -75,14 +92,15 @@
     <dimen name="space_6">32dp</dimen>
     <dimen name="space_7">48dp</dimen>
 
-    <dimen name="radius_control">10dp</dimen> <!-- ボタン・入力欄 -->
-    <dimen name="radius_cover">8dp</dimen> <!-- 本の表紙 -->
-    <dimen name="radius_pill">999dp</dimen> <!-- チップ・バッジ -->
+    <dimen name="radius_control">12dp</dimen> <!-- ボタン・入力欄 -->
+    <dimen name="radius_surface">14dp</dimen> <!-- 項目をまとめる面・シート -->
+    <dimen name="radius_cover">5dp</dimen> <!-- 本の表紙(背の側は 3px) -->
+    <dimen name="radius_pill">999dp</dimen> <!-- バッジ・タブの丸 -->
 
     <dimen name="elevation_0">0dp</dimen> <!-- 背景、一覧 -->
-    <dimen name="elevation_1">1dp</dimen> <!-- カード -->
-    <dimen name="elevation_2">4dp</dimen> <!-- 見出しの帯、指を置いたカード -->
-    <dimen name="elevation_3">12dp</dimen> <!-- シート、ダイアログ -->
+    <dimen name="elevation_1">1dp</dimen> <!-- 表紙・押せる面 -->
+    <dimen name="elevation_2">2dp</dimen> <!-- 指を置いた表紙、下のタブのスキャン -->
+    <dimen name="elevation_3">12dp</dimen> <!-- シート、メニュー -->
 
     <integer name="motion_fast">150</integer>
     <integer name="motion_base">200</integer>
@@ -91,4 +109,5 @@
     <dimen name="size_content_max">1200dp</dimen> <!-- 中身の最大の幅 -->
     <dimen name="size_touch">48dp</dimen> <!-- 押せる所の最小 -->
     <dimen name="size_control">48dp</dimen> <!-- ボタン・入力欄の高さ -->
+    <dimen name="size_tabbar">64dp</dimen> <!-- スマホの下のタブの高さ(端末の下の余白を除く) -->
 </resources>
