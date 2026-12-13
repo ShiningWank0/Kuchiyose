@@ -40,19 +40,16 @@ jobs:
       - name: Check the Gradle wrapper jar against the official checksum
         # Gradle 9.9.3 の公式の値(https://gradle.org/release-checksums/)。
         run: echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
-      - name: TEMPORARY write the dependency verification metadata
-        run: ./gradlew --no-daemon --stacktrace --write-verification-metadata sha256 testDebugUnitTest assembleRelease
-      - name: TEMPORARY print the metadata
-        run: |
-          echo '-----BEGIN-METADATA-----'
-          cat gradle/verification-metadata.xml
-          echo '-----END-METADATA-----'
+      - name: Test and build the release APK (R8, not signed)
+        # 依存は gradle/verification-metadata.xml のハッシュで確かめる(合わなければ止まる)。
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
+      - name: TEMPORARY show the unit test counts
+        run: grep -h '<testsuite ' app/build/test-results/testDebugUnitTest/*.xml
       - name: TEMPORARY check the wrapper scripts match what Gradle 9.9.3 writes
         run: |
           ./gradlew --no-daemon wrapper --gradle-version 9.9.3 --distribution-type bin \
             --gradle-distribution-sha256-sum 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
           git status --porcelain
-          git diff --stat
-          git diff -- gradlew gradlew.bat gradle/wrapper/ | head -100
+          git diff --exit-code
       - name: Show the APK size
         run: ls -l app/build/outputs/apk/release/
