@@ -183,6 +183,16 @@
                 android:accessibilityLiveRegion="polite"
                 android:visibility="gone" />
 
+            <!-- 登録した本の表紙を、その場で撮る(§8 の 5・6)。登録の知らせと一緒に出し、別の本を読んだら隠す。 -->
+            <Button
+                android:id="@+id/register_cover"
+                style="@style/Kuchiyose.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:text="@string/cover_open"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/message"
                 style="@style/Kuchiyose.Text.Body"
