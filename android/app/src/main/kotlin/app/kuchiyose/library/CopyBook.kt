@@ -8,7 +8,13 @@ data class CopyBook(
     val id: String,
     /** ISBN-13。無ければ空。 */
     val isbn: String,
+    /** 表示用の題名(整える前の形)。前のサーバーからは来ないので空のことがある。 */
+    val title: String,
+    /** 表示用のシリーズ名(整える前の形)。無ければ空。 */
+    val series: String,
+    /** 探す用に整えた題名。 */
     val titleNorm: String,
+    /** 比べる用に整えたシリーズ名(シリーズをまとめる鍵)。 */
     val seriesNorm: String,
     val volume: String,
     val editionName: String,

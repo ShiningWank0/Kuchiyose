@@ -34,7 +34,6 @@ class SeriesActivity : ComponentActivity() {
         val root = findViewById<View>(R.id.root)
         Screens.applyInsets(root)
         Screens.setJapanese(root)
-        findViewById<TextView>(R.id.name).text = key
     }
 
     override fun onResume() {
@@ -56,6 +55,7 @@ class SeriesActivity : ComponentActivity() {
         val none = findViewById<View>(R.id.no_missing)
         val grid = findViewById<LinearLayout>(R.id.books)
         grid.removeAllViews()
+        findViewById<TextView>(R.id.name).text = s?.name ?: key
         if (s == null) {
             owned.setText(R.string.series_not_found)
             box.visibility = View.GONE

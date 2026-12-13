@@ -4,8 +4,10 @@ import app.kuchiyose.text.Normalize
 
 /** 1 つのシリーズの所持している巻と未所持の巻(§12)。 */
 class SeriesSummary(
-    /** 整えたシリーズ名(端末内の蔵書データの series_norm)。表にもこの名前を出す(写しは元の名前を持たない)。 */
+    /** 整えたシリーズ名(端末内の蔵書データの series_norm)。シリーズをまとめ、指すのに使う。 */
     val key: String,
+    /** 表に出すシリーズ名(整える前の形)。どの本にも無ければ [key]。 */
+    val name: String,
     /** 所持している本。数字の巻は番号の順、数字でない巻はその後に表記の順。 */
     val books: List<CopyBook>,
     /** 所持している最大の巻。数字の巻が無ければ 0。 */
@@ -25,12 +27,12 @@ object SeriesShelf {
     /** サーバーの MaxMissing と同じ。 */
     const val MAX_MISSING = 300
 
-    /** 所持している本のあるシリーズを、名前の順に返す。 */
+    /** 所持している本のあるシリーズを、表に出す名前(探す用の形)の順に返す(サーバーの AllSeries と同じ)。 */
     fun all(books: List<CopyBook>): List<SeriesSummary> =
         books.filter { it.ownership == Ownership.OWNED && it.seriesNorm.isNotEmpty() }
             .groupBy { it.seriesNorm }
             .map { (key, bs) -> summary(key, bs) }
-            .sortedBy { it.key }
+            .sortedWith(compareBy<SeriesSummary> { Normalize.search(it.name) }.thenBy { it.key })
 
     /** シリーズ [key] を返す。所持している本が無ければ null。 */
     fun byKey(books: List<CopyBook>, key: String): SeriesSummary? {
@@ -43,8 +45,16 @@ object SeriesShelf {
         val numbers = bs.mapNotNull { Normalize.volumeNumber(it.volume) }.toSet()
         val ownedMax = numbers.maxOrNull() ?: 0
         val (missing, more) = missingVolumes(numbers, ownedMax)
-        return SeriesSummary(key, sortVolumes(bs), ownedMax, missing, more)
+        val sorted = sortVolumes(bs)
+        return SeriesSummary(key, nameOf(key, sorted), sorted, ownedMax, missing, more)
     }
+
+    /**
+     * 表に出す名前。巻の順で最初の、シリーズ名のある本のもの。
+     * (サーバーは最後に変えた本の名前を使うが、写しは変えた日時を持たないので、巻の順で決める。)
+     */
+    internal fun nameOf(key: String, sorted: List<CopyBook>): String =
+        sorted.firstOrNull { it.series.isNotEmpty() }?.series ?: key
 
     /** 1 巻から [upTo] までのうち [owned] に無い巻を、小さい順に [MAX_MISSING] 個までと、入れきれなかった数。 */
     internal fun missingVolumes(owned: Set<Int>, upTo: Int): Pair<List<Int>, Int> {

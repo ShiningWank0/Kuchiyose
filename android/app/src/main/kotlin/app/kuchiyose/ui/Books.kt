@@ -36,7 +36,9 @@ sealed interface Loaded {
 
 /** 本の表し方(題名・巻・状態の 1 行)。 */
 object BookText {
-    fun title(context: Context, b: CopyBook): String = b.titleNorm.ifEmpty { context.getString(R.string.book_untitled) }
+    /** 表示用の題名。無ければ(前のサーバーの写し・送る前の追加)探す用の形、それも無ければ「（タイトルなし）」。 */
+    fun title(context: Context, b: CopyBook): String =
+        b.title.ifEmpty { b.titleNorm }.ifEmpty { context.getString(R.string.book_untitled) }
 
     /** 巻と版の名前(「10（特装版）」)。どちらも無ければ空。 */
     fun volume(b: CopyBook): String = buildString {

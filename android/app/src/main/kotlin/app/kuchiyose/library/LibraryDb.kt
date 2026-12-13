@@ -22,6 +22,8 @@ class LibraryDb private constructor(context: Context) :
             """CREATE TABLE books (
                 id TEXT PRIMARY KEY NOT NULL,
                 isbn TEXT NOT NULL,
+                title TEXT NOT NULL,
+                series TEXT NOT NULL,
                 title_norm TEXT NOT NULL,
                 series_norm TEXT NOT NULL,
                 volume TEXT NOT NULL,
@@ -124,7 +126,7 @@ class LibraryDb private constructor(context: Context) :
     private fun query(db: SQLiteDatabase, tail: String, args: Array<String>): List<CopyBook> =
         db.rawQuery(
             "SELECT id, isbn, title_norm, series_norm, volume, edition_name, ownership, format_paper, format_ebook, " +
-                "is_read, tags, version FROM books $tail",
+                "is_read, tags, version, title, series FROM books $tail",
             args,
         ).use { c ->
             buildList {
@@ -133,7 +135,8 @@ class LibraryDb private constructor(context: Context) :
                     val tags = JSONArray(c.getString(10)).let { a -> List(a.length()) { a.getString(it) } }
                     add(
                         CopyBook(
-                            id = c.getString(0), isbn = c.getString(1), titleNorm = c.getString(2),
+                            id = c.getString(0), isbn = c.getString(1), title = c.getString(12), series = c.getString(13),
+                            titleNorm = c.getString(2),
                             seriesNorm = c.getString(3), volume = c.getString(4), editionName = c.getString(5),
                             ownership = ownership, formatPaper = c.getInt(7) != 0, formatEbook = c.getInt(8) != 0,
                             isRead = c.getInt(9) != 0, tags = tags, version = c.getInt(11),
@@ -146,6 +149,8 @@ class LibraryDb private constructor(context: Context) :
     private fun values(b: CopyBook) = ContentValues().apply {
         put("id", b.id)
         put("isbn", b.isbn)
+        put("title", b.title)
+        put("series", b.series)
         put("title_norm", b.titleNorm)
         put("series_norm", b.seriesNorm)
         put("volume", b.volume)
@@ -175,7 +180,8 @@ class LibraryDb private constructor(context: Context) :
 
     companion object {
         private const val FILE = "library.db"
-        private const val VERSION = 1
+        // 2: 表示用の title・series を足した。onUpgrade で作り直すので、写しは全部を取り直す。
+        private const val VERSION = 2
         private const val KEY_ORIGIN = "origin"
         private const val KEY_CHANGE_SEQ = "change_seq"
         private const val KEY_CURSOR = "cursor"

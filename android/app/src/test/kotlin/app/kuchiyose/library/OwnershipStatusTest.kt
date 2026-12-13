@@ -8,7 +8,7 @@ import org.junit.Test
 
 class OwnershipStatusTest {
     private fun book(ownership: Ownership, paper: Boolean = false, ebook: Boolean = false, id: String = "1") = CopyBook(
-        id = id, isbn = "9784000000000", titleNorm = "", seriesNorm = "", volume = "", editionName = "",
+        id = id, isbn = "9784000000000", title = "", series = "", titleNorm = "", seriesNorm = "", volume = "", editionName = "",
         ownership = ownership, formatPaper = paper, formatEbook = ebook, isRead = false, tags = emptyList(), version = 1,
     )
 

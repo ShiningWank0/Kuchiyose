@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import app.kuchiyose.library.SeriesShelf
 import app.kuchiyose.library.SeriesSummary
+import app.kuchiyose.ui.BookText
 import app.kuchiyose.ui.Loaded
 import app.kuchiyose.ui.Screens
 import java.util.concurrent.ExecutorService
@@ -81,7 +82,10 @@ class SeriesListActivity : ComponentActivity() {
                 ?: LayoutInflater.from(parent.context).inflate(R.layout.item_series, parent, false).also(Screens::setJapanese)
             val s = series[position]
             val c = parent.context
-            view.findViewById<TextView>(R.id.name).text = s.key
+            view.findViewById<TextView>(R.id.name).apply {
+                text = s.name
+                BookText.applyTitleFace(this, s.name)
+            }
             view.findViewById<TextView>(R.id.meta).text =
                 if (s.ownedMax > 0) c.getString(R.string.series_meta_max, s.books.size, s.ownedMax)
                 else c.getString(R.string.series_meta, s.books.size)
