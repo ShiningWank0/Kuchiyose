@@ -74,6 +74,9 @@ class SyncEngine private constructor(private val context: Context) {
     @Volatile
     private var declined: NetworkKind? = null
 
+    // 最後に送った表紙の中身(送る処理の 1 本の中だけで使う)。
+    private var sentCover: ByteArray? = null
+
     @Volatile
     var foreground = false
         private set
@@ -243,6 +246,7 @@ class SyncEngine private constructor(private val context: Context) {
         } catch (e: IOException) {
             null
         }
+        sentCover = bytes
         if (bytes == null) {
             outbox.toReview(op, reviewJson("rejected", null, null, null))
             null
@@ -263,13 +267,31 @@ class SyncEngine private constructor(private val context: Context) {
                     // 削除した本・買う予定にした本は、写しから外す。
                     op.kind == OpKind.DELETE || result.bookOwnership == "wanted" -> library.remove(origin, id)
                 }
-                outbox.coverFileOf(op)?.delete()
+                if (op.kind == OpKind.COVER) coverSent(outbox, origin, op)
             }
             OpResult.Status.DUPLICATE, OpResult.Status.CHANGED, OpResult.Status.DELETED, OpResult.Status.REJECTED -> {
                 // 「登録し直す」に使えるよう、削除されていた本の写しを一緒に残す。
                 val snapshot = if (result.status == OpResult.Status.DELETED) library.findById(origin, op.bookId) else null
                 outbox.toReview(op, reviewJson(result.status.wire, body, snapshot, null))
             }
+        }
+    }
+
+    /**
+     * 送った表紙のファイルを消す。送っている間に撮り直されて中身が替わっていたら、消さずに新しい表紙を送る操作として貯め直す
+     * (撮り直したときは、送っていない同じファイルの操作があるので、新しい操作を足していない)。
+     */
+    private fun coverSent(outbox: OutboxDb, origin: String, op: PendingOp) {
+        val file = outbox.coverFileOf(op) ?: return
+        val now = try {
+            if (file.isFile) file.readBytes() else null
+        } catch (e: IOException) {
+            null
+        }
+        when {
+            now == null -> Unit
+            now.contentEquals(sentCover) -> file.delete()
+            else -> outbox.addCover(origin, op.bookId, file)
         }
     }
 

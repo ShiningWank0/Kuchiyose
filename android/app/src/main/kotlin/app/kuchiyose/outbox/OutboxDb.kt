@@ -92,7 +92,14 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
             "SELECT 1 FROM operations WHERE origin = ? AND book_id = ? AND kind = ? AND cover_file = ? AND state = ? LIMIT 1",
             arrayOf(origin, bookId, OpKind.COVER.wire, file.name, OpState.PENDING.name),
         ).use { it.moveToFirst() }
-        if (queued) return
+        if (queued) {
+            // 送る量の見積もりだけ、新しい画像の大きさにする。
+            writableDatabase.execSQL(
+                "UPDATE operations SET bytes = ? WHERE origin = ? AND book_id = ? AND kind = ? AND cover_file = ? AND state = ?",
+                arrayOf<Any>(file.length(), origin, bookId, OpKind.COVER.wire, file.name, OpState.PENDING.name),
+            )
+            return
+        }
         insertChange(origin, OpKind.COVER, bookId, null) {
             put("cover_file", file.name)
             put("bytes", file.length())

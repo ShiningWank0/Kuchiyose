@@ -18,6 +18,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import app.kuchiyose.cover.CoverJpeg
 import app.kuchiyose.cover.CoverSize
 import app.kuchiyose.cover.CoverStore
+import app.kuchiyose.identity.ServerStore
+import app.kuchiyose.outbox.OutboxDb
+import app.kuchiyose.outbox.Uuid
+import app.kuchiyose.send.SyncEngine
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -32,7 +36,7 @@ import java.util.concurrent.Executors
  * 表紙の撮影。撮影・四隅の自動検出・手での直し・歪みの補正は ML Kit の書類スキャナー
  * (Google Play 開発者サービスの画面)に任せ、受け取った画像を長辺 800px の JPEG に縮めて保存する。
  * 元の写真は縮めた後に消す。表紙は本 1 冊に結び付け、その本の送信待ちの表紙として置く
- * (撮り直したら替える)。サーバーへ送る作りは、送信の仕組みに載せるときに足す。
+ * (撮り直したら替える)。置いたら、表紙を送る操作として貯め、送る手順に知らせる(§17.1・§17.4)。
  */
 class CoverCaptureActivity : ComponentActivity() {
     private lateinit var store: CoverStore
@@ -120,12 +124,18 @@ class CoverCaptureActivity : ComponentActivity() {
         worker.execute {
             var preview: Bitmap? = null
             val saved = try {
-                store.save(bookId, shrink(pages.first())).also { preview = BitmapFactory.decodeFile(it.path) }
+                store.save(bookId, shrink(pages.first())).also { file ->
+                    preview = BitmapFactory.decodeFile(file.path)
+                    // サーバーの本の ID は UUID。それ以外の ID の本の表紙は、端末に置くだけにする。
+                    val origin = ServerStore(this).load()?.origin?.value
+                    if (origin != null && Uuid.isUuid(bookId)) OutboxDb.get(this).addCover(origin, bookId, file)
+                }
             } catch (e: IOException) {
                 null
             } finally {
                 pages.forEach(::deleteOriginal)
             }
+            if (saved != null) SyncEngine.get(this).request()
             mainExecutor.execute {
                 if (isDestroyed) return@execute
                 showResult(getString(if (saved != null) R.string.cover_saved else R.string.cover_failed), preview)
