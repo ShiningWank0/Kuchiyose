@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 本の画面: 表紙と書名・状態の 1 行・ボタン・書誌情報。
-     手元の写しにある項目だけを出す(著者・出版社などは、サーバーから取る作りを足した後に出す)。
+<!-- 本の画面: 表紙と書名・状態の 1 行・ボタン・別の版・書誌情報。
+     まず手元の写しにある項目を出し、オンラインならサーバーから取った項目(表紙の画像・著者・出版社・発売日・言語・別の版)を足す。
      主のボタンは、いつも使う動き(既読にする など)を写しの変更として送る作りができるまで出さない(DESIGN.md の 4)。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
@@ -56,6 +56,31 @@
                     android:accessibilityHeading="true"
                     android:textIsSelectable="true" />
 
+                <!-- ここから 3 つは、サーバーから取れたときだけ出す。 -->
+                <TextView
+                    android:id="@+id/subtitle"
+                    style="@style/Kuchiyose.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/authors"
+                    style="@style/Kuchiyose.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/meta"
+                    style="@style/Kuchiyose.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/series_line"
                     style="@style/Kuchiyose.Text.Caption"
@@ -98,6 +123,39 @@
             android:minHeight="@dimen/size_touch"
             android:text="@string/book_open_series"
             android:visibility="gone" />
+
+        <!-- 別の版(§13)。サーバーから取れて、別の版があるときだけ出す。 -->
+        <LinearLayout
+            android:id="@+id/editions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:background="@drawable/bg_warning_box"
+            android:orientation="vertical"
+            android:padding="@dimen/space_4"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Kuchiyose.Text.H3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/book_editions_title" />
+
+            <TextView
+                style="@style/Kuchiyose.Text.Small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:text="@string/book_editions_caption" />
+
+            <LinearLayout
+                android:id="@+id/editions_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:orientation="vertical" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/info_title"
