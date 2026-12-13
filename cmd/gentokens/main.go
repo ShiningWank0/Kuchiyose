@@ -1,9 +1,8 @@
-// gentokens は、見た目の値の表(design/tokens.json)から、Web の CSS 変数のファイルを作る。
+// gentokens は、見た目の値の表(design/tokens.json)から、Web の CSS 変数のファイルと、
+// APK の values・values-night の値のファイルを作る(DESIGN.md の 10)。
 //
 //	go run ./cmd/gentokens          # 作り直して書く
 //	go run ./cmd/gentokens -check   # 作り直したものと、置いてあるものが同じかだけを確かめる(CI 用)
-//
-// APK の values・values-night を作る部分は、APK の PR で足す(DESIGN.md の 10)。
 package main
 
 import (
@@ -12,7 +11,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -54,11 +55,21 @@ type Type struct {
 	LetterSpacing float64 `json:"letterSpacing"`
 }
 
-// Length は、px で書く長さ(余白・角の丸み・大きさ)。
+// Length は、px で書く長さ(余白・角の丸み・大きさ)。APK では同じ数の dp にする。
+// AndroidDP は、APK だけ別の値にするとき(押せる所は 48dp 以上、DESIGN.md の 7)。
 type Length struct {
-	Name string `json:"name"`
-	Role string `json:"role,omitempty"`
-	PX   int    `json:"px"`
+	Name      string `json:"name"`
+	Role      string `json:"role,omitempty"`
+	PX        int    `json:"px"`
+	AndroidDP int    `json:"androidDp,omitempty"`
+}
+
+// DP は、APK での長さ(dp)。
+func (l Length) DP() int {
+	if l.AndroidDP > 0 {
+		return l.AndroidDP
+	}
+	return l.PX
 }
 
 // Shadow は、ライトとダークの 1 組の影。
@@ -79,7 +90,9 @@ var (
 	nameRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	hexRE    = regexp.MustCompile(`^#[0-9A-F]{6}$`)
 	shadowRE = regexp.MustCompile(`^(none|[0-9a-z ()/%.,-]+)$`)
-	fontRE   = regexp.MustCompile(`^[A-Za-z0-9 -]+$`)
+	// APK の elevation は、影の縦のずれ(2 つ目の値)から取る。影は "none" か "0 <縦>px ..." の形に限る。
+	shadowYRE = regexp.MustCompile(`^0 ([0-9]+)px `)
+	fontRE    = regexp.MustCompile(`^[A-Za-z0-9 -]+$`)
 )
 
 // 引用符で囲まずに書く、CSS の総称の字体の名前。
@@ -123,6 +136,27 @@ func (t *Tokens) validate() error {
 			seen[n] = true
 		}
 	}
+	// 役割の文字は CSS と XML のコメントに書くので、コメントを閉じる並びと XML の特別な文字を断る。
+	role := func(group, name, r string) {
+		if strings.Contains(r, "*/") || strings.Contains(r, "--") || strings.ContainsAny(r, "<>&") {
+			errs = append(errs, fmt.Errorf("%s.%s: role must not contain */, --, <, > or &", group, name))
+		}
+	}
+	for _, c := range t.Colors {
+		role("colors", c.Name, c.Role)
+	}
+	for _, ty := range t.Type {
+		role("type", ty.Name, ty.Role)
+	}
+	for _, s := range t.Shadows {
+		role("shadows", s.Name, s.Role)
+	}
+	for group, list := range map[string][]Length{"space": t.Space, "radius": t.Radius, "sizes": t.Sizes} {
+		for _, l := range list {
+			role(group, l.Name, l.Role)
+		}
+	}
+
 	var n []string
 	for _, c := range t.Colors {
 		n = append(n, c.Name)
@@ -168,7 +202,7 @@ func (t *Tokens) validate() error {
 		n = nil
 		for _, l := range list {
 			n = append(n, l.Name)
-			if l.PX <= 0 {
+			if l.PX <= 0 || l.AndroidDP < 0 {
 				errs = append(errs, fmt.Errorf("%s.%s: must be positive", group, l.Name))
 			}
 		}
@@ -179,7 +213,7 @@ func (t *Tokens) validate() error {
 	for _, s := range t.Shadows {
 		n = append(n, s.Name)
 		for _, v := range []string{s.Light, s.Dark} {
-			if !shadowRE.MatchString(v) {
+			if !shadowRE.MatchString(v) || (v != "none" && !shadowYRE.MatchString(v)) {
 				errs = append(errs, fmt.Errorf("shadows.%s: bad value %q", s.Name, v))
 			}
 		}
@@ -269,18 +303,94 @@ func (t *Tokens) CSS() []byte {
 	return b.Bytes()
 }
 
+// resName は、tokens.json の名前を Android のリソースの名前にする(- を _ に)。
+func resName(parts ...string) string {
+	return strings.ReplaceAll(strings.Join(parts, "_"), "-", "_")
+}
+
+// elevation は、影の縦のずれ(px)を dp の elevation にする。"none" は 0。
+func elevation(shadow string) int {
+	m := shadowYRE.FindStringSubmatch(shadow)
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+const androidHeader = `<?xml version="1.0" encoding="utf-8"?>
+<!-- 作ったファイル。手で直さない。
+     元: design/tokens.json  作り直し: go run ./cmd/gentokens -->
+<resources>
+`
+
+// Android は、APK の values(ライト)と values-night(ダーク)の中身を返す。
+// 長さの px は dp に、文字の大きさの px は sp にする。字体は端末の標準を使うので書かない(DESIGN.md の 3.1)。
+// 影は elevation(縦のずれの dp)だけを写す。ダークで影を弱めるのは、面の明るさの差で行う(DESIGN.md の 6)。
+func (t *Tokens) Android() (light, dark []byte) {
+	var b bytes.Buffer
+	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
+	w("%s", androidHeader)
+	for _, c := range t.Colors {
+		w("    <!-- %s -->\n", c.Role)
+		w("    <color name=\"%s\">%s</color>\n", resName(c.Name), c.Light)
+	}
+	w("\n")
+	for _, ty := range t.Type {
+		w("    <!-- %s -->\n", ty.Role)
+		w("    <dimen name=\"%s\">%dsp</dimen>\n", resName("text", ty.Name, "size"), ty.Size)
+		w("    <dimen name=\"%s\">%ssp</dimen>\n", resName("text", ty.Name, "line"), num(math.Round(float64(ty.Size)*ty.LineHeight*100)/100))
+		w("    <integer name=\"%s\">%d</integer>\n", resName("text", ty.Name, "weight"), ty.Weight)
+		w("    <item name=\"%s\" format=\"float\" type=\"dimen\">%s</item>\n", resName("text", ty.Name, "tracking"), num(ty.LetterSpacing))
+	}
+	w("\n")
+	for _, l := range t.Space {
+		w("    <dimen name=\"%s\">%ddp</dimen>\n", resName("space", l.Name), l.DP())
+	}
+	w("\n")
+	for _, l := range t.Radius {
+		w("    <dimen name=\"%s\">%ddp</dimen> <!-- %s -->\n", resName("radius", l.Name), l.DP(), l.Role)
+	}
+	w("\n")
+	for _, s := range t.Shadows {
+		w("    <dimen name=\"%s\">%ddp</dimen> <!-- %s -->\n", resName("elevation", s.Name), elevation(s.Light), s.Role)
+	}
+	w("\n")
+	for _, m := range t.Motion {
+		w("    <integer name=\"%s\">%d</integer>\n", resName("motion", m.Name), m.MS)
+	}
+	w("\n")
+	for _, l := range t.Sizes {
+		w("    <dimen name=\"%s\">%ddp</dimen> <!-- %s -->\n", resName("size", l.Name), l.DP(), l.Role)
+	}
+	w("</resources>\n")
+	light = bytes.Clone(b.Bytes())
+
+	b.Reset()
+	w("%s", androidHeader)
+	for _, c := range t.Colors {
+		if c.Dark != c.Light {
+			w("    <color name=\"%s\">%s</color>\n", resName(c.Name), c.Dark)
+		}
+	}
+	w("</resources>\n")
+	dark = bytes.Clone(b.Bytes())
+	return light, dark
+}
+
 func main() {
 	in := flag.String("in", "design/tokens.json", "the tokens table")
 	out := flag.String("out", "internal/web/static/css/tokens.css", "the CSS file to write")
-	check := flag.Bool("check", false, "do not write; fail if the CSS file is not up to date")
+	res := flag.String("android-res", "android/app/src/main/res", "the APK resource folder to write values/tokens.xml and values-night/tokens.xml into")
+	check := flag.Bool("check", false, "do not write; fail if a generated file is not up to date")
 	flag.Parse()
-	if err := run(*in, *out, *check); err != nil {
+	if err := run(*in, *out, *res, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "gentokens:", err)
 		os.Exit(1)
 	}
 }
 
-func run(in, out string, check bool) error {
+func run(in, cssOut, resDir string, check bool) error {
 	data, err := os.ReadFile(in)
 	if err != nil {
 		return err
@@ -289,16 +399,32 @@ func run(in, out string, check bool) error {
 	if err != nil {
 		return err
 	}
-	css := t.CSS()
-	if check {
-		have, err := os.ReadFile(out)
-		if err != nil {
+	light, dark := t.Android()
+	files := []struct {
+		path string
+		data []byte
+	}{
+		{cssOut, t.CSS()},
+		{filepath.Join(resDir, "values", "tokens.xml"), light},
+		{filepath.Join(resDir, "values-night", "tokens.xml"), dark},
+	}
+	var errs []error
+	for _, f := range files {
+		if check {
+			have, err := os.ReadFile(f.path)
+			if err != nil {
+				errs = append(errs, err)
+			} else if !bytes.Equal(have, f.data) {
+				errs = append(errs, fmt.Errorf("%s is out of date; run: go run ./cmd/gentokens", f.path))
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
 			return err
 		}
-		if !bytes.Equal(have, css) {
-			return fmt.Errorf("%s is out of date; run: go run ./cmd/gentokens", out)
+		if err := os.WriteFile(f.path, f.data, 0o644); err != nil {
+			return err
 		}
-		return nil
 	}
-	return os.WriteFile(out, css, 0o644)
+	return errors.Join(errs...)
 }

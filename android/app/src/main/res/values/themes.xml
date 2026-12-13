@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 端末標準のテーマ。ライトとダークは端末の設定に合わせる(DESIGN.md の 10)。 -->
-    <style name="Theme.Kuchiyose" parent="@android:style/Theme.DeviceDefault.DayNight" />
+    <!-- 端末標準のテーマ。ライトとダークは端末の設定に合わせる。
+         色は tokens.xml(design/tokens.json から作ったもの)を使い、端末の壁紙の色ではなく Web と同じ藍にそろえる(DESIGN.md の 10)。 -->
+    <style name="Theme.Kuchiyose" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:colorError">@color/danger</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_muted</item>
+    </style>
+
+    <!-- 本文の文字(DESIGN.md の 3.4)。 -->
+    <style name="Kuchiyose.Text.Body" parent="">
+        <item name="android:textSize">@dimen/text_body_size</item>
+        <item name="android:lineHeight">@dimen/text_body_line</item>
+        <item name="android:letterSpacing">@dimen/text_body_tracking</item>
+        <item name="android:textFontWeight">@integer/text_body_weight</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
 </resources>
