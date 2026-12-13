@@ -132,7 +132,8 @@ func TestSyncChanges(t *testing.T) {
 	if w.Code != http.StatusOK || len(second.Books) != 1 || second.HasMore || second.ChangeSeq == nil {
 		t.Fatalf("second page: %d %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), `"removed":[]`) || !strings.Contains(w.Body.String(), `"tags":[]`) {
+	if !strings.Contains(w.Body.String(), `"removed":[]`) || !strings.Contains(w.Body.String(), `"tags":[]`) ||
+		!strings.Contains(w.Body.String(), `"title":"本 2","series":""`) {
 		t.Fatalf("empty lists must be [] not null: %s", w.Body.String())
 	}
 
