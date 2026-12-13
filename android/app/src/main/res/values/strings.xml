@@ -77,8 +77,67 @@
     <string name="cover_failed">表紙を保存できませんでした。</string>
     <string name="cover_unavailable">表紙の撮影を開始できませんでした。Google Play開発者サービスが使えるか確認してください。</string>
     <string name="cover_preview">保存した表紙</string>
-    <string name="cover_again">続けて撮影</string>
+    <string name="cover_again">撮り直す</string>
     <string name="cover_close">閉じる</string>
+
+    <!-- 本棚(一覧と検索) -->
+    <string name="shelf_open">本棚を表示</string>
+    <string name="shelf_title">本棚</string>
+    <string name="shelf_count">%1$d冊</string>
+    <string name="shelf_tab_owned">所持</string>
+    <string name="shelf_tab_released">手放した</string>
+    <string name="shelf_search_hint">タイトル、シリーズ、ISBN、タグで検索</string>
+    <string name="shelf_filter">絞り込み</string>
+    <string name="shelf_series">シリーズ</string>
+    <string name="shelf_no_server">サーバーと連携していません。</string>
+    <string name="shelf_not_ready">蔵書データがまだありません。ログインすると同期されます。</string>
+    <string name="shelf_empty_owned">所持している本はありません。</string>
+    <string name="shelf_empty_released">手放した本はありません。</string>
+    <string name="shelf_no_match">条件に合う本はありません。</string>
+
+    <!-- 絞り込み -->
+    <string name="filter_title">絞り込み</string>
+    <string name="filter_format">形式</string>
+    <string name="filter_read">読書状況</string>
+    <string name="filter_tags">タグ（すべて一致）</string>
+    <string name="filter_any">すべて</string>
+    <string name="filter_apply">絞り込む</string>
+    <string name="filter_clear">条件を解除</string>
+    <string name="filter_cancel">キャンセル</string>
+
+    <!-- 本の状態の言葉(DESIGN.md の 3.5.1) -->
+    <string name="state_owned">所持</string>
+    <string name="state_released">手放した</string>
+    <string name="state_paper">紙</string>
+    <string name="state_ebook">電子</string>
+    <string name="state_read">既読</string>
+    <string name="state_unread">未読</string>
+    <string name="state_separator">" · "</string>
+
+    <!-- シリーズ -->
+    <string name="series_title">シリーズ</string>
+    <string name="series_empty">シリーズのある本はありません。</string>
+    <string name="series_meta">%1$d冊</string>
+    <string name="series_meta_max">%1$d冊・%2$d巻まで</string>
+    <string name="series_missing_short">未所持: %1$s</string>
+    <string name="series_missing_more">%1$sほか%2$d巻</string>
+    <string name="series_owned">%1$d冊所持。</string>
+    <string name="series_owned_max">%1$d冊所持（数字の巻は%2$d巻まで）。</string>
+    <string name="series_missing_title">未所持の巻</string>
+    <string name="series_no_missing">未所持の巻はありません。</string>
+    <string name="series_books_title">所持している巻</string>
+    <string name="series_not_found">このシリーズの本は見つかりません。</string>
+
+    <!-- 本の画面 -->
+    <string name="book_info_title">書誌情報</string>
+    <string name="book_isbn">ISBN</string>
+    <string name="book_edition">版の名前</string>
+    <string name="book_tags">タグ</string>
+    <string name="book_open_series">シリーズの巻を表示</string>
+    <string name="book_cover_pending">送信待ちの表紙</string>
+    <string name="book_cover_pending_alt">撮影した表紙</string>
+    <string name="book_not_found">この本は見つかりません。</string>
+    <string name="book_untitled">（タイトルなし）</string>
 
     <!-- 連携した後 -->
     <string name="registered_label">連携中のサーバー</string>

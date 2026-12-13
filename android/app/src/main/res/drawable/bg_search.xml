@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 検索欄。墨の 6% の角の丸い面。選んでいるときは朱の 2dp の輪(DESIGN.md の 4)。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_control" />
+            <solid android:color="@color/ink_6" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/primary" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_control" />
+            <solid android:color="@color/ink_6" />
+        </shape>
+    </item>
+</selector>

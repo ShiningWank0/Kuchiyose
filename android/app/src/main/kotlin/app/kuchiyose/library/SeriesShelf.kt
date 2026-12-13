@@ -1,0 +1,67 @@
+package app.kuchiyose.library
+
+import app.kuchiyose.text.Normalize
+
+/** 1 つのシリーズの所持している巻と未所持の巻(§12)。 */
+class SeriesSummary(
+    /** 整えたシリーズ名(端末内の蔵書データの series_norm)。表にもこの名前を出す(写しは元の名前を持たない)。 */
+    val key: String,
+    /** 所持している本。数字の巻は番号の順、数字でない巻はその後に表記の順。 */
+    val books: List<CopyBook>,
+    /** 所持している最大の巻。数字の巻が無ければ 0。 */
+    val ownedMax: Int,
+    /** 1 巻から [ownedMax] までの、所持していない巻。小さい順に [SeriesShelf.MAX_MISSING] 個まで。 */
+    val missing: List<Int>,
+    /** [missing] に入れきれなかった、所持していない巻の数。 */
+    val missingMore: Int,
+)
+
+/**
+ * 端末内の蔵書データから、シリーズと未所持の巻を作る(§12 の APK。オフラインでも見られる)。
+ * サーバーの internal/books/series.go と同じ数え方。ただし、新刊の一覧(知っている最新の巻)は
+ * 端末に無いので、未所持の巻は 1 巻から「所持している最大の巻」までで数える。
+ */
+object SeriesShelf {
+    /** サーバーの MaxMissing と同じ。 */
+    const val MAX_MISSING = 300
+
+    /** 所持している本のあるシリーズを、名前の順に返す。 */
+    fun all(books: List<CopyBook>): List<SeriesSummary> =
+        books.filter { it.ownership == Ownership.OWNED && it.seriesNorm.isNotEmpty() }
+            .groupBy { it.seriesNorm }
+            .map { (key, bs) -> summary(key, bs) }
+            .sortedBy { it.key }
+
+    /** シリーズ [key] を返す。所持している本が無ければ null。 */
+    fun byKey(books: List<CopyBook>, key: String): SeriesSummary? {
+        if (key.isEmpty()) return null
+        val bs = books.filter { it.ownership == Ownership.OWNED && it.seriesNorm == key }
+        return if (bs.isEmpty()) null else summary(key, bs)
+    }
+
+    private fun summary(key: String, bs: List<CopyBook>): SeriesSummary {
+        val numbers = bs.mapNotNull { Normalize.volumeNumber(it.volume) }.toSet()
+        val ownedMax = numbers.maxOrNull() ?: 0
+        val (missing, more) = missingVolumes(numbers, ownedMax)
+        return SeriesSummary(key, sortVolumes(bs), ownedMax, missing, more)
+    }
+
+    /** 1 巻から [upTo] までのうち [owned] に無い巻を、小さい順に [MAX_MISSING] 個までと、入れきれなかった数。 */
+    internal fun missingVolumes(owned: Set<Int>, upTo: Int): Pair<List<Int>, Int> {
+        val m = mutableListOf<Int>()
+        var more = 0
+        for (i in 1..upTo) {
+            if (i in owned) continue
+            if (m.size < MAX_MISSING) m += i else more++
+        }
+        return m to more
+    }
+
+    /** 数字の巻を番号の順に、数字でない巻をその後に表記の順に。同じなら ID の順。 */
+    internal fun sortVolumes(bs: List<CopyBook>): List<CopyBook> =
+        bs.sortedWith(
+            compareBy<CopyBook> { Normalize.volumeNumber(it.volume) ?: Int.MAX_VALUE }
+                .thenBy { Normalize.search(it.volume) }
+                .thenBy { it.id },
+        )
+}

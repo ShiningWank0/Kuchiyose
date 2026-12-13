@@ -1,0 +1,103 @@
+package app.kuchiyose.ui
+
+import android.content.Context
+import android.graphics.Typeface
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.TextView
+import app.kuchiyose.R
+import app.kuchiyose.identity.ServerStore
+import app.kuchiyose.library.CopyBook
+import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.library.Ownership
+
+/** 端末内の蔵書データを読んだ結果。 */
+sealed interface Loaded {
+    /** サーバーと連携していない。 */
+    object NoServer : Loaded
+
+    /** 連携したサーバーの写しを、まだ一度も取り終えていない。 */
+    object NotReady : Loaded
+
+    class Ready(val origin: String, val books: List<CopyBook>) : Loaded
+
+    companion object {
+        /** 連携したサーバーの写しを読む。画面の外の処理で呼ぶ。 */
+        fun load(context: Context): Loaded {
+            val origin = ServerStore(context).load()?.origin?.value ?: return NoServer
+            val db = LibraryDb.get(context)
+            if (!db.isReady(origin)) return NotReady
+            return Ready(origin, db.all(origin))
+        }
+    }
+}
+
+/** 本の表し方(題名・巻・状態の 1 行)。 */
+object BookText {
+    fun title(context: Context, b: CopyBook): String = b.titleNorm.ifEmpty { context.getString(R.string.book_untitled) }
+
+    /** 巻と版の名前(「10（特装版）」)。どちらも無ければ空。 */
+    fun volume(b: CopyBook): String = buildString {
+        append(b.volume)
+        if (b.editionName.isNotEmpty()) append('（').append(b.editionName).append('）')
+    }
+
+    /** 「所持 · 紙 · 未読」。読書状況は所持している本だけ(Web の本の画面と同じ)。 */
+    fun state(context: Context, b: CopyBook): String {
+        val parts = mutableListOf(
+            context.getString(if (b.ownership == Ownership.OWNED) R.string.state_owned else R.string.state_released),
+        )
+        val formats = listOfNotNull(
+            context.getString(R.string.state_paper).takeIf { b.formatPaper },
+            context.getString(R.string.state_ebook).takeIf { b.formatEbook },
+        )
+        if (formats.isNotEmpty()) parts += formats.joinToString("・")
+        if (b.ownership == Ownership.OWNED) parts += context.getString(if (b.isRead) R.string.state_read else R.string.state_unread)
+        return parts.joinToString(context.getString(R.string.state_separator))
+    }
+
+    /** 日本語の題名は明朝、そうでなければゴシック(DESIGN.md の 3.1・3.2)。 */
+    fun applyTitleFace(view: TextView, title: String) {
+        view.typeface = if (ClothCoverView.isJapanese(title)) Typeface.SERIF else Typeface.DEFAULT
+    }
+}
+
+/** 本のカード(item_book_card)。 */
+object BookCard {
+    fun inflate(parent: ViewGroup): View =
+        LayoutInflater.from(parent.context).inflate(R.layout.item_book_card, parent, false).also(Screens::setJapanese)
+
+    fun bind(view: View, b: CopyBook) {
+        val title = BookText.title(view.context, b)
+        view.findViewById<ClothCoverView>(R.id.cover).set(b.id, title)
+        view.findViewById<TextView>(R.id.title).apply {
+            text = title
+            BookText.applyTitleFace(this, title)
+        }
+        view.findViewById<TextView>(R.id.volume).apply {
+            text = BookText.volume(b)
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+}
+
+/** 本棚の表紙の並び。 */
+class BookCardAdapter : BaseAdapter() {
+    var books: List<CopyBook> = emptyList()
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
+    override fun getCount() = books.size
+    override fun getItem(position: Int) = books[position]
+    override fun getItemId(position: Int) = position.toLong()
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val view = convertView ?: BookCard.inflate(parent)
+        BookCard.bind(view, books[position])
+        return view
+    }
+}

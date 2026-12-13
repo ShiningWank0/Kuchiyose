@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 金を 22% だけ重ねるための色。Web の注意の面(color-mix(warning 22%, surface))と同じ見え方にする。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.22" android:color="@color/warning" />
+</selector>

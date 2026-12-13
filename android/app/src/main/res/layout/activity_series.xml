@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1 つのシリーズ(§12): 名前・所持の冊数・未所持の巻(注意の面)・所持している巻の表紙の並び。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/space_4">
+
+        <TextView
+            android:id="@+id/name"
+            style="@style/Kuchiyose.Text.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true" />
+
+        <TextView
+            android:id="@+id/owned"
+            style="@style/Kuchiyose.Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1" />
+
+        <LinearLayout
+            android:id="@+id/missing_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:background="@drawable/bg_warning_box"
+            android:orientation="vertical"
+            android:padding="@dimen/space_4"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Kuchiyose.Text.H3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/series_missing_title" />
+
+            <TextView
+                android:id="@+id/missing"
+                style="@style/Kuchiyose.Text.H2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:fontFeatureSettings="tnum"
+                android:textFontWeight="800" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/no_missing"
+            style="@style/Kuchiyose.Text.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:drawableStart="@drawable/ic_check"
+            android:drawablePadding="@dimen/space_2"
+            android:gravity="center_vertical"
+            android:text="@string/series_no_missing"
+            android:visibility="gone" />
+
+        <TextView
+            style="@style/Kuchiyose.Text.H2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:accessibilityHeading="true"
+            android:text="@string/series_books_title" />
+
+        <!-- 表紙の 3 列の並び。行は画面の処理で足す。 -->
+        <LinearLayout
+            android:id="@+id/books"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

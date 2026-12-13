@@ -57,6 +57,22 @@
             android:name=".CoverCaptureActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ShelfActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SeriesListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SeriesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".BookActivity"
+            android:exported="false" />
+
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />

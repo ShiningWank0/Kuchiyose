@@ -104,10 +104,28 @@ class LibraryDb private constructor(context: Context) :
     fun findByIsbn(origin: String, isbn: String): List<CopyBook> {
         val db = readableDatabase
         if (meta(db, KEY_ORIGIN) != origin || isbn.isEmpty()) return emptyList()
-        return db.rawQuery(
+        return query(db, "WHERE isbn = ? ORDER BY id", arrayOf(isbn))
+    }
+
+    /** [origin] の写しの本を全部返す(一覧・シリーズは、これを端末の中で絞り込む)。 */
+    fun all(origin: String): List<CopyBook> {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin) return emptyList()
+        return query(db, "ORDER BY id", emptyArray())
+    }
+
+    /** [origin] の写しから、ID が [id] の本を引く。無ければ null。 */
+    fun findById(origin: String, id: String): CopyBook? {
+        val db = readableDatabase
+        if (meta(db, KEY_ORIGIN) != origin || id.isEmpty()) return null
+        return query(db, "WHERE id = ?", arrayOf(id)).firstOrNull()
+    }
+
+    private fun query(db: SQLiteDatabase, tail: String, args: Array<String>): List<CopyBook> =
+        db.rawQuery(
             "SELECT id, isbn, title_norm, series_norm, volume, edition_name, ownership, format_paper, format_ebook, " +
-                "is_read, tags, version FROM books WHERE isbn = ? ORDER BY id",
-            arrayOf(isbn),
+                "is_read, tags, version FROM books $tail",
+            args,
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -124,7 +142,6 @@ class LibraryDb private constructor(context: Context) :
                 }
             }
         }
-    }
 
     private fun values(b: CopyBook) = ContentValues().apply {
         put("id", b.id)

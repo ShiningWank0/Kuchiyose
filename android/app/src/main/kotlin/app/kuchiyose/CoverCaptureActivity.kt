@@ -31,10 +31,14 @@ import java.util.concurrent.Executors
 /**
  * 表紙の撮影。撮影・四隅の自動検出・手での直し・歪みの補正は ML Kit の書類スキャナー
  * (Google Play 開発者サービスの画面)に任せ、受け取った画像を長辺 800px の JPEG に縮めて保存する。
- * 元の写真は縮めた後に消す。保存した表紙をサーバーへ送る作りは、ログインの後に足す。
+ * 元の写真は縮めた後に消す。表紙は本 1 冊に結び付け、その本の送信待ちの表紙として置く
+ * (撮り直したら替える)。サーバーへ送る作りは、送信の仕組みに載せるときに足す。
  */
 class CoverCaptureActivity : ComponentActivity() {
     private lateinit var store: CoverStore
+
+    // 表紙を結び付ける本の ID。
+    private lateinit var bookId: String
 
     // 縮める処理は画面の外の 1 本の処理で行う。
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
@@ -68,6 +72,10 @@ class CoverCaptureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        bookId = intent.getStringExtra(EXTRA_BOOK_ID)?.takeIf(CoverStore::isId) ?: run {
+            finish()
+            return
+        }
         setContentView(R.layout.activity_cover_capture)
         findViewById<View>(R.id.root).setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -76,7 +84,7 @@ class CoverCaptureActivity : ComponentActivity() {
         }
         // 漢字が中国語の字形にならないよう、文字の言語を日本語にする(DESIGN.md の 3.1)。
         setJapanese(findViewById(R.id.root))
-        store = CoverStore(File(filesDir, "covers/pending"))
+        store = CoverStore.forApp(this)
         findViewById<Button>(R.id.again).setOnClickListener { startScan() }
         findViewById<Button>(R.id.close).setOnClickListener { finish() }
 
@@ -112,7 +120,7 @@ class CoverCaptureActivity : ComponentActivity() {
         worker.execute {
             var preview: Bitmap? = null
             val saved = try {
-                store.save(shrink(pages.first())).also { preview = BitmapFactory.decodeFile(it.path) }
+                store.save(bookId, shrink(pages.first())).also { preview = BitmapFactory.decodeFile(it.path) }
             } catch (e: IOException) {
                 null
             } finally {
@@ -175,7 +183,10 @@ class CoverCaptureActivity : ComponentActivity() {
         findViewById<View>(R.id.actions).visibility = View.VISIBLE
     }
 
-    private companion object {
-        const val STATE_SHOWN = "shown"
+    companion object {
+        /** 表紙を結び付ける本の ID(必須)。 */
+        const val EXTRA_BOOK_ID = "book_id"
+
+        private const val STATE_SHOWN = "shown"
     }
 }
