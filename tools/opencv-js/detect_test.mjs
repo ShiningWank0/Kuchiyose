@@ -117,12 +117,19 @@ function makePhoto(seed, bg, cover) {
   const cx = W / 2 + (r() - 0.5) * W * 0.15, cy = H / 2 + (r() - 0.5) * H * 0.15;
   const base = [[-cw / 2, -ch / 2], [cw / 2, -ch / 2], [cw / 2, ch / 2], [-cw / 2, ch / 2]];
   const keystone = (r() - 0.3) * 0.18; // 上が狭い台形(斜め上から撮った形)
-  const corners = base.map(([x, y], i) => {
+  let corners = base.map(([x, y]) => {
     const k = y < 0 ? 1 - keystone : 1 + keystone * 0.3;
     const jx = (r() - 0.5) * cw * 0.05, jy = (r() - 0.5) * ch * 0.05;
     const px = x * k + jx, py = y + jy;
-    return { x: cx + px * Math.cos(ang) - py * Math.sin(ang), y: cy + px * Math.sin(ang) + py * Math.cos(ang) };
+    return { x: px * Math.cos(ang) - py * Math.sin(ang), y: px * Math.sin(ang) + py * Math.cos(ang) };
   });
+  // 表紙の全体が写るように(角が画像の端から 4% 以上内側に入るように)、縮めてから置く。
+  const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+  const fit = Math.min(1, (W * 0.92) / (Math.max(...xs) - Math.min(...xs)), (H * 0.92) / (Math.max(...ys) - Math.min(...ys)));
+  corners = corners.map((p) => ({ x: p.x * fit, y: p.y * fit }));
+  const ox = Math.min(Math.max(cx, W * 0.04 - Math.min(...corners.map((p) => p.x))), W * 0.96 - Math.max(...corners.map((p) => p.x)));
+  const oy = Math.min(Math.max(cy, H * 0.04 - Math.min(...corners.map((p) => p.y))), H * 0.96 - Math.max(...corners.map((p) => p.y)));
+  corners = corners.map((p) => ({ x: p.x + ox, y: p.y + oy }));
   const CW = 300, CH = 450; // 表紙の中の座標
   const toImage = homography(corners, CW, CH);
   const toCover = invert3(toImage);

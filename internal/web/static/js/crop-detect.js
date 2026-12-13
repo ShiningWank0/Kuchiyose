@@ -2,7 +2,8 @@
 // 見つからなければ null を返し、切り取りの画面は今までの内側の枠を出す(手で合わせる)。
 //
 // 手順:
-// 1. 灰色にしてぼかし、縁(Canny)と、明るさの 2 値(大津の方法、明と暗の両方)の 3 つの絵を作る。
+// 1. 灰色(明るさ)と、色の強さ(RGB の最大と最小の差)の 2 つの絵をぼかし、それぞれから
+//    縁(Canny)と 2 値(大津の方法、明と暗の両方)の絵を作る(明るさが同じで色だけ違う表紙と机にも効くように)。
 // 2. それぞれの輪郭の凸包を 4 つの頂点に近づけ(approxPolyDP)、表紙らしい四角形だけを残す
 //    (凸・十分に大きい・凸包をほぼ埋める・角が極端でない・画像の縁に沿っていない)。
 // 3. いちばん大きな四角形と、それとほぼ重なる四角形(表紙と、影を含んだ表紙など)のうち、
@@ -188,20 +189,28 @@ export function detectCorners(cv, img) {
     const gray = keep(new cv.Mat());
     cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
     cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
+    const chroma = keep(new cv.Mat(h, w, cv.CV_8UC1));
+    const cd = chroma.data, d = img.data;
+    for (let i = 0, j = 0; i < cd.length; i++, j += 4) {
+      cd[i] = Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]);
+    }
+    cv.GaussianBlur(chroma, chroma, new cv.Size(5, 5), 0);
 
     const found = [];
     const edges = keep(new cv.Mat());
-    const kernel = keep(cv.Mat.ones(3, 3, cv.CV_8U));
-    for (const [lo, hi] of [[30, 90], [60, 180]]) {
-      cv.Canny(gray, edges, lo, hi);
-      // 縁の切れ目をつなぐ。
-      cv.dilate(edges, edges, kernel);
-      collect(cv, edges, w, h, found);
-    }
     const bin = keep(new cv.Mat());
-    for (const mode of [cv.THRESH_BINARY, cv.THRESH_BINARY_INV]) {
-      cv.threshold(gray, bin, 0, 255, mode + cv.THRESH_OTSU);
-      collect(cv, bin, w, h, found);
+    const kernel = keep(cv.Mat.ones(3, 3, cv.CV_8U));
+    for (const plane of [gray, chroma]) {
+      for (const [lo, hi] of [[30, 90], [60, 180]]) {
+        cv.Canny(plane, edges, lo, hi);
+        // 縁の切れ目をつなぐ。
+        cv.dilate(edges, edges, kernel);
+        collect(cv, edges, w, h, found);
+      }
+      for (const mode of [cv.THRESH_BINARY, cv.THRESH_BINARY_INV]) {
+        cv.threshold(plane, bin, 0, 255, mode + cv.THRESH_OTSU);
+        collect(cv, bin, w, h, found);
+      }
     }
     if (found.length === 0) return null;
     found.sort((a, b) => b.area - a.area);
@@ -209,7 +218,7 @@ export function detectCorners(cv, img) {
     let best = null, bestContrast = -1;
     for (const f of found) {
       if (cornerGap(f.quad, found[0].quad) > near) continue;
-      const c = edgeContrast(gray.data, w, h, f.quad);
+      const c = Math.max(edgeContrast(gray.data, w, h, f.quad), edgeContrast(chroma.data, w, h, f.quad));
       if (c > bestContrast) {
         best = f;
         bestContrast = c;
