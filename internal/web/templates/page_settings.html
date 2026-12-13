@@ -1,54 +1,56 @@
-{{/* 設定(毎日の引き直しの時刻・タグ・CSV・APK の登録・このアプリについて)。 */}}
+{{/* 設定(書誌情報の自動更新の時刻・タグ・CSV・Androidアプリ連携・このアプリについて)。 */}}
 {{define "content"}}
 <h1 class="page-title">設定</h1>
 
 {{- if .HasRefresh}}
 <section class="settings-section" aria-labelledby="refresh-title">
-  <h2 class="section-title" id="refresh-title">毎日の引き直し</h2>
-  <p class="caption">毎日この時刻に、情報待ちの本・発売日の近い本を情報源から引き直し、続けて持っているシリーズの新刊を探します。</p>
+  <h2 class="section-title" id="refresh-title">書誌情報の自動更新</h2>
+  <p class="caption">毎日この時刻に、情報取得待ちの本と発売日が近い本の書誌情報を再取得し、続けて所持しているシリーズの新刊を探します。</p>
   <form class="inline-form settings-row" method="post" action="/settings/refresh-time">
     <label for="refresh-time">時刻</label>
     <input class="input input-time" type="time" id="refresh-time" name="time" value="{{.RefreshTime}}" required>
     <button class="btn btn-secondary" type="submit">保存</button>
   </form>
-  <p class="caption">{{with .NextRun}}次は <span class="num">{{.}}</span>。{{end}}{{if ne .TimeZone "Local"}}サーバーの時刻帯({{.TimeZone}})で動きます。{{end}}</p>
+  <p class="caption">{{with .NextRun}}次回は<span class="num">{{.}}</span>。{{end}}{{if ne .TimeZone "Local"}}サーバーのタイムゾーン（{{.TimeZone}}）で実行します。{{end}}</p>
 </section>
 {{- end}}
 
 <section class="settings-section" aria-labelledby="tags-title">
   <h2 class="section-title" id="tags-title">タグ</h2>
-  <p><a href="/settings/tags">タグの一覧と名前の変更</a> <span class="caption">(<span class="num">{{.Tags}}</span> 個)</span></p>
+  <p><a href="/settings/tags">タグの管理</a> <span class="caption">（<span class="num">{{.Tags}}</span>個）</span></p>
 </section>
 
 <section class="settings-section" aria-labelledby="csv-title">
   <h2 class="section-title" id="csv-title">CSV</h2>
-  <p><a href="/settings/export.csv" download>全部の本を CSV に書き出す</a> <span class="caption">(表紙の画像は含みません)</span></p>
-  <p><a href="/settings/import">CSV から取り込む</a></p>
+  <p><a href="/settings/export.csv" download>CSVエクスポート</a> <span class="caption">（表紙の画像は含みません）</span></p>
+  <p><a href="/settings/import">CSVインポート</a></p>
 </section>
 
 <section class="settings-section" aria-labelledby="pair-title">
-  <h2 class="section-title" id="pair-title">APK を登録</h2>
+  <h2 class="section-title" id="pair-title">Androidアプリ連携</h2>
   {{- if .CanPair}}
-  <p class="caption">APK にサーバーのアドレスと登録コードを入れます。コードは 10 分だけ、1 回だけ使えます。もう一度押すと、前のコードは使えなくなります。</p>
-  <button class="btn btn-primary" type="button" id="pair-create">APK を登録</button>
+  <p class="caption">Androidアプリにサーバーアドレスと連携コードを入力して連携します。コードの有効期限は10分で、1回だけ使えます。再発行すると、前のコードは無効になります。</p>
+  <button class="btn btn-primary" type="button" id="pair-create">連携コードを発行</button>
   <div class="pair-result" id="pair-result" hidden>
-    <canvas class="pair-qr" id="pair-qr" width="0" height="0" role="img" aria-label="登録の QR コード(サーバーのアドレスと登録コードが入っています)"></canvas>
-    <p class="caption">APK で QR コードを読むか、下のアドレスとコードを手で入れます。</p>
+    <canvas class="pair-qr" id="pair-qr" width="0" height="0" role="img" aria-label="連携用QRコード（サーバーアドレスと連携コードを含みます）"></canvas>
+    <p class="caption">AndroidアプリでQRコードを読み取るか、下のサーバーアドレスと連携コードを入力してください。</p>
     <dl class="pair-fields">
-      <dt>サーバーのアドレス</dt>
+      <dt>サーバーアドレス</dt>
       <dd class="num" id="pair-origin"></dd>
-      <dt>登録コード</dt>
+      <dt>連携コード</dt>
       <dd class="num pair-code" id="pair-code"></dd>
     </dl>
     <p class="caption" id="pair-expiry" aria-live="polite"></p>
   </div>
   <p class="caption pair-error" id="pair-error" role="alert" hidden></p>
   {{- else}}
-  <p class="caption">公開するアドレスが決めてないので、APK を登録できません。サーバーの環境変数 <code>{{.OriginEnv}}</code> に公開するアドレスを入れてください。</p>
+  <p class="caption">公開アドレスが設定されていないため、Androidアプリと連携できません。サーバーの環境変数 <code>{{.OriginEnv}}</code> に公開アドレスを設定してください。</p>
   {{- end}}
-  <h3 class="pair-sub" id="key-title">サーバーの鍵の指紋</h3>
-  <p class="caption">サーバーの鍵が替わっていないかを確かめるときに使います。</p>
-  <p class="fingerprint num">{{.Fingerprint}}</p>
+  <details class="fingerprint-box">
+    <summary id="key-title">サーバー公開鍵のフィンガープリント</summary>
+    <p class="caption">サーバーの鍵が変わっていないかを確認するときに使います。</p>
+    <p class="fingerprint num">{{.Fingerprint}}</p>
+  </details>
 </section>
 
 <section class="settings-section">

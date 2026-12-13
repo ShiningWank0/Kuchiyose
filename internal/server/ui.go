@@ -21,24 +21,24 @@ var ownershipTabs = []struct {
 	empty emptyState
 }{
 	{books.Owned, emptyState{
-		Title: "まだ本がありません",
-		Text:  "バーコードを読むか、手で入力して登録します。",
+		Title: "登録された本がありません",
+		Text:  "バーコードを読み取るか、手動で入力して登録します。",
 		Actions: []link{
-			{Label: "スキャンして登録", Href: "/scan", Primary: true, Icon: "scan"},
-			{Label: "手で入力して登録", Href: "/books/new"},
+			{Label: "バーコードで登録", Href: "/scan", Primary: true, Icon: "scan"},
+			{Label: "手動で登録", Href: "/books/new"},
 		},
 	}},
 	{books.Wanted, emptyState{
-		Title: "買う予定の本はありません",
-		Text:  "書名で探すか、手で入力して、買う予定に入れられます。",
+		Title: "購入予定の本はありません",
+		Text:  "書名から検索するか、手動で入力して購入予定に追加できます。",
 		Actions: []link{
-			{Label: "書名で探して入れる", Href: "/search", Primary: true},
-			{Label: "手で入力して入れる", Href: "/books/new?ownership=wanted"},
+			{Label: "書名から検索", Href: "/search", Primary: true},
+			{Label: "手動で追加", Href: "/books/new?ownership=wanted"},
 		},
 	}},
 	{books.Released, emptyState{
 		Title: "手放した本はありません",
-		Text:  "手放した本は消さずに、ここに残ります。",
+		Text:  "手放した本は削除されず、ここに残ります。",
 	}},
 }
 
@@ -58,7 +58,7 @@ type listQuery struct {
 	Ownership books.Ownership
 	Text      string
 	Format    books.Format
-	Read      string // "" ・ "0"(まだ読んでいない)・ "1"(読んだ)
+	Read      string // "" ・ "0"(未読)・ "1"(既読)
 	Tags      []string
 	Sort      books.SortKey
 	Desc      bool
@@ -180,16 +180,16 @@ func rowOf(b *books.Book) bookRow {
 	r := bookRow{ID: b.ID, Href: bookHref(b.ID, ""), Title: b.Title, Series: b.Series, Volume: b.Volume,
 		EditionName: b.EditionName, Cover: books.CoverURL(b), Cloth: clothOf(b.ID), Lang: foreignLang(b.Language)}
 	if r.Title == "" {
-		r.Title = "(タイトルなし)"
+		r.Title = "（タイトルなし）"
 	}
 	if b.FormatEbook {
 		r.Marks = append(r.Marks, formatLabel(b))
 	}
 	if b.Ownership == books.Owned && b.IsRead {
-		r.Marks = append(r.Marks, "読んだ")
+		r.Marks = append(r.Marks, "既読")
 	}
 	if b.InfoStatus == books.Pending {
-		r.Marks = append(r.Marks, "情報待ち")
+		r.Marks = append(r.Marks, "情報取得待ち")
 	}
 	return r
 }
@@ -284,14 +284,14 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		if t.value == lq.Ownership && page.Total == 0 {
 			e := t.empty
 			if d.Filtered {
-				e = emptyState{Title: "条件に合う本はありません", Text: "検索の言葉や絞り込みを変えてみてください。",
-					Actions: []link{{Label: "条件を外す", Href: listQuery{Ownership: lq.Ownership, Page: 1}.href()}}}
+				e = emptyState{Title: "条件に一致する本がありません", Text: "検索語や絞り込みの条件を変更してください。",
+					Actions: []link{{Label: "絞り込みを解除", Href: listQuery{Ownership: lq.Ownership, Page: 1}.href()}}}
 			}
 			d.Empty = &e
 		}
 	}
 	d.SortLine = sortLine(lq)
-	s.render(w, r, http.StatusOK, "home", web.Page{Nav: "books", Heading: "本棚", HeadingNote: fmt.Sprintf("%d 冊", page.Total),
+	s.render(w, r, http.StatusOK, "home", web.Page{Nav: "books", Heading: "本棚", HeadingNote: fmt.Sprintf("%d冊", page.Total),
 		Tabs: tabs, Notice: noticeOf(r), Data: d})
 }
 
@@ -303,9 +303,9 @@ func sortLine(lq listQuery) string {
 			label = o.Label
 		}
 	}
-	parts := []string{label + "の順"}
+	parts := []string{label + "（昇順）"}
 	if lq.Desc {
-		parts[0] += "(逆)"
+		parts[0] = label + "（降順）"
 	}
 	switch lq.Format {
 	case books.FormatPaper:
@@ -315,14 +315,14 @@ func sortLine(lq listQuery) string {
 	}
 	switch lq.Read {
 	case "0":
-		parts = append(parts, "まだ読んでいない")
+		parts = append(parts, "未読")
 	case "1":
-		parts = append(parts, "読んだ")
+		parts = append(parts, "既読")
 	}
 	for _, t := range lq.Tags {
 		parts = append(parts, "タグ「"+t+"」")
 	}
-	return strings.Join(parts, " ・ ")
+	return strings.Join(parts, "・")
 }
 
 // render は、画面を返す。描けなければ 500。
@@ -349,11 +349,11 @@ func (s *Server) serverError(w http.ResponseWriter, what string, err error) {
 // errorPage は、見つからないときなどの画面。
 func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, title, text string) {
 	s.render(w, r, status, "error", web.Page{Title: title, Data: emptyState{Title: title, Text: text,
-		Actions: []link{{Label: "一覧へ戻る", Href: "/"}}}})
+		Actions: []link{{Label: "本棚へ戻る", Href: "/"}}}})
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
-	s.errorPage(w, r, http.StatusNotFound, "見つかりません", "消されたか、アドレスが違うようです。")
+	s.errorPage(w, r, http.StatusNotFound, "ページが見つかりません", "削除されたか、アドレスが間違っている可能性があります。")
 }
 
 // bookOr404 は、本を読む。無ければ 404 の画面を返して nil。

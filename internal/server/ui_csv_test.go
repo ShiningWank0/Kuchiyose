@@ -77,8 +77,8 @@ func TestImportHandlers(t *testing.T) {
 		t.Fatalf("upload status %d: %s", w.Code, w.Body)
 	}
 	html := w.Body.String()
-	mustContain(t, html, "追加 <span class=\"num\">1</span> 冊", "更新 <span class=\"num\">1</span> 冊",
-		"新しい題", "追加する本", "まだ何も変えていません")
+	mustContain(t, html, "追加 <span class=\"num\">1</span>冊", "更新 <span class=\"num\">1</span>冊",
+		"新しい題", "追加する本", "まだ何も変更していません")
 	form := confirmForm(t, html)
 	if got := f.get(t, a.ID); got.Title != "本の題" {
 		t.Fatalf("changed before confirm: %+v", got)
@@ -91,7 +91,7 @@ func TestImportHandlers(t *testing.T) {
 	if got := f.get(t, a.ID); got.Title != "新しい題" {
 		t.Errorf("not applied: %+v", got)
 	}
-	mustContain(t, f.do(req{target: "/settings/import?added=1&updated=1"}).Body.String(), "取り込みました")
+	mustContain(t, f.do(req{target: "/settings/import?added=1&updated=1"}).Body.String(), "インポートしました")
 	// 反映した後は、同じ鍵では反映できない。
 	if w := f.post("/settings/import/apply", form); w.Code != http.StatusGone {
 		t.Errorf("second apply: %d", w.Code)
@@ -110,7 +110,7 @@ func TestImportApplyChanged(t *testing.T) {
 	if w.Code != http.StatusConflict {
 		t.Fatalf("status %d", w.Code)
 	}
-	mustContain(t, w.Body.String(), "確かめている間に本が変わった")
+	mustContain(t, w.Body.String(), "確認中に本が変更された")
 	if got := f.get(t, a.ID); got.Title != "本の題" {
 		t.Errorf("applied: %+v", got)
 	}

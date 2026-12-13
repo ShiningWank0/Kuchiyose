@@ -92,10 +92,10 @@ func TestHomeEmptyState(t *testing.T) {
 	}
 	mustContain(t, w.Body.String(),
 		`<html lang="ja">`,
-		`<a class="tab" href="/" aria-current="page">持っている</a>`,
-		`<a class="tab" href="/?ownership=wanted">買う予定</a>`,
+		`<a class="tab" href="/" aria-current="page">所持</a>`,
+		`<a class="tab" href="/?ownership=wanted">購入予定</a>`,
 		`<a class="tab" href="/?ownership=released">手放した</a>`,
-		`<section class="empty"`, "まだ本がありません", `href="/scan"`, `href="/books/new"`,
+		`<section class="empty"`, "登録された本がありません", `href="/scan"`, `href="/books/new"`,
 	)
 	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
 		t.Errorf("HTML cache = %q", cc)
@@ -129,7 +129,7 @@ func TestListSearchAndFilters(t *testing.T) {
 	f.add(t, books.Input{Title: "ほしぞら", Ownership: books.Wanted})
 
 	html := f.do(req{target: "/"}).Body.String()
-	mustContain(t, html, "あおぞら", "Blue Sky", `<span class="large-title-note">2 冊</span>`, `持っている<small class="tab-count num">2</small>`, `買う予定<small class="tab-count num">1</small>`)
+	mustContain(t, html, "あおぞら", "Blue Sky", `<span class="large-title-note">2冊</span>`, `所持<small class="tab-count num">2</small>`, `購入予定<small class="tab-count num">1</small>`)
 	if strings.Contains(html, "ほしぞら") {
 		t.Error("wanted book in the owned tab")
 	}
@@ -149,7 +149,7 @@ func TestListSearchAndFilters(t *testing.T) {
 	}
 	// 絞り込んで 0 冊なら、条件を外すボタン。
 	html = f.do(req{target: "/?q=zzz"}).Body.String()
-	mustContain(t, html, "条件に合う本はありません", `href="/">条件を外す`)
+	mustContain(t, html, "条件に一致する本がありません", `href="/">絞り込みを解除`)
 	// 選んだタグは印が付く。
 	mustContain(t, f.do(req{target: "/?tag=" + url.QueryEscape("漫画")}).Body.String(),
 		`<input type="checkbox" name="tag" value="漫画" checked>`)
@@ -163,7 +163,7 @@ func TestListSortAndPaging(t *testing.T) {
 		f.add(t, books.Input{Title: fmt.Sprintf("本 %03d", i)})
 	}
 	html := f.do(req{target: "/"}).Body.String()
-	mustContain(t, html, `<span class="large-title-note">55 冊</span>`, `<span class="num">1</span>〜<span class="num">50</span> 冊目`,
+	mustContain(t, html, `<span class="large-title-note">55冊</span>`, `<span class="num">1</span>〜<span class="num">50</span>冊目`,
 		`href="/?page=2" rel="next"`, "本 000")
 	if strings.Contains(html, `rel="prev"`) {
 		t.Error("prev on the first page")
@@ -191,16 +191,16 @@ func TestBookPage(t *testing.T) {
 	}
 	html := w.Body.String()
 	mustContain(t, html, `<h1 class="book-title">北の町</h1>`, "山田花子(著)", "居間", "旅", `href="/series?key=`,
-		`<span class="manual-mark"`, "持っている", "読んだにする", `value="release"`)
+		`<span class="manual-mark"`, "所持", "既読にする", `value="release"`)
 	assertNoInline(t, html)
-	if strings.Contains(html, "別の版があります") {
+	if strings.Contains(html, "別の版が登録されています") {
 		t.Error("editions warning without editions")
 	}
 
 	// 同じシリーズ・同じ巻で ISBN の違う本 → 版違いの警告。
 	other := f.add(t, books.Input{ISBN: isbn13("978400000002"), Title: "北の町 特装版", Series: "町の話", Volume: "2", EditionName: "特装版"})
 	html = f.do(req{target: "/books/" + b.ID}).Body.String()
-	mustContain(t, html, "別の版があります", `href="/books/`+other.ID+`"`, `value="distinct"`)
+	mustContain(t, html, "別の版が登録されています", `href="/books/`+other.ID+`"`, `value="distinct"`)
 
 	// 「別の本として扱う」で警告が消える。
 	loc := location(t, f.post("/books/"+b.ID+"/quick", url.Values{"action": {"distinct"}, "version": {strconv.Itoa(f.get(t, b.ID).Version)}}))
@@ -208,8 +208,8 @@ func TestBookPage(t *testing.T) {
 		t.Errorf("location = %q", loc)
 	}
 	html = f.do(req{target: loc}).Body.String()
-	mustContain(t, html, "保存しました。", "別の本として扱う」にしています", `value="same"`)
-	if strings.Contains(html, "別の版があります") {
+	mustContain(t, html, "保存しました。", "別の本として扱っているため", `value="same"`)
+	if strings.Contains(html, "別の版が登録されています") {
 		t.Error("warning after distinct")
 	}
 
@@ -224,7 +224,7 @@ func TestWantedBookShowsCheck(t *testing.T) {
 	f.add(t, books.Input{ISBN: isbn13("978400000011"), Title: "海の本", Series: "海", Volume: "1"})
 	w := f.add(t, books.Input{ISBN: isbn13("978400000012"), Title: "海の本 新装版", Series: "海", Volume: "1", Ownership: books.Wanted})
 	html := f.do(req{target: "/books/" + w.ID}).Body.String()
-	mustContain(t, html, "持っているか", `check-result tone-primary`, "別の版を持っています", "持っているにする")
+	mustContain(t, html, "所持状況の確認", `check-result tone-primary`, "別の版を所持しています", "所持へ移す")
 }
 
 func TestEditAndConflict(t *testing.T) {
@@ -253,7 +253,7 @@ func TestEditAndConflict(t *testing.T) {
 		t.Fatalf("status = %d", w.Code)
 	}
 	html = w.Body.String()
-	mustContain(t, html, "ほかの端末で先に変わっていました", `value="ほかの題"`, "<dd>新しい題</dd>",
+	mustContain(t, html, "別の端末で先に変更されています", `value="ほかの題"`, "<dd>新しい題</dd>",
 		`name="version" value="`+strconv.Itoa(got.Version)+`"`)
 	if f.get(t, b.ID).Title != "新しい題" {
 		t.Error("conflicting update was applied")
@@ -293,7 +293,7 @@ func TestQuickActions(t *testing.T) {
 	if loc != "/books/"+b.ID+"?n=conflict" || f.get(t, b.ID).Ownership != books.Released {
 		t.Errorf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: loc}).Body.String(), "ほかの端末で先に変わっていた")
+	mustContain(t, f.do(req{target: loc}).Body.String(), "別の端末で先に変更されていた")
 	if w := f.post("/books/"+b.ID+"/quick", url.Values{"action": {"delete"}, "version": {v()}}); w.Code != http.StatusBadRequest {
 		t.Errorf("unknown action: status = %d", w.Code)
 	}
@@ -306,7 +306,7 @@ func TestTags(t *testing.T) {
 	if got := f.get(t, b.ID).Tags; len(got) != 1 || got[0] != "旅" {
 		t.Fatalf("tags = %v", got)
 	}
-	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `aria-label="旅 を外す"`, `<option value="旅">`)
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), `aria-label="旅を削除"`, `<option value="旅">`)
 	if loc := location(t, f.post("/books/"+b.ID+"/tags", url.Values{"action": {"add"}, "name": {"a;b"}})); !strings.Contains(loc, "n=badtag") {
 		t.Errorf("location = %q", loc)
 	}
@@ -332,7 +332,7 @@ func TestManualAdd(t *testing.T) {
 
 	// タイトルが無ければ 400。
 	if w := f.post("/books", url.Values{"title": {" "}, "ownership": {"owned"}}); w.Code != http.StatusBadRequest ||
-		!strings.Contains(w.Body.String(), "タイトルを入れてください") {
+		!strings.Contains(w.Body.String(), "タイトルを入力してください") {
 		t.Errorf("no title: status = %d", w.Code)
 	}
 	// 手放した本としては登録しない。
@@ -341,7 +341,7 @@ func TestManualAdd(t *testing.T) {
 	}
 	// ISBN の誤り。
 	if w := f.post("/books", url.Values{"title": {"x"}, "ownership": {"owned"}, "isbn": {"9784000000001"}}); w.Code != http.StatusBadRequest ||
-		!strings.Contains(w.Body.String(), "ISBN が正しくありません") {
+		!strings.Contains(w.Body.String(), "ISBNが正しくありません") {
 		t.Errorf("bad isbn: status = %d", w.Code)
 	}
 }
@@ -357,7 +357,7 @@ func TestManualAddChecksFirst(t *testing.T) {
 		t.Fatalf("status = %d", w.Code)
 	}
 	html := w.Body.String()
-	mustContain(t, html, "check-result tone-warning", "持っています(紙)", `name="confirm" value="1"`, "それでも登録する")
+	mustContain(t, html, "check-result tone-warning", "所持しています（紙）", `name="confirm" value="1"`, "このまま登録する")
 	assertNoInline(t, html)
 	page, _ := f.srv.books.List(context.Background(), books.Query{})
 	if page.Total != 1 {
@@ -378,7 +378,7 @@ func TestManualAddMovesWanted(t *testing.T) {
 	if loc != "/books/"+wanted.ID+"?n=moved" {
 		t.Fatalf("location = %q", loc)
 	}
-	mustContain(t, f.do(req{target: loc}).Body.String(), "買う予定の本を、持っている本に移しました。")
+	mustContain(t, f.do(req{target: loc}).Body.String(), "購入予定から所持へ移動しました。")
 	if f.get(t, wanted.ID).Ownership != books.Owned {
 		t.Error("not moved")
 	}
@@ -395,8 +395,8 @@ func TestSeriesPages(t *testing.T) {
 	f.add(t, books.Input{Title: "長い 400", Series: "長い話", Volume: "400"})
 
 	html = f.do(req{target: "/series"}).Body.String()
-	mustContain(t, html, "星の話", `<span class="num">3</span> 冊`, `抜け: <span class="num">2・3</span>`,
-		"長い話", `ほか <span class="num">99</span> 巻`)
+	mustContain(t, html, "星の話", `<span class="num">3</span>冊`, `未所持: <span class="num">2・3</span>`,
+		"長い話", `ほか<span class="num">99</span>巻`)
 	assertNoInline(t, html)
 
 	key := regexp.MustCompile(`href="(/series\?key=[^"]+)">\s*<span class="series-name">星の話`).FindStringSubmatch(html)
@@ -404,7 +404,7 @@ func TestSeriesPages(t *testing.T) {
 		t.Fatal("no series link")
 	}
 	html = f.do(req{target: strings.ReplaceAll(key[1], "&amp;", "&")}).Body.String()
-	mustContain(t, html, "<h1 class=\"page-title\">星の話</h1>", "抜けている巻", `<span class="num">2・3</span>`, "星 外伝", "星 4")
+	mustContain(t, html, "<h1 class=\"page-title\">星の話</h1>", "未所持の巻", `<span class="num">2・3</span>`, "星 外伝", "星 4")
 	if w := f.do(req{target: "/series?key=nope"}); w.Code != http.StatusNotFound {
 		t.Errorf("unknown series: status = %d", w.Code)
 	}
@@ -526,7 +526,7 @@ func TestBookPageActions(t *testing.T) {
 		t.Errorf("unread: menu = %q", m)
 	}
 	mustContain(t, html, `href="/books/`+unread.ID+`/edit">`, `href="/books/`+unread.ID+`/cover">`,
-		`<p class="state"><b>持っている</b>`, "まだ読んでいない")
+		`<p class="state"><b>所持</b>`, "未読")
 
 	read := f.add(t, books.Input{Title: "読んだ本", IsRead: true})
 	html = f.do(req{target: "/books/" + read.ID}).Body.String()
@@ -574,13 +574,13 @@ func TestListSearchControls(t *testing.T) {
 	f := newFixture(t, origin)
 	f.add(t, books.Input{Title: "本"})
 	html := f.do(req{target: "/"}).Body.String()
-	mustContain(t, html, `<details class="popover filter-menu">`, `<summary class="icon-btn" aria-label="絞り込みと並べ替え">`,
-		`<p class="sort-line">タイトルの順</p>`)
+	mustContain(t, html, `<details class="popover filter-menu">`, `<summary class="icon-btn" aria-label="絞り込み・並び替え">`,
+		`<p class="sort-line">タイトル（昇順）</p>`)
 	if strings.Contains(html, `>探す</button>`) {
 		t.Error("search button on the list")
 	}
 	html = f.do(req{target: "/?format=ebook&read=0&sort=released&desc=1"}).Body.String()
-	mustContain(t, html, `<summary class="icon-btn is-on"`, `<p class="sort-line">発売日の順(逆) ・ 電子 ・ まだ読んでいない</p>`, `>条件を外す</a>`)
+	mustContain(t, html, `<summary class="icon-btn is-on"`, `<p class="sort-line">発売日（降順）・電子・未読</p>`, `>条件を解除</a>`)
 }
 
 // 布装の表紙の縦組みの題名で、1〜2 桁の数字と「!」を縦中横にする。題名の文字(カード・本の画面の見出し)はそのまま。
@@ -590,4 +590,37 @@ func TestClothTitleUpright(t *testing.T) {
 	want := `<span class="cover-cloth-title">なりたい<span class="tcy">!</span> <span class="tcy">12</span> と 345</span>`
 	mustContain(t, f.do(req{target: "/"}).Body.String(), want, `<span class="book-card-title">なりたい! 12 と 345</span>`)
 	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(), want, `<h1 class="book-title">なりたい! 12 と 345</h1>`)
+}
+
+// バーコード・書名検索・手動登録の 3 つの画面の上に、共通の見出しと下線のタブを出す。
+func TestAddMethodTabs(t *testing.T) {
+	f := newFixture(t, origin)
+	for target, current := range map[string]string{"/scan": "/scan", "/search": "/search", "/books/new": "/books/new"} {
+		html := f.do(req{target: target}).Body.String()
+		mustContain(t, html, `<div class="large-title"><h1>本の登録</h1></div>`, `<nav class="tabs" aria-label="登録方法">`,
+			`<a class="tab" href="`+current+`" aria-current="page">`)
+		for _, l := range []string{`>バーコード</a>`, `>書名検索</a>`, `>手動登録</a>`} {
+			mustContain(t, html, l)
+		}
+		if strings.Contains(html, "scan-other") {
+			t.Errorf("%s: old link row", target)
+		}
+		assertNoInline(t, html)
+	}
+	// 編集の画面には出さない。
+	b := f.add(t, books.Input{Title: "本"})
+	if html := f.do(req{target: "/books/" + b.ID + "/edit"}).Body.String(); strings.Contains(html, `aria-label="登録方法"`) {
+		t.Error("add tabs on the edit page")
+	}
+}
+
+// 「…」のメニューの「手放す」は危険の色で区切る。設定のフィンガープリントは折りたたむ。
+func TestDangerMenuAndFingerprintFold(t *testing.T) {
+	f := newFixture(t, origin)
+	b := f.add(t, books.Input{Title: "読んだ本", IsRead: true})
+	mustContain(t, f.do(req{target: "/books/" + b.ID}).Body.String(),
+		`<button class="menu-item" type="submit" name="action" value="unread">未読に戻す</button>`,
+		`<button class="menu-item menu-item-danger" type="submit" name="action" value="release">手放す</button>`)
+	mustContain(t, f.do(req{target: "/settings"}).Body.String(),
+		`<details class="fingerprint-box">`, `<summary id="key-title">サーバー公開鍵のフィンガープリント</summary>`)
 }

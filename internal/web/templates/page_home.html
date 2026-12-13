@@ -1,18 +1,18 @@
-{{/* 一覧(§11): 大きな見出しと持ち方のタブ(共通の枠)・検索・絞り込み・並べ替え・ページ分け。 */}}
+{{/* 一覧(§11): 大きな見出しと状態のタブ(共通の枠)・検索・絞り込み・並べ替え・ページ分け。 */}}
 {{define "content"}}
 <form class="filters" method="get" action="/" role="search">
   {{- if ne .Ownership "owned"}}<input type="hidden" name="ownership" value="{{.Ownership}}">{{end}}
   <div class="search-row">
-    <label class="search-field">{{template "icon-search"}}<span class="visually-hidden">探す</span>
-      <input type="search" id="q" name="q" value="{{.Q.Text}}" placeholder="タイトル・著者・シリーズ・ISBN・置き場所" enterkeyhint="search">
+    <label class="search-field">{{template "icon-search"}}<span class="visually-hidden">検索</span>
+      <input type="search" id="q" name="q" value="{{.Q.Text}}" placeholder="タイトル、著者、シリーズ、ISBNで検索" enterkeyhint="search">
     </label>
-    {{/* 絞り込みと並べ替えは、アイコンのボタンから開く(JS なし)。Enter で探すときは、中の「この条件で見る」が押される。 */}}
+    {{/* 絞り込みと並べ替えは、アイコンのボタンから開く(JS なし)。Enter で検索するときは、中の「絞り込む」が押される。 */}}
     <details class="popover filter-menu">
-      <summary class="icon-btn{{if .Filtered}} is-on{{end}}" aria-label="絞り込みと並べ替え">{{template "icon-filter"}}</summary>
+      <summary class="icon-btn{{if .Filtered}} is-on{{end}}" aria-label="絞り込み・並び替え">{{template "icon-filter"}}</summary>
       <div class="popover-panel filter-panel">
         <div class="filter-grid">
           <div class="field">
-            <label for="f-format">形</label>
+            <label for="f-format">形式</label>
             <select class="select" id="f-format" name="format">
               <option value="">すべて</option>
               <option value="paper"{{if eq .Q.Format "paper"}} selected{{end}}>紙</option>
@@ -20,26 +20,26 @@
             </select>
           </div>
           <div class="field">
-            <label for="f-read">読んだ</label>
+            <label for="f-read">読書状況</label>
             <select class="select" id="f-read" name="read">
               <option value="">すべて</option>
-              <option value="0"{{if eq .Q.Read "0"}} selected{{end}}>まだ読んでいない</option>
-              <option value="1"{{if eq .Q.Read "1"}} selected{{end}}>読んだ</option>
+              <option value="0"{{if eq .Q.Read "0"}} selected{{end}}>未読</option>
+              <option value="1"{{if eq .Q.Read "1"}} selected{{end}}>既読</option>
             </select>
           </div>
           <div class="field">
-            <label for="f-sort">並べ替え</label>
+            <label for="f-sort">並び順</label>
             <select class="select" id="f-sort" name="sort">
               {{- range .Sorts}}
               <option value="{{.Value}}"{{if eq .Value (printf "%s" $.Q.Sort)}} selected{{end}}>{{.Label}}</option>
               {{- end}}
             </select>
           </div>
-          <label class="check-label"><input type="checkbox" name="desc" value="1"{{if .Q.Desc}} checked{{end}}>逆の順</label>
+          <label class="check-label"><input type="checkbox" name="desc" value="1"{{if .Q.Desc}} checked{{end}}>降順</label>
         </div>
         {{- with .Tags}}
         <fieldset class="tag-filter">
-          <legend>タグ(全部が付いた本)</legend>
+          <legend>タグ（すべて一致）</legend>
           <div class="chips">
             {{- range .}}
             <label class="chip"><input type="checkbox" name="tag" value="{{.Name}}"{{if .Checked}} checked{{end}}>{{.Name}}<span class="num">{{.Books}}</span></label>
@@ -48,8 +48,8 @@
         </fieldset>
         {{- end}}
         <div class="filter-actions">
-          {{- if .Filtered}}<a class="btn btn-text" href="{{if ne .Ownership "owned"}}/?ownership={{.Ownership}}{{else}}/{{end}}">条件を外す</a>{{end}}
-          <button class="btn btn-primary" type="submit">この条件で見る</button>
+          {{- if .Filtered}}<a class="btn btn-text" href="{{if ne .Ownership "owned"}}/?ownership={{.Ownership}}{{else}}/{{end}}">条件を解除</a>{{end}}
+          <button class="btn btn-primary" type="submit">絞り込む</button>
         </div>
       </div>
     </details>
@@ -57,7 +57,7 @@
   <p class="sort-line">{{.SortLine}}</p>
 </form>
 {{- if and (eq .Ownership "wanted") (not .Empty)}}
-<p class="caption list-extra"><a href="/search">書名で探して買う予定に入れる</a></p>
+<p class="caption list-extra"><a href="/search">書名から検索して購入予定に追加</a></p>
 {{- end}}
 
 {{- with .Empty}}
@@ -69,7 +69,7 @@
   {{- end}}
 </ul>
 {{- if or .PrevHref .NextHref}}
-<p class="list-count"><span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span> 冊目</p>
+<p class="list-count"><span class="num">{{.From}}</span>〜<span class="num">{{.To}}</span>冊目</p>
 {{- end}}
 {{template "pager" .}}
 {{- end}}

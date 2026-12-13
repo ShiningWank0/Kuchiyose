@@ -37,12 +37,12 @@ async function replaceWith(card, responsePromise) {
   } catch {
     card.classList.remove("scan-pending");
     card.removeAttribute("aria-busy");
-    card.textContent = "サーバーにつながりませんでした。もう一度試してください。";
+    card.textContent = "サーバーに接続できませんでした。もう一度お試しください。";
   }
 }
 
 function lookup(code) {
-  const card = pendingCard(`${code} を調べています…`);
+  const card = pendingCard(`${code}を検索しています…`);
   results.prepend(card);
   replaceWith(card, fetch(`/scan/lookup?isbn=${encodeURIComponent(code)}`, { headers: { Accept: "text/html" } }));
 }
@@ -99,11 +99,11 @@ function stop() {
 
 async function start() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    setStatus("このブラウザーではカメラを使えません。ISBN を打ち込んでください。");
+    setStatus("このブラウザーではカメラを使用できません。ISBNを入力してください。");
     return;
   }
   startBtn.disabled = true;
-  setStatus("読み取りの部品を読み込んでいます…");
+  setStatus("読み取り機能を読み込んでいます…");
   let zxing;
   try {
     zxing = await import(scanner.dataset.zxing);
@@ -121,8 +121,8 @@ async function start() {
     startBtn.disabled = false;
     setStatus(
       err?.name === "NotAllowedError"
-        ? "カメラの使用が許可されていません。ISBN を打ち込んでください。"
-        : "カメラを使えませんでした。ISBN を打ち込んでください。",
+        ? "カメラの使用が許可されていません。ISBNを入力してください。"
+        : "カメラを起動できませんでした。ISBNを入力してください。",
     );
     return;
   }
@@ -132,7 +132,7 @@ async function start() {
   view.hidden = false;
   video.srcObject = stream;
   await video.play();
-  setStatus("本の裏の、上の段のバーコードを枠に入れてください。");
+  setStatus("本の裏の上段のバーコードを枠内に合わせてください。");
   loop(zxing);
 }
 
@@ -147,7 +147,7 @@ function take(text) {
   if (!validEAN13(text)) return;
   const prefix = text.slice(0, 3);
   if (prefix === "191" || prefix === "192") {
-    setStatus("2 段目のバーコードです。上の段のバーコードを読んでください。");
+    setStatus("下段のバーコードです。上段のバーコードを読み取ってください。");
     return;
   }
   if (prefix === "491") {
@@ -163,7 +163,7 @@ function take(text) {
   lastTaken = text;
   lastTakenAt = Date.now();
   navigator.vibrate?.(60);
-  setStatus(`${text} を読みました。続けて読めます。`);
+  setStatus(`${text}を読み取りました。続けて読み取れます。`);
   lookup(text);
 }
 

@@ -1,19 +1,19 @@
-{{/* 1 つのシリーズの持っている巻と抜けた巻(§12)。 */}}
+{{/* 1 つのシリーズの所持している巻と未所持の巻(§12)。 */}}
 {{define "content"}}
 <div class="topbar"><a class="topbar-back" href="/series">{{template "icon-back"}}シリーズ</a></div>
 <h1 class="page-title">{{.S.Name}}</h1>
-<p class="caption"><span class="num">{{.S.Owned}}</span> 冊を持っています{{if .S.OwnedMax}}(数字の巻は <span class="num">{{.S.OwnedMax}}</span> 巻まで){{end}}{{if gt .S.KnownLatest .S.OwnedMax}}。最新は <span class="num">{{.S.KnownLatest}}</span> 巻です{{end}}。</p>
+<p class="caption"><span class="num">{{.S.Owned}}</span>冊所持{{if .S.OwnedMax}}（数字の巻は<span class="num">{{.S.OwnedMax}}</span>巻まで）{{end}}{{if gt .S.KnownLatest .S.OwnedMax}}。最新は<span class="num">{{.S.KnownLatest}}</span>巻{{end}}。</p>
 
 {{- if .S.Missing}}
 <section class="warning-box" aria-labelledby="missing-title">
-  <h2 id="missing-title">抜けている巻</h2>
-  <p class="series-missing-big"><span class="num">{{.S.Missing}}</span>{{if .S.MissingMore}} ほか <span class="num">{{.S.MissingMore}}</span> 巻{{end}}</p>
+  <h2 id="missing-title">未所持の巻</h2>
+  <p class="series-missing-big"><span class="num">{{.S.Missing}}</span>{{if .S.MissingMore}} ほか<span class="num">{{.S.MissingMore}}</span>巻{{end}}</p>
 </section>
 {{- else}}
-<p class="ok-line">{{template "icon-check"}}抜けている巻はありません。</p>
+<p class="ok-line">{{template "icon-check"}}未所持の巻はありません。</p>
 {{- end}}
 
-<h2 class="section-title">持っている巻</h2>
+<h2 class="section-title">所持している巻</h2>
 <ul class="book-grid">
   {{- range .Books}}
   <li>{{template "book-card" .}}</li>

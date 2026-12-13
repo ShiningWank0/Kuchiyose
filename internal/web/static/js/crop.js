@@ -30,14 +30,14 @@ function say(message, isError = false) {
 
 /** 選んだ画像を読み、長辺 WORK_LONG に縮めて source に置く。 */
 async function load(file) {
-  say("画像を読んでいます…");
+  say("画像を読み込んでいます…");
   saveButton.disabled = true;
   let bitmap;
   try {
     // 写真の向き(EXIF)はブラウザーが直して読む。
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
-    say("この画像は読めませんでした。JPEG・PNG などの写真を選んでください。", true);
+    say("この画像は読み込めませんでした。JPEG・PNGなどの写真を選択してください。", true);
     return;
   }
   const k = Math.min(1, WORK_LONG / Math.max(bitmap.width, bitmap.height));
@@ -127,11 +127,11 @@ saveButton?.addEventListener("click", async () => {
     return;
   }
   saveButton.disabled = true;
-  say("切り出しています…");
+  say("切り抜いています…");
   const { width, height } = outputSize(corners, OUT_LONG);
   const pixels = warp(source, corners, width, height);
   if (!pixels) {
-    say("この四隅では切り出せません。点を動かしてください。", true);
+    say("この四隅では切り抜けません。点を動かしてください。", true);
     saveButton.disabled = false;
     return;
   }
@@ -149,7 +149,7 @@ saveButton?.addEventListener("click", async () => {
     if (!res.ok) throw new Error(String(res.status));
     location.assign(`${root.dataset.back}?n=coversaved`);
   } catch {
-    say("保存できませんでした。少し待ってから、もう一度押してください。", true);
+    say("保存できませんでした。しばらく待ってから、もう一度お試しください。", true);
     saveButton.disabled = false;
   }
 });

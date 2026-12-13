@@ -1,4 +1,4 @@
-{{/* 本の画面: 表紙と書名・状態の 1 行・主のボタン 1 つと控えめな 2 つ・残りは「…」・版違いの警告(§13)・持っているかの確認(買う予定の本、§10)・項目。 */}}
+{{/* 本の画面: 表紙と書名・状態の 1 行・主のボタン 1 つと控えめな 2 つ・残りは「…」・版違いの警告(§13)・所持状況の確認(購入予定の本、§10)・項目。 */}}
 {{define "content"}}
 {{- $id := .B.ID}}
 <article class="book-detail">
@@ -6,7 +6,7 @@
     <a class="topbar-back" href="/">{{template "icon-back"}}本棚</a>
     {{- if .More}}
     <details class="popover more-menu">
-      <summary class="icon-btn icon-btn-plain" aria-label="ほかの操作">{{template "icon-more"}}</summary>
+      <summary class="icon-btn icon-btn-plain" aria-label="その他の操作">{{template "icon-more"}}</summary>
       <div class="popover-panel menu-panel">
         {{- range .More}}
         {{template "quick" .}}
@@ -17,7 +17,7 @@
   </div>
   <header class="book-head">
     {{- if .Cover}}
-    <img class="cover book-cover" src="{{.Cover}}" alt="{{.Title}} の表紙" width="400" height="600">
+    <img class="cover book-cover" src="{{.Cover}}" alt="{{.Title}}の表紙" width="400" height="600">
     {{- else}}
     <span class="cover cover-cloth book-cover cloth-{{.Cloth}}"{{with .Lang}} lang="{{.}}"{{end}} aria-hidden="true">{{template "cloth-title" .Title}}</span>
     {{- end}}
@@ -32,9 +32,9 @@
   </header>
   <p class="state"><b>{{.Ownership}}</b>
     {{- with .Format}}<span class="dot" aria-hidden="true"></span>{{.}}{{end}}
-    {{- if eq .B.Ownership "owned"}}<span class="dot" aria-hidden="true"></span>{{if .B.IsRead}}読んだ{{else}}まだ読んでいない{{end}}{{end}}
-    {{- if gt .B.Copies 1}}<span class="dot" aria-hidden="true"></span><span class="num">{{.B.Copies}}</span> 冊{{end}}
-    {{- if eq .B.InfoStatus "pending"}}<span class="dot" aria-hidden="true"></span>情報待ち{{end}}</p>
+    {{- if eq .B.Ownership "owned"}}<span class="dot" aria-hidden="true"></span>{{if .B.IsRead}}既読{{else}}未読{{end}}{{end}}
+    {{- if gt .B.Copies 1}}<span class="dot" aria-hidden="true"></span><span class="num">{{.B.Copies}}</span>冊{{end}}
+    {{- if eq .B.InfoStatus "pending"}}<span class="dot" aria-hidden="true"></span>情報取得待ち{{end}}</p>
   <div class="book-actions">
     {{- with .Primary}}
     <form class="inline-form" method="post" action="/books/{{.ID}}/quick">
@@ -44,32 +44,32 @@
     {{- end}}
     <div class="book-actions-sub">
       <a class="btn btn-secondary" href="/books/{{$id}}/edit">{{template "icon-edit"}}編集</a>
-      <a class="btn btn-secondary" href="/books/{{$id}}/cover">{{template "icon-camera"}}表紙を撮る</a>
+      <a class="btn btn-secondary" href="/books/{{$id}}/cover">{{template "icon-camera"}}表紙を設定</a>
     </div>
   </div>
 
   {{- with .Check}}
-  <h2 class="section-title">持っているか</h2>
+  <h2 class="section-title">所持状況の確認</h2>
   {{template "check" .}}
   {{- end}}
 
   {{- if .Editions}}
   <section class="warning-box" aria-labelledby="ed-title">
-    <h2 id="ed-title">別の版があります</h2>
-    <p class="caption">同じシリーズ・同じ巻か、同じ読みと著者で、ISBN が違う本です。違う本なら「別の本として扱う」を押してください。</p>
+    <h2 id="ed-title">別の版が登録されています</h2>
+    <p class="caption">同じシリーズ・同じ巻か、同じ読みと著者で、ISBNが異なる本です。別の本であれば「別の本として扱う」を押してください。</p>
     <ul class="book-list">{{range .Editions}}<li>{{template "book-row" .}}</li>{{end}}</ul>
     {{template "quick" .DistinctBtn}}
   </section>
   {{- else if .B.DistinctEdition}}
-  <p class="caption">この本は「別の本として扱う」にしています。版違いの警告を出しません。
+  <p class="caption">この本は別の本として扱っているため、版違いの警告を表示しません。
     {{template "quick" .SameBtn}}</p>
   {{- end}}
 
-  <h2 class="section-title">情報</h2>
+  <h2 class="section-title">書誌情報</h2>
   <dl class="info">
     {{- range .Fields}}
     <div>
-      <dt>{{.Label}}{{if .Manual}}<span class="manual-mark" title="手で直した項目。毎日の引き直しで書き換えません">手で直した</span>{{end}}</dt>
+      <dt>{{.Label}}{{if .Manual}}<span class="manual-mark" title="手動編集した項目。書誌情報の自動更新で上書きされません">手動編集</span>{{end}}</dt>
       <dd{{if .Mono}} class="num"{{end}}>{{if .Href}}<a href="{{.Href}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd>
     </div>
     {{- end}}
@@ -78,19 +78,19 @@
     <div><dt>メモ</dt><dd class="memo">{{.}}</dd></div>
     {{- end}}
   </dl>
-  {{- if .AnyManual}}<p class="foot">「手で直した」の項目は、毎日の引き直しで書き換えません。{{with .HeroManual}}手で直した書名の周りの項目: {{range $i, $h := .}}{{if $i}}・{{end}}{{$h}}{{end}}。{{end}}</p>{{end}}
+  {{- if .AnyManual}}<p class="foot">「手動編集」の項目は、書誌情報の自動更新で上書きされません。{{with .HeroManual}}手動編集した見出しの項目：{{range $i, $h := .}}{{if $i}}・{{end}}{{$h}}{{end}}。{{end}}</p>{{end}}
 
   {{- if .B.ISBN}}
   <div class="foot fetch-row">
-    <p>{{if .FetchedFrom}}{{.FetchedFrom}}から <span class="num">{{.FetchedAt.Local.Format "2006-01-02 15:04"}}</span> に取得{{else}}まだ情報源から引いていません{{end}}
-      {{- if .TriedOutcome}} · 最後に試した日時 <span class="num">{{.TriedAt.Local.Format "2006-01-02 15:04"}}</span>({{.TriedOutcome}}){{end}}</p>
+    <p>{{if .FetchedFrom}}{{.FetchedFrom}}から<span class="num">{{.FetchedAt.Local.Format "2006-01-02 15:04"}}</span>に取得{{else}}書誌情報は未取得です{{end}}
+      {{- if .TriedOutcome}} · 最終試行 <span class="num">{{.TriedAt.Local.Format "2006-01-02 15:04"}}</span>（{{.TriedOutcome}}）{{end}}</p>
     <form class="inline-form" method="post" action="/books/{{$id}}/refetch">
-      <button class="btn btn-text btn-small" type="submit">今すぐ引き直す</button>
+      <button class="btn btn-text btn-small" type="submit">書誌情報を再取得</button>
     </form>
   </div>
   {{- end}}
   {{- if .GaveUp}}
-  <p class="warning-box">登録から {{.PendingDays}} 日たっても情報が見つからないので、毎日の引き直しを止めました。手で埋めるか、「今すぐ引き直す」を押してください。</p>
+  <p class="warning-box">登録から{{.PendingDays}}日経っても書誌情報が見つからないため、自動更新を停止しました。手動で入力するか、「書誌情報を再取得」を押してください。</p>
   {{- end}}
 
   <h2 class="section-title" id="tags">タグ</h2>
@@ -100,7 +100,7 @@
     <li class="chip chip-static">{{.}}
       <form method="post" action="/books/{{$id}}/tags">
         <input type="hidden" name="action" value="remove"><input type="hidden" name="name" value="{{.}}">
-        <button class="chip-remove" type="submit" aria-label="{{.}} を外す">×</button>
+        <button class="chip-remove" type="submit" aria-label="{{.}}を削除">×</button>
       </form>
     </li>
     {{- end}}
@@ -110,9 +110,9 @@
   {{- end}}
   <form class="tag-add" method="post" action="/books/{{$id}}/tags">
     <input type="hidden" name="action" value="add">
-    <label class="visually-hidden" for="tag-name">付けるタグ</label>
-    <input class="input" id="tag-name" name="name" required maxlength="100" placeholder="タグを付ける" list="tag-names">
-    <button class="btn btn-secondary" type="submit">付ける</button>
+    <label class="visually-hidden" for="tag-name">追加するタグ</label>
+    <input class="input" id="tag-name" name="name" required maxlength="100" placeholder="タグ名を入力" list="tag-names">
+    <button class="btn btn-secondary" type="submit">追加</button>
     {{- with .AllTags}}
     <datalist id="tag-names">{{range .}}<option value="{{.}}">{{end}}</datalist>
     {{- end}}
@@ -125,6 +125,6 @@
 {{define "quick"}}
 <form class="inline-form" method="post" action="/books/{{.ID}}/quick">
   <input type="hidden" name="version" value="{{.Version}}">
-  <button class="{{if or (eq .Action "release") (eq .Action "unread")}}menu-item{{else}}btn btn-secondary{{end}}" type="submit" name="action" value="{{.Action}}">{{.Label}}</button>
+  <button class="{{if eq .Action "release"}}menu-item menu-item-danger{{else if eq .Action "unread"}}menu-item{{else}}btn btn-secondary{{end}}" type="submit" name="action" value="{{.Action}}">{{.Label}}</button>
 </form>
 {{end}}

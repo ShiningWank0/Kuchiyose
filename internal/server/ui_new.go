@@ -24,7 +24,7 @@ func (s *Server) renderNew(w http.ResponseWriter, r *http.Request, status int, d
 	d.Action = "/books"
 	d.Cancel = "/"
 	d.Owners = newOwnerships
-	s.render(w, r, status, "form", web.Page{Title: "手入力で登録", Nav: "new", Data: d})
+	s.render(w, r, status, "form", web.Page{Title: "手動で登録", Nav: "new", Heading: addHeading, Tabs: addTabs("new"), TabsLabel: addTabsLabel, Data: d})
 }
 
 // handleCreate は、手入力の本を登録する。
@@ -135,7 +135,7 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 				KnownLatest: x.KnownLatest, Missing: formatMissing(x.Missing), MissingMore: x.MissingMore})
 		}
 		if len(d.Rows) == 0 {
-			d.Empty = &emptyState{Title: "シリーズはまだありません", Text: "シリーズの名前が入った本を持っていると、ここに巻が並びます。"}
+			d.Empty = &emptyState{Title: "シリーズはまだありません", Text: "シリーズ名の入った本を所持すると、ここに巻が並びます。"}
 		}
 		s.render(w, r, http.StatusOK, "series_list", web.Page{Title: "シリーズ", Nav: "series", Data: d})
 		return

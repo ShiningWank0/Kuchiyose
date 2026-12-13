@@ -163,8 +163,8 @@ func TestRenderLayout(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := wb.Render(w, http.StatusOK, "error", Page{
 		Title:   "<題>",
-		Heading: "本棚", HeadingNote: "3 冊",
-		Tabs: []Tab{{Label: "持っている", Href: "/", Current: true, Count: 3}, {Label: "買う予定", Href: "/?ownership=wanted"}},
+		Heading: "本棚", HeadingNote: "3冊",
+		Tabs: []Tab{{Label: "所持", Href: "/", Current: true, Count: 3}, {Label: "購入予定", Href: "/?ownership=wanted"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -178,16 +178,15 @@ func TestRenderLayout(t *testing.T) {
 		`<html lang="ja">`,
 		"<title>&lt;題&gt; - kuchiyose</title>",
 		`<header class="app-header">`,
-		`<nav class="tabs" aria-label="持ち方">`,
-		`<div class="large-title"><h1>本棚</h1><span class="large-title-note">3 冊</span></div>`,
-		`<a class="tab" href="/" aria-current="page">持っている<small class="tab-count num">3</small></a>`,
-		`<a class="tab" href="/?ownership=wanted">買う予定</a>`,
+		`<nav class="tabs" aria-label="本の状態">`,
+		`<div class="large-title"><h1>本棚</h1><span class="large-title-note">3冊</span></div>`,
+		`<a class="tab" href="/" aria-current="page">所持<small class="tab-count num">3</small></a>`,
+		`<a class="tab" href="/?ownership=wanted">購入予定</a>`,
 		// スマホの下のタブ(5 つ。スキャンは真ん中)。浮かぶスキャンのボタンと下の文字のリンクは無い。
 		`<nav class="tabbar" aria-label="画面">`,
 		`<a class="tabbar-scan" href="/scan">`,
 		`<a href="/settings">`,
 		`<script type="module" src="/static/js/app.js?v=`,
-		`id="toast-region"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("lacks %q", want)
@@ -233,5 +232,27 @@ func TestUnknownPageAndAsset(t *testing.T) {
 	}
 	if _, err := wb.AssetURL("nope.js"); err == nil {
 		t.Error("unknown asset has a URL")
+	}
+}
+
+// 開く板(<details class="popover">)は、外側を押すか Esc で閉じる。使っていない通知(トースト)の部品は持たない。
+func TestPopoverClosesAndNoToast(t *testing.T) {
+	js, err := staticFS.ReadFile("static/js/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`details.popover[open]`, `"Escape"`, `querySelector("summary")?.focus()`} {
+		if !bytes.Contains(js, []byte(want)) {
+			t.Errorf("app.js lacks %q", want)
+		}
+	}
+	css, err := staticFS.ReadFile("static/css/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"toast"} {
+		if bytes.Contains(js, []byte(gone)) || bytes.Contains(css, []byte(gone)) {
+			t.Errorf("still has %q", gone)
+		}
 	}
 }

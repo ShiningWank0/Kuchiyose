@@ -26,8 +26,8 @@ func parseForm(w http.ResponseWriter, r *http.Request) bool {
 
 // 持ち方・形・確認の結果の、画面に出す言葉。
 var ownershipLabels = map[books.Ownership]string{
-	books.Owned:    "持っている",
-	books.Wanted:   "買う予定",
+	books.Owned:    "所持",
+	books.Wanted:   "購入予定",
 	books.Released: "手放した",
 }
 
@@ -202,47 +202,47 @@ func inputMessage(err error) string {
 	msg := err.Error()
 	switch {
 	case strings.Contains(msg, "title is required"):
-		return "タイトルを入れてください。"
+		return "タイトルを入力してください。"
 	case strings.Contains(msg, "isbn"):
-		return "ISBN が正しくありません。10 桁か 13 桁で入れてください。"
+		return "ISBNが正しくありません。10桁か13桁で入力してください。"
 	case strings.Contains(msg, "release date"):
-		return "発売日は 2026・2026-12・2026-12-01 のどれかの形で入れてください。"
+		return "発売日は2026・2026-12・2026-12-01のいずれかの形式で入力してください。"
 	case strings.Contains(msg, "format"):
-		return "紙か電子の、少なくともどちらかを選んでください。"
+		return "紙か電子のどちらかを選択してください。"
 	case strings.Contains(msg, "copies"):
-		return "冊数は 1 以上の数で入れてください。"
+		return "冊数は1以上の数で入力してください。"
 	case strings.Contains(msg, "author name"):
 		return "著者の名前が空の行があります。"
 	case strings.Contains(msg, "tag name"):
-		return "タグの名前が正しくありません(空のものや「;」は使えません)。"
+		return "タグ名が正しくありません（空欄と「;」は使えません）。"
 	case strings.Contains(msg, "ownership"):
-		return "持ち方を選んでください。"
+		return "状態を選択してください。"
 	}
-	return "入力が正しくありません。"
+	return "入力内容が正しくありません。"
 }
 
 // 画面の上に出す知らせ。POST の後の移動先に ?n=<鍵> で付ける(文字そのものは URL に入れない)。
 var notices = map[string]string{
 	"added":       "登録しました。",
-	"moved":       "買う予定の本を、持っている本に移しました。",
+	"moved":       "購入予定から所持へ移動しました。",
 	"saved":       "保存しました。",
 	"coversaved":  "表紙を保存しました。",
-	"conflict":    "ほかの端末で先に変わっていたので、変えていません。今の内容を確かめてください。",
-	"badtag":      "タグの名前が正しくありません(空のものや「;」は使えません)。",
-	"refetched":   "情報源から引き直しました。手で直した項目はそのままです。",
-	"notfound":    "情報源に見つかりませんでした。毎日の引き直しで、また探します。",
-	"fetchfailed": "情報源への問い合わせに失敗しました。少し待ってから、もう一度試してください。",
-	"noisbn":      "ISBN の無い本は、情報源から引き直せません。",
+	"conflict":    "別の端末で先に変更されていたため、保存していません。現在の内容を確認してください。",
+	"badtag":      "タグ名が正しくありません（空欄と「;」は使えません）。",
+	"refetched":   "書誌情報を再取得しました。手動編集した項目は維持されています。",
+	"notfound":    "書誌データベースに見つかりませんでした。書誌情報の自動更新で再度検索します。",
+	"fetchfailed": "書誌データベースへの問い合わせに失敗しました。しばらく待ってから、もう一度お試しください。",
+	"noisbn":      "ISBNのない本は、書誌情報を再取得できません。",
 
-	"releaseadded":    "買う予定に入れました。",
-	"releasedeclined": "入れないにしました。「答えた新刊」から、後で買う予定に入れ直せます。",
-	"releaseanswered": "もう答えた新刊です。",
-	"searchagain":     "探した結果が古くなりました。もう一度「探す」を押してください。",
-	"searchinvalid":   "この本は入れられませんでした(タイトルや ISBN が読めませんでした)。手入力で登録してください。",
-	"badtime":         "時刻は 04:00 のような形で入れてください。",
-	"tagrenamed":      "タグの名前を変えました。",
-	"tagexists":       "同じ名前のタグが既にあるので、変えていません。",
-	"tagmissing":      "そのタグはもうありません。",
+	"releaseadded":    "購入予定に追加しました。",
+	"releasedeclined": "新刊を見送りました。「確認済み」タブから後から購入予定に追加できます。",
+	"releaseanswered": "確認済みの新刊です。",
+	"searchagain":     "検索結果の有効期限が切れました。もう一度「検索」を押してください。",
+	"searchinvalid":   "この本は追加できませんでした（タイトルやISBNを読み取れませんでした）。手動で登録してください。",
+	"badtime":         "時刻は04:00のような形式で入力してください。",
+	"tagrenamed":      "タグ名を変更しました。",
+	"tagexists":       "同じ名前のタグがすでにあるため、変更していません。",
+	"tagmissing":      "そのタグはすでに削除されています。",
 }
 
 func noticeOf(r *http.Request) string { return notices[r.URL.Query().Get("n")] }

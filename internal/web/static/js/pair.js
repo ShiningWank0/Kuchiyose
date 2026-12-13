@@ -58,11 +58,11 @@ function tick(expiresAt) {
     result.hidden = true;
     codeEl.textContent = "";
     clearQR();
-    showError("登録コードの期限が切れました。もう一度「APK を登録」を押してください。");
+    showError("連携コードの有効期限が切れました。もう一度「連携コードを発行」を押してください。");
     return;
   }
   const at = new Date(expiresAt);
-  expiryEl.textContent = `${pad(at.getHours())}:${pad(at.getMinutes())} まで有効(あと ${Math.floor(left / 60)}:${pad(left % 60)})`;
+  expiryEl.textContent = `${pad(at.getHours())}:${pad(at.getMinutes())}まで有効（残り${Math.floor(left / 60)}:${pad(left % 60)}）`;
 }
 
 button?.addEventListener("click", async () => {
@@ -84,7 +84,7 @@ button?.addEventListener("click", async () => {
     result.hidden = true;
     codeEl.textContent = "";
     clearQR();
-    showError("登録コードを作れませんでした。少し待ってから、もう一度押してください。");
+    showError("連携コードを発行できませんでした。しばらく待ってから、もう一度お試しください。");
   } finally {
     button.disabled = false;
   }

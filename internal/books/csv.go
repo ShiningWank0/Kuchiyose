@@ -427,13 +427,13 @@ func (s *Store) planRow(ctx context.Context, q querier, p *ImportPlan, seen map[
 	if code != "" {
 		c, err := isbn.Parse(code)
 		if err != nil {
-			issue(&p.Errors, id, "ISBN が正しくありません: "+err.Error())
+			issue(&p.Errors, id, "ISBNが正しくありません："+err.Error())
 			return nil
 		}
 		code = c
 	}
 	if id != "" && !uuidRe.MatchString(id) {
-		issue(&p.Errors, id, "ID の形が正しくありません")
+		issue(&p.Errors, id, "IDの形式が正しくありません")
 		return nil
 	}
 
@@ -458,7 +458,7 @@ func (s *Store) planRow(ctx context.Context, q querier, p *ImportPlan, seen map[
 		case 1:
 			cur = bs[0]
 		default:
-			issue(&p.Errors, id, "同じ ISBN の本が 2 冊以上あるので、どれか決められません(ID の列を入れてください)")
+			issue(&p.Errors, id, "同じISBNの本が2冊以上あるため、対象を特定できません（ID列を入力してください）")
 			return nil
 		}
 	}
@@ -468,7 +468,7 @@ func (s *Store) planRow(ctx context.Context, q querier, p *ImportPlan, seen map[
 	}
 	if key != "" {
 		if prev, ok := seen[key]; ok {
-			issue(&p.Errors, key, fmt.Sprintf("%d 行目と同じ本です", prev))
+			issue(&p.Errors, key, fmt.Sprintf("%d行目と同じ本です", prev))
 			return nil
 		}
 		seen[key] = line
@@ -482,7 +482,7 @@ func (s *Store) planRow(ctx context.Context, q querier, p *ImportPlan, seen map[
 			err := q.QueryRowContext(ctx, `SELECT 1 FROM book_tombstones WHERE id = ?`, id).Scan(&one)
 			switch {
 			case err == nil:
-				id, note = "", "消した本の ID なので、新しい ID で追加します"
+				id, note = "", "削除済みの本のIDのため、新しいIDで追加します"
 			case !errors.Is(err, sql.ErrNoRows):
 				return err
 			}
@@ -500,11 +500,11 @@ func (s *Store) planRow(ctx context.Context, q querier, p *ImportPlan, seen map[
 	if v := strings.TrimSpace(row["version"]); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			issue(&p.Errors, cur.ID, "version が数字ではありません")
+			issue(&p.Errors, cur.ID, "versionが数字ではありません")
 			return nil
 		}
 		if n != cur.Version {
-			issue(&p.Conflicts, cur.ID, fmt.Sprintf("書き出した後に本が変わっています(CSV の版 %d・今の版 %d)", n, cur.Version))
+			issue(&p.Conflicts, cur.ID, fmt.Sprintf("エクスポート後に本が変更されています（CSVのversion %d・現在のversion %d）", n, cur.Version))
 			return nil
 		}
 	}
@@ -549,7 +549,7 @@ func splitList(s string) []string {
 func parseAuthors(names, roles string) ([]Author, string) {
 	ns, rs := splitList(names), splitList(roles)
 	if len(rs) > 0 && len(rs) != len(ns) {
-		return nil, "authors と author_roles の数が合いません"
+		return nil, "authorsとauthor_rolesの数が一致しません"
 	}
 	var out []Author
 	for i, n := range ns {
@@ -583,7 +583,7 @@ func planAdd(row csvRow, id, code string) (*ImportAdd, string) {
 		if v := row[col]; strings.TrimSpace(v) != "" {
 			b, ok := parseBool(v)
 			if !ok {
-				return nil, col + " は 1 か 0 にしてください"
+				return nil, col + "は1か0にしてください"
 			}
 			*dst = b
 		}
@@ -591,12 +591,12 @@ func planAdd(row csvRow, id, code string) (*ImportAdd, string) {
 	// 形の列があって、どちらも 0 のときは誤り(空のときだけ紙にする)。
 	if row.has("format_paper") && row.has("format_ebook") && strings.TrimSpace(row["format_paper"]) != "" &&
 		strings.TrimSpace(row["format_ebook"]) != "" && !in.FormatPaper && !in.FormatEbook {
-		return nil, "形は紙か電子のどちらかを 1 にしてください"
+		return nil, "形式は紙か電子のどちらかを1にしてください"
 	}
 	if v := strings.TrimSpace(row["copies"]); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
-			return nil, "冊数は 1 以上の数字にしてください"
+			return nil, "冊数は1以上の数字にしてください"
 		}
 		in.Copies = n
 	}
@@ -604,12 +604,12 @@ func planAdd(row csvRow, id, code string) (*ImportAdd, string) {
 	if v := strings.TrimSpace(row["distinct_edition"]); v != "" {
 		b, ok := parseBool(v)
 		if !ok {
-			return nil, "distinct_edition は 1 か 0 にしてください"
+			return nil, "distinct_editionは1か0にしてください"
 		}
 		distinct = b
 	}
 	if strings.TrimSpace(in.Title) == "" && code == "" {
-		return nil, "タイトルか ISBN が要ります"
+		return nil, "タイトルかISBNが必要です"
 	}
 	// 状態: 列があればその値。無ければ、タイトルがあれば「確定」、ISBN だけなら「情報待ち」。
 	status := Confirmed
@@ -708,7 +708,7 @@ func planUpdate(row csvRow, cur *Book, code string) (*ImportUpdate, string) {
 		}
 		b, ok := parseBool(row[f.col])
 		if !ok {
-			return nil, f.col + " は 1 か 0 にしてください"
+			return nil, f.col + "は1か0にしてください"
 		}
 		if b != f.old {
 			f.set(&b)
@@ -718,7 +718,7 @@ func planUpdate(row csvRow, cur *Book, code string) (*ImportUpdate, string) {
 	if filled("copies") {
 		n, err := strconv.Atoi(strings.TrimSpace(row["copies"]))
 		if err != nil || n < 1 {
-			return nil, "冊数は 1 以上の数字にしてください"
+			return nil, "冊数は1以上の数字にしてください"
 		}
 		if n != cur.Copies {
 			u.patch.Copies = &n

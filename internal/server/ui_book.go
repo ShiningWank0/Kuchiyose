@@ -27,18 +27,18 @@ func checkViewOf(c *books.CheckResult) *checkView {
 	}
 	switch c.Status {
 	case books.StatusOwnedPaper:
-		v.Label, v.Tone = "持っています(紙)", "warning"
+		v.Label, v.Tone = "所持しています（紙）", "warning"
 	case books.StatusOwnedEbook:
-		v.Label, v.Tone = "電子版で持っています", "warning"
+		v.Label, v.Tone = "所持しています（電子）", "warning"
 	case books.StatusOtherEdition:
-		v.Label, v.Tone = "別の版を持っています", "primary"
+		v.Label, v.Tone = "別の版を所持しています", "primary"
 		if len(c.EditionNames) > 0 {
-			v.Label = "別の版を持っています(" + joinJa(c.EditionNames) + ")"
+			v.Label = "別の版を所持しています（" + joinJa(c.EditionNames) + "）"
 		}
 	case books.StatusPreviouslyOwned:
-		v.Label, v.Tone = "前に持っていました", "primary"
+		v.Label, v.Tone = "以前に所持していました", "primary"
 	default:
-		v.Label, v.Tone = "持っていません", "ok"
+		v.Label, v.Tone = "未所持です", "ok"
 	}
 	return v
 }
@@ -102,7 +102,7 @@ type bookData struct {
 var refreshOutcomeLabels = map[sources.Outcome]string{
 	sources.Found:    "見つかりました",
 	sources.NotFound: "見つかりませんでした",
-	sources.Failed:   "問い合わせに失敗しました",
+	sources.Failed:   "取得に失敗しました",
 }
 
 // quickBtn は、本の画面のボタン 1 つの操作(handleQuick)。
@@ -166,7 +166,7 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 		TriedAt: triedAt, TriedOutcome: tried,
 		GaveUp: books.PendingExpired(b, s.now()), PendingDays: books.PendingRefreshDays}
 	if d.Title == "" {
-		d.Title = "(タイトルなし)"
+		d.Title = "（タイトルなし）"
 	}
 	q := func(action, label string) quickBtn {
 		return quickBtn{ID: b.ID, Version: b.Version, Action: action, Label: label}
@@ -174,12 +174,12 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case b.Ownership == books.Owned && b.IsRead:
 		// 読み終えた本には、いつも使う動きが無いので、主のボタンを出さない。
-		d.More = []quickBtn{q("unread", "まだ読んでいないにする"), q("release", "手放したにする")}
+		d.More = []quickBtn{q("unread", "未読に戻す"), q("release", "手放す")}
 	case b.Ownership == books.Owned:
-		p := q("read", "読んだにする")
-		d.Primary, d.More = &p, []quickBtn{q("release", "手放したにする")}
+		p := q("read", "既読にする")
+		d.Primary, d.More = &p, []quickBtn{q("release", "手放す")}
 	default:
-		p := q("own", "持っているにする")
+		p := q("own", "所持へ移す")
 		d.Primary = &p
 	}
 	d.Cloth, d.Lang = clothOf(b.ID), foreignLang(b.Language)
@@ -189,7 +189,7 @@ func (s *Server) handleBook(w http.ResponseWriter, r *http.Request) {
 			d.HeroManual = append(d.HeroManual, h.label)
 		}
 	}
-	d.DistinctBtn, d.SameBtn = q("distinct", "別の本として扱う"), q("same", "警告を出すように戻す")
+	d.DistinctBtn, d.SameBtn = q("distinct", "別の本として扱う"), q("same", "版違いの警告を戻す")
 	tags, err := s.books.Tags(ctx)
 	if err != nil {
 		s.serverError(w, "tags", err)
@@ -246,8 +246,8 @@ type formData struct {
 	Owners  []option
 }
 
-var newOwnerships = []option{{string(books.Owned), "持っている"}, {string(books.Wanted), "買う予定"}}
-var editOwnerships = []option{{string(books.Owned), "持っている"}, {string(books.Wanted), "買う予定"}, {string(books.Released), "手放した"}}
+var newOwnerships = []option{{string(books.Owned), "所持"}, {string(books.Wanted), "購入予定"}}
+var editOwnerships = []option{{string(books.Owned), "所持"}, {string(books.Wanted), "購入予定"}, {string(books.Released), "手放した"}}
 
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 	b := s.bookOr404(w, r)
@@ -309,9 +309,9 @@ func diffValues(mine, now bookValues) []field {
 		{"サブタイトル", mine.Subtitle, now.Subtitle}, {"シリーズ", mine.Series, now.Series}, {"巻", mine.Volume, now.Volume},
 		{"版", mine.EditionName, now.EditionName}, {"著者", formatAuthors(parseAuthors(mine.Authors), "、"), formatAuthors(parseAuthors(now.Authors), "、")},
 		{"出版社", mine.Publisher, now.Publisher}, {"発売日", mine.ReleaseDate, now.ReleaseDate}, {"言語", mine.Language, now.Language},
-		{"持ち方", ownershipLabels[books.Ownership(mine.Ownership)], ownershipLabels[books.Ownership(now.Ownership)]},
+		{"状態", ownershipLabels[books.Ownership(mine.Ownership)], ownershipLabels[books.Ownership(now.Ownership)]},
 		{"紙", yesNo(mine.FormatPaper), yesNo(now.FormatPaper)}, {"電子", yesNo(mine.FormatEbook), yesNo(now.FormatEbook)},
-		{"読んだ", yesNo(mine.IsRead), yesNo(now.IsRead)}, {"冊数", mine.Copies, now.Copies},
+		{"既読", yesNo(mine.IsRead), yesNo(now.IsRead)}, {"冊数", mine.Copies, now.Copies},
 		{"置き場所", mine.Location, now.Location}, {"メモ", mine.Memo, now.Memo},
 	}
 	var out []field
@@ -319,7 +319,7 @@ func diffValues(mine, now bookValues) []field {
 		if p.a != p.b {
 			v := p.b
 			if v == "" {
-				v = "(空)"
+				v = "（空）"
 			}
 			out = append(out, field{Label: p.label, Value: v})
 		}
