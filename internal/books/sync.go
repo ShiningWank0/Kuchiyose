@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // この file は、APK と送受信する処理(§17.1・§17.5・§17.6)。
@@ -19,6 +20,10 @@ type CopyBook struct {
 	ID string `json:"id"`
 	// ISBN-13。無ければ空。
 	ISBN string `json:"isbn"`
+	// 表示用の、整える前のタイトルとシリーズ(最大 CopyTextMaxRunes 文字)。
+	// 本棚に出すのと、§17.5 の「登録し直す」で元の書き方のまま送り直すのに使う。
+	Title  string `json:"title"`
+	Series string `json:"series"`
 	// 探す用に整えたタイトルとシリーズ(normalize.Search・normalize.SeriesKey)。
 	TitleNorm   string    `json:"title_norm"`
 	SeriesNorm  string    `json:"series_norm"`
@@ -33,13 +38,26 @@ type CopyBook struct {
 	Version int      `json:"version"`
 }
 
+// CopyTextMaxRunes は、写しの title・series の長さの上限(文字)。本の画面の入力欄の上限(maxlength)と同じ。
+// 情報源や CSV から入った本はこれより長いことがあるので、写しでは切る(サーバーの本はそのまま)。
+const CopyTextMaxRunes = 500
+
+// clipRunes は、s を最大 n 文字にする。
+func clipRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
 func copyOf(b *Book) CopyBook {
 	tags := b.Tags
 	if tags == nil {
 		tags = []string{}
 	}
 	return CopyBook{
-		ID: b.ID, ISBN: b.ISBN, TitleNorm: b.TitleNorm, SeriesNorm: b.SeriesKey,
+		ID: b.ID, ISBN: b.ISBN, Title: clipRunes(b.Title, CopyTextMaxRunes), Series: clipRunes(b.Series, CopyTextMaxRunes),
+		TitleNorm: b.TitleNorm, SeriesNorm: b.SeriesKey,
 		Volume: b.Volume, EditionName: b.EditionName, Ownership: b.Ownership,
 		FormatPaper: b.FormatPaper, FormatEbook: b.FormatEbook, IsRead: b.IsRead,
 		Tags: tags, Version: b.Version,
@@ -141,7 +159,7 @@ func (s *Store) Changes(ctx context.Context, from Cursor, limit int) (*Changes, 
 	args = append(append(args, args...), limit+1)
 	rows, err := tx.QueryContext(ctx, `SELECT u.change_seq, u.id,
     b.id IS NULL OR b.ownership = 'wanted',
-    COALESCE(b.isbn, ''), COALESCE(b.title_norm, ''), COALESCE(b.series_norm, ''),
+    COALESCE(b.isbn, ''), COALESCE(b.title, ''), COALESCE(b.series, ''), COALESCE(b.title_norm, ''), COALESCE(b.series_norm, ''),
     COALESCE(b.volume, ''), COALESCE(b.edition_name, ''), COALESCE(b.ownership, ''),
     COALESCE(b.format_paper, 0), COALESCE(b.format_ebook, 0), COALESCE(b.is_read, 0), COALESCE(b.version, 0)
 FROM (
@@ -171,7 +189,7 @@ LIMIT ?`, args...)
 			ownership string
 			seq       int64
 		)
-		if err := rows.Scan(&seq, &c.ID, &removed, &c.ISBN, &c.TitleNorm, &c.SeriesNorm,
+		if err := rows.Scan(&seq, &c.ID, &removed, &c.ISBN, &c.Title, &c.Series, &c.TitleNorm, &c.SeriesNorm,
 			&c.Volume, &c.EditionName, &ownership, &c.FormatPaper, &c.FormatEbook, &c.IsRead, &c.Version); err != nil {
 			return nil, err
 		}
@@ -183,6 +201,7 @@ LIMIT ?`, args...)
 			out.Removed = append(out.Removed, c.ID)
 		default:
 			c.Ownership = Ownership(ownership)
+			c.Title, c.Series = clipRunes(c.Title, CopyTextMaxRunes), clipRunes(c.Series, CopyTextMaxRunes)
 			c.Tags = []string{}
 			out.Books = append(out.Books, c)
 		}

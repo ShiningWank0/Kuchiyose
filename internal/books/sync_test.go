@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // opID は、テスト用の op_id(n ごとに違う UUID の形)。
@@ -55,7 +57,7 @@ func sorted(s []string) []string { s = slices.Clone(s); slices.Sort(s); return s
 
 func TestChangesFullAndDelta(t *testing.T) {
 	s := newStore(t)
-	a := mustAdd(t, s, Input{Title: "ノラガミ", Series: "ノラガミ", Volume: "1", Tags: []string{"漫画"}})
+	a := mustAdd(t, s, Input{Title: "ＮＯＲＡ ガミ Ⅰ", Series: "ＮＯＲＡ ガミ", Volume: "1", Tags: []string{"漫画"}})
 	b := mustAdd(t, s, Input{ISBN: code(t, "978400000001"), Ownership: Released})
 	mustAdd(t, s, Input{Title: "買う予定", Ownership: Wanted})
 
@@ -68,7 +70,9 @@ func TestChangesFullAndDelta(t *testing.T) {
 	}
 	for _, c := range bs {
 		if c.ID == a.ID {
-			if c.TitleNorm != a.TitleNorm || c.SeriesNorm != a.SeriesKey || c.Volume != "1" ||
+			// 表示用の title・series は、整える前の書き方のまま。
+			if c.Title != "ＮＯＲＡ ガミ Ⅰ" || c.Series != "ＮＯＲＡ ガミ" || c.TitleNorm == c.Title ||
+				c.TitleNorm != a.TitleNorm || c.SeriesNorm != a.SeriesKey || c.Volume != "1" ||
 				c.Ownership != Owned || !c.FormatPaper || c.Version != a.Version || !slices.Equal(c.Tags, []string{"漫画"}) {
 				t.Fatalf("copy of a = %+v", c)
 			}
@@ -371,5 +375,23 @@ func TestApplyBadOperations(t *testing.T) {
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM applied_operations`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("applied_operations = %d, %v", n, err)
+	}
+}
+
+// 写しの title・series は CopyTextMaxRunes 文字で切る(差分の取り直しと、操作の結果の両方)。
+func TestCopyTextClipped(t *testing.T) {
+	s := newStore(t)
+	long := strings.Repeat("長", CopyTextMaxRunes+10)
+	b := mustAdd(t, s, Input{Title: long, Series: long})
+	bs, _, _ := readAll(t, s, StartCursor(0), DefaultChangesLimit)
+	if len(bs) != 1 || utf8.RuneCountInString(bs[0].Title) != CopyTextMaxRunes || bs[0].Series != bs[0].Title {
+		t.Fatalf("changes: %d runes", utf8.RuneCountInString(bs[0].Title))
+	}
+	res := mustApply(t, s, Operation{OpID: opID(1), Kind: OpSetRead, BookID: b.ID, BaseVersion: b.Version, IsRead: ptr(true)})
+	if utf8.RuneCountInString(res.Book.Title) != CopyTextMaxRunes {
+		t.Fatalf("op result: %d runes", utf8.RuneCountInString(res.Book.Title))
+	}
+	if got, _ := s.Get(ctx, b.ID); got.Title != long {
+		t.Fatal("server book was cut")
 	}
 }
