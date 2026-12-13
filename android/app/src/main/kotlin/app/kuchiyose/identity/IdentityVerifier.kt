@@ -77,14 +77,9 @@ object IdentityVerifier {
         return if (verifyEd25519(publicKey, message, signature)) publicKey else null
     }
 
-    internal fun verifyEd25519(
-        publicKey: ByteArray,
-        message: ByteArray,
-        signature: ByteArray,
-        useKeyFactory: Boolean = true,
-    ): Boolean = try {
+    private fun verifyEd25519(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean = try {
         Signature.getInstance("Ed25519").run {
-            initVerify(ed25519PublicKey(publicKey, useKeyFactory))
+            initVerify(ed25519PublicKey(publicKey))
             update(message)
             verify(signature)
         }
@@ -96,8 +91,9 @@ object IdentityVerifier {
      * 生の 32 バイトから Ed25519 の公開鍵を作る。
      * Android の Signature は API 33 から Ed25519 を持つが、KeyFactory の対応表には Ed25519 がない。
      * KeyFactory で作れないときは、X.509(SubjectPublicKeyInfo)の形をそのまま持つ鍵として渡す。
+     * この道は、JVM の Ed25519(自分の鍵の型しか受け取らない)では試せない。端末で確かめる。
      */
-    private fun ed25519PublicKey(raw: ByteArray, useKeyFactory: Boolean): PublicKey {
+    internal fun ed25519PublicKey(raw: ByteArray, useKeyFactory: Boolean = true): PublicKey {
         val encoded = ED25519_SPKI_PREFIX + raw
         if (useKeyFactory) {
             try {
