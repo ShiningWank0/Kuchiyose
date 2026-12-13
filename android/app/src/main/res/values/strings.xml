@@ -104,6 +104,12 @@
     <string name="send_confirm_ok">送信</string>
     <string name="send_confirm_later">後で</string>
 
+    <!-- 連携し直す前の送信待ち -->
+    <string name="repair_outbox_title">前のサーバーの送信待ち</string>
+    <string name="repair_outbox_message">連携し直す前の未送信の操作が%1$d件あります（要確認を含む）。今のサーバーに送信するか、破棄するかを選んでください。</string>
+    <string name="repair_outbox_send">送信する</string>
+    <string name="repair_outbox_discard">破棄する</string>
+
     <!-- 要確認 -->
     <string name="review_open">要確認（%1$d件）</string>
     <string name="review_title">要確認</string>

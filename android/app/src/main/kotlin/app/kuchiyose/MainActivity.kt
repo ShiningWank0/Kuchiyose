@@ -25,6 +25,7 @@ import app.kuchiyose.identity.Registration
 import app.kuchiyose.identity.ServerCheck
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.outbox.OutboxDb
 import app.kuchiyose.send.DataKind
 import app.kuchiyose.send.SendPlan
 import app.kuchiyose.send.SyncEngine
@@ -71,6 +72,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        outboxDialog?.dismiss()
+        outboxDialog = null
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -107,12 +110,66 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.login).setOnClickListener { openLogin(registration) }
         findViewById<Button>(R.id.send_settings).setOnClickListener { startActivity(Intent(this, SendSettingsActivity::class.java)) }
         findViewById<Button>(R.id.review).setOnClickListener { startActivity(Intent(this, ReviewActivity::class.java)) }
-        if (justPaired) {
-            // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
-            setSession(R.string.session_checking, error = false, canLogin = false)
-            login.launch(Intent(this, LoginActivity::class.java))
-        } else {
-            SyncEngine.get(this).request()
+        val next = {
+            if (justPaired) {
+                // 連携の確かめが今通ったばかりなので、そのままログインの画面を開く。
+                setSession(R.string.session_checking, error = false, canLogin = false)
+                login.launch(Intent(this, LoginActivity::class.java))
+            } else {
+                SyncEngine.get(this).request()
+            }
+        }
+        // 連携し直す前の送信待ちが残っていれば、先に送るか破棄するかを選ぶ(§19.6)。
+        // 連携し直したときに残っていたもの(同じサーバーでも)と、前のサーバー宛てのものを数える。
+        val origin = registration.origin.value
+        worker.execute {
+            val held = store.isOutboxHeld()
+            val count = OutboxDb.get(this).count(if (held) null else origin)
+            mainExecutor.execute {
+                if (isDestroyed) return@execute
+                when {
+                    count > 0 -> askOutbox(origin, held, count, next)
+                    held -> worker.execute {
+                        store.clearOutboxHeld()
+                        mainExecutor.execute { if (!isDestroyed) next() }
+                    }
+                    else -> next()
+                }
+            }
+        }
+    }
+
+    private var outboxDialog: AlertDialog? = null
+
+    /** 連携し直す前の送信待ち(要確認も含む)を、新しいサーバーに送るか破棄するかを選ぶ。 */
+    private fun askOutbox(origin: String, held: Boolean, count: Int, next: () -> Unit) {
+        outboxDialog?.dismiss()
+        outboxDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.repair_outbox_title)
+            .setMessage(getString(R.string.repair_outbox_message, count))
+            .setPositiveButton(R.string.repair_outbox_send) { _, _ -> settleOutbox(origin, held, send = true, next) }
+            .setNegativeButton(R.string.repair_outbox_discard) { _, _ -> settleOutbox(origin, held, send = false, next) }
+            .setOnDismissListener { outboxDialog = null }
+            .setCancelable(false)
+            .show()
+    }
+
+    /**
+     * 送るなら、宛先を今のサーバーに付け替える(表紙のファイルも残す)。破棄なら、操作と表紙のファイルを消す。
+     * 連携し直したときに残っていたものなら全部を、そうでなければ前のサーバー宛てのものだけを扱う。
+     */
+    private fun settleOutbox(origin: String, held: Boolean, send: Boolean, next: () -> Unit) {
+        worker.execute {
+            val outbox = OutboxDb.get(this)
+            if (send) {
+                outbox.retarget(origin)
+            } else {
+                outbox.discard(if (held) null else origin)
+                // 連携し直す前の表紙は、前のサーバーの本に結び付いているので全部消す。
+                if (held) CoverStore.forApp(this).clear()
+            }
+            store.clearOutboxHeld()
+            mainExecutor.execute { if (!isDestroyed) next() }
         }
     }
 
@@ -303,10 +360,12 @@ class MainActivity : ComponentActivity() {
         worker.execute {
             val outcome = verifyServer(origin, code)
             // 連携できたら、前のサーバーの蔵書データを消す(取り直しは、ログインの後に新しいサーバーから行う)。
-            // 送信待ちの表紙も、前のサーバーの本に結び付いているので消す。
+            // 送信待ちが残っていれば、送るか破棄するかを選ぶまで送らない(§19.6)。表紙のファイルも、選ぶまで残す。
+            // 送信待ちが無ければ、送信待ちの表紙は前のサーバーの本に結び付いているので消す。
+            val held = outcome is Outcome.Paired && OutboxDb.get(this).count() > 0
             if (outcome is Outcome.Paired) {
                 LibraryDb.get(this).clear()
-                CoverStore.forApp(this).clear()
+                if (!held) CoverStore.forApp(this).clear()
             }
             mainExecutor.execute {
                 if (isDestroyed) return@execute
@@ -315,7 +374,7 @@ class MainActivity : ComponentActivity() {
                         // 前のサーバーのログインの Cookie と WebView の保存したデータは消す。
                         CookieManager.getInstance().removeAllCookies(null)
                         WebStorage.getInstance().deleteAllData()
-                        store.save(outcome.registration, pairPending = true)
+                        store.save(outcome.registration, pairPending = true, outboxHeld = held)
                         showRegistered(outcome.registration, justPaired = true)
                     }
                     is Outcome.Error -> {

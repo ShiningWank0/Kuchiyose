@@ -261,6 +261,46 @@ class OutboxDb private constructor(context: Context) : SQLiteOpenHelper(context,
         return files
     }
 
+    /** 送信待ち(要確認も含む)の数。[exceptOrigin] を渡すと、それ以外の宛先のものだけを数える。 */
+    fun count(exceptOrigin: String? = null): Int {
+        val (where, args) = scope(exceptOrigin)
+        return readableDatabase.rawQuery("SELECT COUNT(*) FROM operations$where", args).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    /**
+     * 送信待ちを全部 [origin] 宛てに付け替える(連携し直して、新しいサーバーに送ると決めたとき)。
+     * 表紙のファイルはそのまま使う。前のサーバーの本の ID を指す操作は、新しいサーバーが受け付けなければ要確認に入る。
+     */
+    fun retarget(origin: String) {
+        writableDatabase.execSQL("UPDATE operations SET origin = ?", arrayOf<Any>(origin))
+    }
+
+    /**
+     * 送信待ち(要確認も含む)を消し、その表紙のファイルも消す(連携し直して、破棄すると決めたとき)。
+     * [exceptOrigin] を渡すと、それ以外の宛先のものだけを消す。
+     */
+    fun discard(exceptOrigin: String?) {
+        val (where, args) = scope(exceptOrigin)
+        val db = writableDatabase
+        val files = mutableListOf<File>()
+        db.beginTransaction()
+        try {
+            db.rawQuery("SELECT cover_file FROM operations$where", args).use { c ->
+                while (c.moveToNext()) if (!c.isNull(0)) files.add(File(coverDir, c.getString(0)))
+            }
+            db.execSQL("DELETE FROM operations$where", args)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        files.forEach { it.delete() }
+    }
+
+    private fun scope(exceptOrigin: String?): Pair<String, Array<String>> =
+        if (exceptOrigin == null) "" to emptyArray() else " WHERE origin <> ?" to arrayOf(exceptOrigin)
+
     /** 表紙のファイル。 */
     fun coverFileOf(op: PendingOp): File? = op.coverFile?.let { File(coverDir, it) }
 

@@ -166,21 +166,24 @@ class SyncEngine private constructor(private val context: Context) {
         val outbox = OutboxDb.get(context)
         val library = LibraryDb.get(context)
         val api = apiClient(registration)
-        post { it.copy(sending = true, sendFailed = false) }
-        val sent = sendAll(api, outbox, library, origin, allowed)
-        post { it.copy(sending = false, sendFailed = sent == Sent.FAILED) }
-        if (sent == Sent.LOGGED_OUT) {
-            post { it.copy(session = Login.LOGGED_OUT) }
-            publishCounts(registration)
-            return
-        }
+        // 連携し直す前の送信待ちを、送るか破棄するかまだ選んでいなければ送らない(§19.6)。蔵書データの取り直しはする。
+        if (!ServerStore(context).isOutboxHeld()) {
+            post { it.copy(sending = true, sendFailed = false) }
+            val sent = sendAll(api, outbox, library, origin, allowed)
+            post { it.copy(sending = false, sendFailed = sent == Sent.FAILED) }
+            if (sent == Sent.LOGGED_OUT) {
+                post { it.copy(session = Login.LOGGED_OUT) }
+                publishCounts(registration)
+                return
+            }
 
-        // 確かめてから送るデータが残っていれば、聞く。
-        val waiting = decision.confirm - allowed
-        if (!force && network != null && waiting.isNotEmpty() && declined != network) {
-            val summary = SendPlan.summary(outbox.all(origin))
-            if (waiting.any { summary.of(it).count > 0 }) {
-                post { it.copy(confirm = Confirm(network, waiting, summary)) }
+            // 確かめてから送るデータが残っていれば、聞く。
+            val waiting = decision.confirm - allowed
+            if (!force && network != null && waiting.isNotEmpty() && declined != network) {
+                val summary = SendPlan.summary(outbox.all(origin))
+                if (waiting.any { summary.of(it).count > 0 }) {
+                    post { it.copy(confirm = Confirm(network, waiting, summary)) }
+                }
             }
         }
 
