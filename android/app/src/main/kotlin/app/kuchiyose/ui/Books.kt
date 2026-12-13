@@ -84,16 +84,18 @@ object BookCard {
     fun inflate(parent: ViewGroup): View =
         LayoutInflater.from(parent.context).inflate(R.layout.item_book_card, parent, false).also(Screens::setJapanese)
 
-    fun bind(view: View, b: CopyBook) {
-        val title = BookText.title(view.context, b)
-        view.findViewById<ClothCoverView>(R.id.cover).set(b.id, title)
+    fun bind(view: View, b: CopyBook) = bind(view, b.id, BookText.title(view.context, b), BookText.volume(b))
+
+    /** [volume] は「10（特装版）」の形。空なら出さない。 */
+    fun bind(view: View, id: String, title: String, volume: String) {
+        view.findViewById<ClothCoverView>(R.id.cover).set(id, title)
         view.findViewById<TextView>(R.id.title).apply {
             text = title
             BookText.applyTitleFace(this, title)
         }
         view.findViewById<TextView>(R.id.volume).apply {
-            text = BookText.volume(b)
-            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+            text = volume
+            visibility = if (volume.isEmpty()) View.GONE else View.VISIBLE
         }
     }
 }
