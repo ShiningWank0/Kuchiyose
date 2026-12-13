@@ -29,6 +29,7 @@ import app.kuchiyose.cover.CoverStore
 import app.kuchiyose.identity.ServerStore
 import app.kuchiyose.library.CopyBook
 import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.outbox.BaseVersion
 import app.kuchiyose.outbox.BookAction
 import app.kuchiyose.outbox.BookActions
 import app.kuchiyose.outbox.BookStatus
@@ -66,6 +67,9 @@ class BookActivity : ComponentActivity() {
     private var serverCover: Bitmap? = null
     private var onlineStarted = false
     private var onlineDone = false
+
+    /** この画面で操作を貯めたことがあるか(画面の外の処理だけが読み書きする)。 */
+    private var sentBefore = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -134,15 +138,20 @@ class BookActivity : ComponentActivity() {
      */
     private fun fetchOnline(): Pair<BookDetail, Bitmap?>? {
         val api = Online.verifiedClient(this) ?: return null
-        val r = api.get(BookDetail.path(bookId), MAX_BOOK_BYTES) as? ApiClient.Result.Response ?: return null
-        if (!Session.isJsonOk(r.code, r.contentType)) return null
-        val d = BookDetail.parse(bookId, r.body) ?: return null
+        val d = fetchDetail(api) ?: return null
         val cover = d.coverPath.takeIf(CoverPath::isServerCover)?.let { path ->
             val img = api.getBytes(path, CoverPath.MAX_BYTES, JPEG) as? ApiClient.Result.Bytes
             img?.takeIf { it.code == 200 && it.contentType?.substringBefore(';')?.trim()?.lowercase() == JPEG }
                 ?.let { CoverDecode.jpeg(it.body) }
         }
         return d to cover
+    }
+
+    /** GET /api/books/{id} を呼んで読む。取れなければ null。画面の外の処理で呼ぶ。 */
+    private fun fetchDetail(api: ApiClient): BookDetail? {
+        val r = api.get(BookDetail.path(bookId), MAX_BOOK_BYTES) as? ApiClient.Result.Response ?: return null
+        if (!Session.isJsonOk(r.code, r.contentType)) return null
+        return BookDetail.parse(bookId, r.body)
     }
 
     private fun render() {
@@ -222,12 +231,12 @@ class BookActivity : ComponentActivity() {
         return BookStatus.apply(base, bookId, ops)
     }
 
-    /** 操作の元にする版。写しの版(送る前の追加の本は 0 のまま。仮の ID の間は使わない)、写しに無ければサーバーの今の版。 */
-    private fun baseVersion(): Int? = local?.version ?: detail?.version?.takeIf { it >= 1 }
+    /** 操作のボタンを出すか(版が分かる本か)。貯めるときの版は [enqueue] で取り直す。 */
+    private fun hasVersion(): Boolean = local != null || (detail?.version ?: 0) >= 1
 
     private fun renderActions() {
         val s = status()
-        val canAct = s != null && !s.deleted && origin != null && baseVersion() != null
+        val canAct = s != null && !s.deleted && origin != null && hasVersion()
         val actions = if (canAct) BookActions.of(s!!) else BookActions(null, emptyList())
         findViewById<Button>(R.id.primary).apply {
             val p = actions.primary
@@ -308,10 +317,24 @@ class BookActivity : ComponentActivity() {
      */
     private fun enqueue(close: Boolean = false, add: (origin: String, baseVersion: Int) -> Unit) {
         val o = origin ?: return
-        val v = baseVersion() ?: return
+        val serverVersion = detail?.version
         worker.execute {
+            // 元にする版は、貯める直前に写しを引き直して取る(送った操作の結果は送信の仕組みが写しに入れる)。
+            val book = LibraryDb.get(this).findById(o, bookId)
+            val outbox = OutboxDb.get(this)
+            val hasPendingOps = outbox.all(o).any { it.bookId == bookId }
+            var refetched: BookDetail? = null
+            val v = when (val c = BaseVersion.choose(book?.version, serverVersion, hasPendingOps, sentBefore)) {
+                is BaseVersion.Use -> c.version
+                // 取り直せなければ、今の版のまま貯める(食い違えば要確認に入る)。
+                BaseVersion.Refetch -> Online.verifiedClient(this)?.let(::fetchDetail)?.also { refetched = it }
+                    ?.version?.takeIf { it >= 1 } ?: serverVersion
+                BaseVersion.Unknown -> null
+            }
+            if (v == null) return@execute
             add(o, v)
-            val pendingOps = OutboxDb.get(this).all(o)
+            sentBefore = true
+            val pendingOps = outbox.all(o)
             SyncEngine.get(this).request()
             mainExecutor.execute {
                 if (isDestroyed) return@execute
@@ -320,6 +343,8 @@ class BookActivity : ComponentActivity() {
                     finish()
                     return@execute
                 }
+                local = book
+                refetched?.let { detail = it }
                 ops = pendingOps
                 render()
             }
