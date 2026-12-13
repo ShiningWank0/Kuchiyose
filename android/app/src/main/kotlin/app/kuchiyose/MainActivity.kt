@@ -24,6 +24,8 @@ import app.kuchiyose.identity.PairingCodeException
 import app.kuchiyose.identity.PairingQr
 import app.kuchiyose.identity.Registration
 import app.kuchiyose.identity.ServerStore
+import app.kuchiyose.library.LibraryDb
+import app.kuchiyose.library.LibrarySync
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
     /**
      * ログインしているかを問い合わせる。先にサーバーを確かめ、通ったときだけ Cookie を付けて GET /api/session を呼ぶ。
      * ログインできていて、連携の仕上げが残っていれば POST /api/pair/complete も呼ぶ。
+     * ログインできていれば、続けて端末内の蔵書データを取り直す(§17.6。サーバーの確かめは、この問い合わせの前に済んでいる)。
      */
     private fun refreshSession(registration: Registration) {
         setSession(R.string.session_checking, error = false, canLogin = false)
@@ -164,12 +167,37 @@ class MainActivity : ComponentActivity() {
             mainExecutor.execute {
                 if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
                 when (state) {
-                    SessionState.LOGGED_IN -> setSession(R.string.session_ok, error = false, canLogin = false)
+                    SessionState.LOGGED_IN -> {
+                        setSession(R.string.session_ok, error = false, canLogin = false)
+                        setSync(R.string.sync_running, error = false)
+                    }
                     SessionState.LOGGED_OUT -> setSession(R.string.session_needed, error = false, canLogin = true)
                     SessionState.UNREACHABLE -> setSession(R.string.pairing_network, error = true, canLogin = true)
                     SessionState.CHANGED -> setSession(R.string.server_changed, error = true, canLogin = false)
                 }
             }
+            if (state != SessionState.LOGGED_IN) return@execute
+            val sync = LibrarySync(LibraryDb.get(this), apiClient(registration), registration.origin.value).run()
+            mainExecutor.execute {
+                if (isDestroyed || findViewById<View>(R.id.session) == null) return@execute
+                when (sync) {
+                    LibrarySync.Result.DONE -> setSync(null, error = false)
+                    LibrarySync.Result.FAILED -> setSync(R.string.sync_failed, error = true)
+                    LibrarySync.Result.LOGGED_OUT -> {
+                        setSync(null, error = false)
+                        setSession(R.string.session_needed, error = false, canLogin = true)
+                    }
+                }
+            }
+        }
+    }
+
+    /** 蔵書データの取り直しの状態。[message] が null なら出さない。 */
+    private fun setSync(message: Int?, error: Boolean) {
+        findViewById<TextView>(R.id.sync).apply {
+            visibility = if (message == null) View.GONE else View.VISIBLE
+            if (message != null) setText(message)
+            setTextColor(getColor(if (error) R.color.danger else R.color.text_muted))
         }
     }
 
@@ -270,6 +298,8 @@ class MainActivity : ComponentActivity() {
                         // 前のサーバーのログインの Cookie と WebView の保存したデータは消す。
                         CookieManager.getInstance().removeAllCookies(null)
                         WebStorage.getInstance().deleteAllData()
+                        // 前のサーバーの蔵書データも消す(取り直しは、ログインの後に新しいサーバーから行う)。
+                        LibraryDb.get(this).clear()
                         store.save(outcome.registration, pairPending = true)
                         showRegistered(outcome.registration, justPaired = true)
                     }

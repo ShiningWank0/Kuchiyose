@@ -60,6 +60,16 @@
                 android:layout_marginTop="@dimen/space_3"
                 android:accessibilityLiveRegion="polite" />
 
+            <!-- 蔵書データの取り直しの状態。取り直しの間と、失敗したときだけ出す。 -->
+            <TextView
+                android:id="@+id/sync"
+                style="@style/Kuchiyose.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/login"
                 style="@style/Kuchiyose.Button.Secondary"
