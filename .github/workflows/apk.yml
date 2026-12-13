@@ -64,15 +64,15 @@ jobs:
       - name: Check the release APK manifest (no datatransport, only the expected permissions)
         # ML Kit が引き込む datatransport(Google へ記録を送る部品)は AndroidManifest.xml の tools:node="remove" で外してある。
         # 部品の版を上げたときに別の名前で戻ってこないよう、できあがった APK のマニフェストを毎回確かめる。
-        # 権限は INTERNET・CAMERA と、AndroidX(core)が足す動的なレシーバーの権限だけを許す。
+        # 権限は INTERNET・CAMERA・ACCESS_NETWORK_STATE(回線の種類の見分け)と、AndroidX(core)が足す動的なレシーバーの権限だけを許す。
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
           echo "aapt2: $aapt2"
           "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
-          if grep -inE 'datatransport|ACCESS_NETWORK_STATE' "$RUNNER_TEMP/manifest.txt"; then
-            echo "::error::datatransport or ACCESS_NETWORK_STATE is back in the release manifest"
+          if grep -inE 'datatransport' "$RUNNER_TEMP/manifest.txt"; then
+            echo "::error::datatransport is back in the release manifest"
             exit 1
           fi
           "$aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
@@ -83,6 +83,7 @@ jobs:
             sed -nE "s/^permission: (name=')?([^' ]+).*/\2/p" "$RUNNER_TEMP/permissions.txt"
           } | sort -u > "$RUNNER_TEMP/actual.txt"
           printf '%s\n' \
+            android.permission.ACCESS_NETWORK_STATE \
             android.permission.CAMERA \
             android.permission.INTERNET \
             "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u > "$RUNNER_TEMP/allowed.txt"

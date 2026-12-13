@@ -97,6 +97,14 @@
             android:text="@string/shelf_open" />
 
         <Button
+            android:id="@+id/send_settings"
+            style="@style/Kuchiyose.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/send_settings_open" />
+
+        <Button
             android:id="@+id/pair_again"
             style="@style/Kuchiyose.Button.Secondary"
             android:layout_width="match_parent"
