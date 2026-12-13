@@ -79,10 +79,12 @@ func run(log *slog.Logger) error {
 
 	// 毎日の引き直しと新刊探し(§7・§15)。時刻はサーバーの時刻帯(TZ)で読む。
 	// 表紙の無い本には、情報源の表紙を取ってきて付ける(§5.2)。表紙はデータのフォルダーの covers/ に置く。
+	// 表紙を取るのも 1 つにまとめる(取り始める間隔を、引き直しとスキャンした本の表紙で合わせて守る)。
+	coverFetcher := covers.NewFetcher(covers.FetcherOptions{UserAgent: "kuchiyose/" + version})
 	refresher := refresh.New(refresh.Options{
 		Store:  books.New(database).WithCoverDir(cfg.DataDir),
 		Source: src,
-		Covers: covers.NewFetcher(covers.FetcherOptions{UserAgent: "kuchiyose/" + version}),
+		Covers: coverFetcher,
 		Logger: log,
 	})
 
@@ -98,6 +100,7 @@ func run(log *slog.Logger) error {
 		},
 		Sources:   src,
 		Refresher: refresher,
+		Covers:    coverFetcher,
 		Version:   version,
 		DataDir:   cfg.DataDir,
 		Logger:    log,

@@ -23,6 +23,7 @@ const sruNotFound = `<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/
 type fakeSources struct {
 	mu     sync.Mutex
 	titles map[string]string
+	covers map[string]string // openBD の表紙の URL(ISBN ごと。無ければ空)
 	hits   int
 	fail   bool
 }
@@ -41,12 +42,13 @@ func (fs *fakeSources) count() int {
 
 func newFakeSources(t *testing.T) (*fakeSources, *sources.Client) {
 	t.Helper()
-	fs := &fakeSources{titles: map[string]string{}}
+	fs := &fakeSources{titles: map[string]string{}, covers: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fs.mu.Lock()
 		fs.hits++
 		fail := fs.fail
 		title, ok := fs.titles[r.URL.Query().Get("isbn")]
+		cover := fs.covers[r.URL.Query().Get("isbn")]
 		fs.mu.Unlock()
 		if fail {
 			http.Error(w, "down", http.StatusInternalServerError)
@@ -60,8 +62,8 @@ func newFakeSources(t *testing.T) (*fakeSources, *sources.Client) {
 				fmt.Fprint(w, `[null]`)
 				return
 			}
-			fmt.Fprintf(w, `[{"summary":{"isbn":%q,"title":%q,"publisher":"見本社","pubdate":"20261201","cover":"","author":"山田花子／著"}}]`,
-				r.URL.Query().Get("isbn"), title)
+			fmt.Fprintf(w, `[{"summary":{"isbn":%q,"title":%q,"publisher":"見本社","pubdate":"20261201","cover":%q,"author":"山田花子／著"}}]`,
+				r.URL.Query().Get("isbn"), title, cover)
 		case "/ol/search.json":
 			if r.URL.Query().Get("title") == "Nothing" {
 				fmt.Fprint(w, `{"docs":[]}`)
