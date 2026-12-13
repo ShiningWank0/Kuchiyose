@@ -1,6 +1,7 @@
 package app.kuchiyose
 
 import android.Manifest
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Bundle
@@ -45,6 +46,7 @@ import java.util.concurrent.Executors
  * ログインが通っていれば、続けてサーバーの確認の API に問い合わせ、答えが来たらその判定に替える
  * (「別の版を所持しています」はサーバーだけが分かる)。
  * 読んだ本は、ボタンで「所持として登録」「購入予定に追加」できる(Web の確認の画面と同じ)。登録は操作として貯め、後で送る。
+ * 登録した後は「表紙を撮影」で、その本の表紙をその場で撮れる(§8 の 5・6。撮った表紙も貯めて後で送る)。
  * サーバーの答えがあれば、サーバーが情報源から引いたタイトル・著者・出版社・発売日も出す(Web のスキャンの札と同じ並び)。
  * 続けて読むときのために、この画面で登録した本の数と未送信の件数を控えめな 1 行で出す。
  */
@@ -194,6 +196,8 @@ class BookScanActivity : ComponentActivity() {
         val again = findViewById<Button>(R.id.register_again)
         val wanted = findViewById<Button>(R.id.register_wanted)
         findViewById<TextView>(R.id.register_done).visibility = View.GONE
+        // 前に読んで登録した本の「表紙を撮影」は、別の本を読んだら隠す。
+        findViewById<Button>(R.id.register_cover).visibility = View.GONE
         if (origin == null) {
             listOf(owned, again, wanted).forEach { it.visibility = View.GONE }
             return
@@ -214,7 +218,8 @@ class BookScanActivity : ComponentActivity() {
         buttons.forEach { it.isEnabled = false }
         worker.execute {
             val outbox = OutboxDb.get(this)
-            outbox.addIsbn(origin, NewBook(isbn = isbn, ownership = ownership), allowDuplicate)
+            // 追加した本の仮の ID。表紙を撮ったら、この ID の本の表紙として貯める(送るときに本の ID に替わる)。
+            val bookId = outbox.addIsbn(origin, NewBook(isbn = isbn, ownership = ownership), allowDuplicate)
             val status = statusOf(origin, isbn)
             // 連携後の画面の「未送信」と同じ数え方。
             val summary = SendPlan.summary(outbox.all(origin))
@@ -230,6 +235,13 @@ class BookScanActivity : ComponentActivity() {
                 findViewById<TextView>(R.id.register_done).apply {
                     setText(if (ownership == TargetOwnership.WANTED) R.string.register_wanted_done else R.string.register_owned_done)
                     visibility = View.VISIBLE
+                }
+                // その場で表紙を撮れるようにする(手入力の画面と同じく、仮の ID で表紙の撮影を開く)。
+                findViewById<Button>(R.id.register_cover).apply {
+                    visibility = View.VISIBLE
+                    setOnClickListener {
+                        startActivity(Intent(this@BookScanActivity, CoverCaptureActivity::class.java).putExtra(CoverCaptureActivity.EXTRA_BOOK_ID, bookId))
+                    }
                 }
             }
         }
